@@ -720,7 +720,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
         if (shownKey.current !== key) return;
         setProgress(pg);
         if (pg.abyss) {
-          // 挑戦の結果で ABYSS が開いた（60% に届いてチケットが出た）ら、ヘッダーのチケット枚数も取り直す
+          // 挑戦の結果で ABYSS が開いた（開放条件を満たしてチケットが出た）ら、ヘッダーのチケット枚数も取り直す
           if (pg.abyss.open && !abyssOpen) loadTickets();
           setAbyssOpen(pg.abyss.open);
         }
