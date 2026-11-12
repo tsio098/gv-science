@@ -232,28 +232,37 @@ export function newsToast(manifest: TreeManifest, progress: TreeProgress, subjec
  */
 export function bottleClearToast(list: TrophyGet[], subjectNames: string[]): ToastItem {
   const [t, ...rest] = list as [TrophyGet, ...TrophyGet[]];
-  const stamp = list.every((x) => x.subject.endsWith('-basic')) ? '50PT' : '100PT';
+  // 欠片の隠しトロフィー（招待状の欠片がみんなでそろった・化学・生物・2026-11-12 先生）: 見た目は金のボトルのまま、見出し・スタンプ・札を変える
+  const frag = t.id === BOTTLE_FRAG_ID;
+  const stamp = frag ? '33/33' : list.every((x) => x.subject.endsWith('-basic')) ? '50PT' : '100PT';
   const subj = subjectNames.length > 1 ? `${subjectNames[0]} ほか ${subjectNames.length - 1} 科目` : subjectNames[0] ?? '';
   return {
-    key: `trophy:${t.subject}:${t.id}`, kind: 'bottleClear', grade: 'E', head: 'EVENT CLEAR!!', main: t.name,
-    sub: `${subj} · EVENT トロフィー`, trophy: { subject: t.subject, id: t.id },
+    key: `trophy:${t.subject}:${t.id}`, kind: 'bottleClear', grade: 'E', head: frag ? 'HIDDEN TROPHY!!' : 'EVENT CLEAR!!', main: t.name,
+    sub: frag ? `${subj} · 欠片がそろった` : `${subj} · EVENT トロフィー`, trophy: { subject: t.subject, id: t.id },
     moreTrophies: rest.map((x) => ({ subject: x.subject, id: x.id })),
     ev: { kind: 'bottle', subject: t.subject, stamp },
     bottle: { stamp, open: 'event' },
   };
 }
 
-/** ボトルの EVENT CLEAR!! が科目ごとに並んでいたら 1 件にまとめる（提出の結果・pending）*/
+/** 欠片の隠しトロフィーの id（Proxy の BOTTLE_FRAG_ID と同じ）*/
+export const BOTTLE_FRAG_ID = 'ev_bottle_frag';
+
+/** ボトルの EVENT CLEAR!! が科目ごとに並んでいたら 1 件にまとめる（提出の結果・pending）。100 pt と欠片の隠しトロフィーは別々にまとめる（id ごと）*/
 export function mergeBottleClear(items: ToastItem[], subjectName: (s: string) => string): ToastItem[] {
-  const clears = items.filter((t) => t.kind === 'bottleClear' && t.trophy);
-  if (clears.length < 2) return items;
-  const merged = bottleClearToast(
-    clears.map((c) => ({ subject: c.trophy!.subject, id: c.trophy!.id, name: c.main }) as TrophyGet),
-    clears.map((c) => subjectName(c.trophy!.subject)),
-  );
-  const at = items.indexOf(clears[0]!);
-  const out = items.filter((t) => !clears.includes(t));
-  out.splice(at, 0, merged);
+  let out = items;
+  const ids = [...new Set(items.filter((t) => t.kind === 'bottleClear' && t.trophy).map((t) => t.trophy!.id))];
+  for (const id of ids) {
+    const clears = out.filter((t) => t.kind === 'bottleClear' && t.trophy && t.trophy.id === id);
+    if (clears.length < 2) continue;
+    const merged = bottleClearToast(
+      clears.map((c) => ({ subject: c.trophy!.subject, id: c.trophy!.id, name: c.main }) as TrophyGet),
+      clears.map((c) => subjectName(c.trophy!.subject)),
+    );
+    const at = out.indexOf(clears[0]!);
+    out = out.filter((t) => !clears.includes(t));
+    out.splice(at, 0, merged);
+  }
   return out;
 }
 

@@ -177,6 +177,21 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
         ),
       ],
     },
+    // 2026-11-12 欠片の隠しトロフィー（招待状の欠片がみんなでそろった・化学・生物）
+    {
+      label: 'HIDDEN TROPHY!!（欠片がそろった・化学 ＋ 生物）',
+      items: () => [
+        labBottle(
+          bottleClearToast(
+            [
+              { subject: 'chemistry', id: 'ev_bottle_frag', grade: 'E', name: '深淵もまた汝を覗く', pt: 6, first: false, desc: '', event: true, eventKind: 'bottle' } as TrophyGet,
+              { subject: 'biology', id: 'ev_bottle_frag', grade: 'E', name: '人はみな大陸のひとかけら', pt: 6, first: false, desc: '', event: true, eventKind: 'bottle' } as TrophyGet,
+            ],
+            ['化学', '生物'],
+          ),
+        ),
+      ],
+    },
   ];
 
   /** 確認用: 既読（/tree/events/seen・トロフィー）を送らない・キーを毎回変える */
