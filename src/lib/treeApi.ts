@@ -146,6 +146,8 @@ export interface TreeMe {
   crab?: string | null;
   /** 着せ替えの錨（季節イベントの kind・'halloween' など。null = いつもの錨・2026-10-20）。古い Proxy は無し */
   iconSkin?: string | null;
+  /** AI塩谷β: 返事が届いて未読の数。null・無し = 使えない（AI_OPEN・D1 0024 の前・古い Proxy）*/
+  aiUnread?: number | null;
 }
 
 /** ROUTE のマーク式。min: 0 は ⓪〜⑨ の数字マーク（Phase 5 の Proxy から。無ければ 1）*/
@@ -1389,3 +1391,74 @@ export const submitBottle = (bottleId: string, answers: { qid: string; value: Pa
 export const openInvite = () => post<InviteSession>(`/tree/bottle/invite/open?${C2}${evQ()}`, {});
 export const submitInvite = (answers: { qid: string; value: PartValue[]; timeMs: number }[], opts: EndedSubmit = {}) =>
   postEnded<InviteResult>(`/tree/bottle/invite/submit?${C2}${evQ()}`, { answers }, opts);
+
+/* ── AI塩谷β（Proxy src/ai.js・vault 実装手順_AI塩谷）──────────────────── */
+
+export type AiKind = 'feedback' | 'self_check' | 'need_own_idea';
+export interface AiReply {
+  wrong: { quote: string; why: string }[];
+  read: { quote: string; how: string }[];
+  next: string;
+}
+export interface AiItem {
+  id: string;
+  subject: string;
+  qid: string | null;
+  /** 「問 14」・写真なら「写真の問題」*/
+  label: string;
+  exam: string | null;
+  text: string;
+  problemImg: boolean;
+  thoughtImg: boolean;
+  /** draft（先生の確認中）も pending で届く */
+  status: 'pending' | 'answered' | 'dropped' | 'expired';
+  kind: AiKind | null;
+  reply: AiReply | null;
+  photoNote: string | null;
+  createdAt: number;
+  answeredAt: number | null;
+  read: boolean;
+}
+export interface AiList {
+  items: AiItem[];
+  unread: number | null;
+  /** 今日あと何回（先生は null）*/
+  remaining: number | null;
+}
+export interface AiAskResult {
+  id: string;
+  status: 'pending' | 'rejected';
+  reason?: 'answer_request' | 'no_own_idea';
+  message?: string;
+  hint?: string;
+  remaining?: number | null;
+}
+export interface AiQuestionPreview {
+  qid: string;
+  subject: string;
+  label: string;
+  exam: string;
+  img: { lead: string | null; body: string | null };
+}
+
+/** 質問を送る（写真は JPEG の Blob・multipart。送り直すと 2 回数えるのでリトライしない）*/
+export function askAi(input: { cid?: string; subject: string; qid?: string; text?: string; problemImg?: Blob | null; thoughtImg?: Blob | null }): Promise<AiAskResult> {
+  const fd = new FormData();
+  fd.append('subject', input.subject);
+  if (input.cid) fd.append('cid', input.cid);
+  if (input.qid) fd.append('qid', input.qid);
+  if (input.text) fd.append('text', input.text);
+  if (input.problemImg) fd.append('problemImg', input.problemImg, 'problem.jpg');
+  if (input.thoughtImg) fd.append('thoughtImg', input.thoughtImg, 'thought.jpg');
+  return call<AiAskResult>('/tree/ai/ask', { method: 'POST', body: fd });
+}
+export const fetchAiQuestion = (subject: string, qid: string) =>
+  call<AiQuestionPreview>(`/tree/ai/q?subject=${encodeURIComponent(subject)}&qid=${encodeURIComponent(qid)}`);
+/** 自分の直近 20 件。read = 開いた件（既読にする・20 件の外でも返る）*/
+export const fetchAiList = (read?: string | null) => get<AiList>(`/tree/ai/list${read ? `?read=${encodeURIComponent(read)}` : ''}`);
+/** 自分の写真（共用の画像キャッシュに入れない。呼んだ側が object URL を作って解放する）*/
+export async function fetchAiPhoto(id: string, p: 'p' | 't'): Promise<Blob> {
+  const res = await rawFetch(`/tree/ai/img/${id}/${p}`);
+  if (!res.ok) throw new TreeApiError(`HTTP ${res.status}`, res.status);
+  return res.blob();
+}

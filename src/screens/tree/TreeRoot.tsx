@@ -3,7 +3,8 @@
  * LIFF 内（ホームから開く）と外部ブラウザ（/tree）の両方でこれを使う。
  * LIFF 内は「…」から ID / URL のモーダル（別のブラウザで使う）を開ける。
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { importAiScreen } from '../../lib/lazyImports';
 import type {
   ArenaInfo,
   BottleFragment,
@@ -120,6 +121,16 @@ const isEventSession = (s: TreeSession) => s.field === '_event' || !!(s as { eve
 /** 通知（pending）を取り直す最短の間隔（ツリー・結果画面に移ったとき。D1 の読み取りを増やしすぎない）*/
 const PENDING_GAP_MS = 30_000;
 /** 問題を解いている画面（ここにいる間は通知を取りに行かない）*/
+const AiScreen = lazy(() => importAiScreen().then((m) => ({ default: m.AiScreen })));
+/** LINE の通知「AI塩谷βから返事が届いたよ」のリンク（?open=tree&ai=<質問 ID>）。ツリーを開いた後に 1 回だけ使う */
+function takeAiParam(): string | null {
+  try {
+    const v = new URLSearchParams(window.location.search).get('ai');
+    return v && /^q_[0-9a-f]{12}$/.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
 const isSolvingView = (k: string) => k === 'play' || k === 'arenaPlay' || k === 'eventTest' || k === 'bottlePlay' || k === 'invitePlay';
 /**
  * 移ったときに通知を取りに行く画面（2026-10-23 先生決定・D1 読み取り削減）: ツリーと結果画面（ROUTE/ABYSS・季節イベントのテスト）だけ。
@@ -183,7 +194,9 @@ type View =
   | { kind: 'bottleResult'; session: BottleSession; result: BottleResultData }
   | { kind: 'invite' }
   | { kind: 'invitePlay'; session: InviteSession }
-  | { kind: 'inviteResult'; correct: boolean; fragment: BottleFragment | null };
+  | { kind: 'inviteResult'; correct: boolean; fragment: BottleFragment | null }
+  // AI塩谷β（別チャンク・vault 実装手順_AI塩谷 §2）。qid = 結果画面から・openId = LINE の通知（?ai=）から
+  | { kind: 'ai'; qid: string | null; openId: string | null; back: View };
 
 /**
  * 演出を止めるフラグ（LIFF WebView でアニメーションが固まったとき用）。
@@ -604,11 +617,17 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
     [loadArena, loadSeasonEvent, pushToasts]
   );
 
+  const aiParam = useRef<string | null>(takeAiParam());
+  const setAiUnread = useCallback((n: number | null) => setMe((m) => (m ? { ...m, aiUnread: n } : m)), []);
   const load = useCallback(() => {
     setError(null);
     fetchTreeMe()
       .then(async (m) => {
         setMe(m);
+        // LINE の通知から来た → そのまま AI塩谷β の返事を開く（使えないときは開かない）
+        const aiId = aiParam.current;
+        aiParam.current = null;
+        if (aiId && m.aiUnread != null) setView({ kind: 'ai', qid: null, openId: aiId, back: { kind: 'tree' } });
         // 着せ替えの錨を端末にも覚える（ログイン画面・GV Science のホームのタイルは誰か分かる前に描くので）
         if (m.iconSkin !== undefined) rememberIconSkin(m.iconSkin);
         const list = treeSubjectsFor(m.subjects, m.grade === '先生');
@@ -1175,6 +1194,8 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
           nickname={me.nickname}
           message={message}
           onDismissMessage={() => setMessage(null)}
+          aiUnread={me.aiUnread ?? null}
+          onAi={() => setView({ kind: 'ai', qid: null, openId: null, back: { kind: 'tree' } })}
         />
       )}
       {view.kind === 'tree' && me.grade === '先生' && evNowTag && (
@@ -1225,6 +1246,8 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
           onSaveNick={saveNick}
           onReport={(qid, message, label, img) => report(view.session.sessionId, qid, message, label, img)}
           reported={resultMemo.current.get(view.session.sessionId)?.reports}
+          // AI塩谷β に聞く（ROUTE の問題だけ・使えるときだけ）
+          onAskAi={stage === 'front' && me.aiUnread != null ? (qid) => setView({ kind: 'ai', qid, openId: null, back: view }) : undefined}
           onRetry={() => {
             refreshProgress();
             if (isEventSession(view.session)) void beginEvent();
@@ -1525,6 +1548,17 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
       {view.kind === 'staff' && <StaffScreen onBack={() => setView({ kind: 'tree' })} />}
       {view.kind === 'staffQuestions' && <StaffQuestionsScreen onBack={() => setView({ kind: 'tree' })} />}
       {view.kind === 'eventStaff' && <EventStaffScreen subject={subject} onBack={() => setView(view.back)} />}
+      {view.kind === 'ai' && (
+        <Suspense fallback={<div className={rootClass()}><div className="tr-center"><div className="tr-spinner" /></div></div>}>
+          <AiScreen
+            subject={subject}
+            qid={view.qid}
+            openId={view.openId}
+            onUnread={setAiUnread}
+            onBack={() => setView(view.back)}
+          />
+        </Suspense>
+      )}
       {view.kind === 'fxlab' && (
         <FxLabScreen grade={me.grade} nickname={me.nickname} subject={subject} subjectName={manifest.name} season={arena?.season ?? null} onTickets={() => setView({ kind: 'tickets', back: { kind: 'fxlab' } })} onToasts={pushToasts} onBack={() => setView({ kind: 'tree' })} />
       )}
@@ -1634,7 +1668,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
       )}
       {toasts.layer}
       {sharing && <TreeShareModal loginId={me.loginId} staff={me.grade === '先生'} onClose={() => setSharing(false)} />}
-      {events[0] && !playing && (
+      {events[0] && !playing && view.kind !== 'ai' && (
         <FxScreen
           key={events[0].key}
           event={events[0]}

@@ -41,6 +41,7 @@ import { PxBottle } from './event/BottleParts';
 import { AbyssLockedSheet } from './event/AbyssLockedSheet';
 import { PxLock } from './event/EvParts';
 import { EV_ASSET, EV_HAS_ART, evMd } from './event/evTheme';
+import { AiNode } from './ai/AiNode';
 
 /** イベントノード（.ev-node）の幅・その中の立方体の左端までの距離（(124 - 66) / 2）・長方形とのすき間 */
 const EV_NODE_W = 124;
@@ -99,6 +100,9 @@ interface Props {
   nickname: string;
   message?: string | null;
   onDismissMessage?: () => void;
+  /** AI塩谷β の未読の数（null = 使えない＝ノードを出さない）*/
+  aiUnread?: number | null;
+  onAi?: () => void;
 }
 
 export function TreeScreen(props: Props) {
@@ -141,6 +145,15 @@ export function TreeScreen(props: Props) {
   const treeTop = geom.y(topLayer) - 23;
   const evX = manifest.subject === 'biology-basic' ? Math.min(treeW - 130, rootX + 120 - 62) : treeRight + EV_GAP - EV_CUBE_DX;
   const evY = treeTop;
+  // AI塩谷β のノード（ROUTE だけ・2026-11-26 先生）: 根の分野と同じ高さ・その下の層のいちばん左の分野と同じ列。
+  //   その列が根に近すぎる（下の層が 1 つだけ等）ときは根の左 90px。キャンバスの左からはみ出さない
+  const showAi = props.stage === 'front' && props.aiUnread != null && !!props.onAi && manifest.fields.length > 0;
+  const layer2 = manifest.fields.filter((f) => f.pos.layer === topLayer + 1).map((f) => geom.x(f.pos.x));
+  const rootMinX = roots.length ? Math.min(...roots.map((f) => geom.x(f.pos.x))) : treeW / 2;
+  const aiCol = layer2.length ? Math.min(...layer2) : rootMinX - 90;
+  // スマホは初めの表示で左右が隠れる（幅 320px で 140px）→ 隠れない所まで寄せる（地学基礎の左の列は外にはみ出す・Codex 12-02）
+  const aiX = Math.max(wide ? 42 : (treeW - 320) / 2 + 30, rootMinX - aiCol < 70 ? rootMinX - 90 : aiCol);
+  const aiY = geom.y(topLayer);
   const canvasW = showEvent ? Math.max(treeW, evX + EV_NODE_W + EV_GAP) : treeW;
   const canvasH = Math.max(geom.h, showArena ? arenaY + 130 : geom.y(maxLayer) + 170);
 
@@ -448,6 +461,18 @@ export function TreeScreen(props: Props) {
                   setMenu(false);
                   onSelect(null);
                   props.onEvent?.();
+                }}
+              />
+            )}
+            {showAi && (
+              <AiNode
+                cx={aiX}
+                cy={aiY}
+                unread={props.aiUnread ?? 0}
+                onOpen={() => {
+                  setMenu(false);
+                  onSelect(null);
+                  props.onAi?.();
                 }}
               />
             )}

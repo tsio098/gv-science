@@ -22,3 +22,6 @@ export const importTreeShareModal = () => import('../screens/tree/TreeShareModal
 export function preloadTreeRoot(): void {
   void importTreeRoot().catch(() => {});
 }
+
+/** AI塩谷β の画面（ツリーの中で開く別チャンク・vault 実装手順_AI塩谷 §2）*/
+export const importAiScreen = () => import('../screens/tree/ai/AiScreen');

@@ -48,6 +48,8 @@ interface Props {
   onEvent?: () => void;
   /** この挑戦で送った改善要望（問題 ID → 送信済み）。ランキングから戻って作り直しても「送信済み」を出す（TreeRoot が持つ）*/
   reported?: Record<string, 'sent' | 'already'>;
+  /** AI塩谷β に聞く（ROUTE の問題・使えるときだけ。問題 ID を入れて開く）*/
+  onAskAi?: (qid: string) => void;
 }
 
 type ReportState = 'idle' | 'open' | 'sending' | 'sent' | 'already' | 'error';
@@ -117,7 +119,10 @@ function WrongItem({
   layer,
   onReport,
   reported,
+  onAskAi,
 }: {
+  /** AI塩谷β に聞く（使えないときは無し）*/
+  onAskAi?: () => void;
   /** 問題 ID（ボトルに入れる・コピーできる）*/
   qid: string;
   label: string;
@@ -204,6 +209,11 @@ function WrongItem({
               </button>
             )}
             <QidCopy qid={qid} />
+            {onAskAi && (
+              <button type="button" className={`tr-report ${SHOT_SKIP}`} onClick={onAskAi}>
+                AI塩谷βに聞く
+              </button>
+            )}
           </div>
           <div ref={actions} aria-hidden="true" />
           {writing && (
@@ -282,7 +292,10 @@ export function WrongList({
   layer,
   onReport,
   reported,
+  onAskAi,
 }: {
+  /** AI塩谷β に聞く（問題 ID を入れて開く・使えないときは無し）*/
+  onAskAi?: (qid: string) => void;
   results: { qid: string; correct: boolean; value: PartValue[] }[];
   session: TreeSession;
   /** 「あとで復習」を付けた問題 ID（正解でも一覧に出す）*/
@@ -320,6 +333,7 @@ export function WrongList({
         layer={layer}
         onReport={(message) => onReport(r.qid, message, label, q?.img.body ?? null)}
         reported={reported?.[r.qid]}
+        onAskAi={onAskAi ? () => onAskAi(r.qid) : undefined}
       />
     );
   };
@@ -358,7 +372,7 @@ function rankDelta(b: number | null, a: number | null, of: number) {
   return `${of} 人中`;
 }
 
-export function ResultScreen({ result, session, marked, manifest, grade, nickname, crab, onSaveNick, onRetry, onBack, onRanking, onReport, busy, onEvent, reported }: Props) {
+export function ResultScreen({ result, session, marked, manifest, grade, nickname, crab, onSaveNick, onRetry, onBack, onRanking, onReport, busy, onEvent, reported, onAskAi }: Props) {
   const ev = result.event ?? null;
   const field = manifest.fields.find((f) => f.id === session.field);
   const group = (field?.group ?? 'basic') as FieldGroup;
@@ -669,7 +683,7 @@ export function ResultScreen({ result, session, marked, manifest, grade, nicknam
           </div>
         )}
 
-        <WrongList results={result.results} session={session} marked={marked} layer={rootRef} onReport={onReport} reported={reported} />
+        <WrongList results={result.results} session={session} marked={marked} layer={rootRef} onReport={onReport} reported={reported} onAskAi={onAskAi} />
       </div>
 
       <div className="tr-foot">
