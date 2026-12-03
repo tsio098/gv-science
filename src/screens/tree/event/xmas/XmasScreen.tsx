@@ -330,7 +330,8 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
         )}
         {message && <p className="xm-msg xm-dot" style={{ margin: 0 }}>{message}</p>}
         <XmasGlowCtx.Provider value={glowCtx}>{extras}</XmasGlowCtx.Provider>
-        {open && (
+        {/* 12/24 0:00 を過ぎても、始めて出していない挑戦は 0:30 まで出せる（Proxy の GRACE_MS・12-04 Codex）*/}
+        {(open || pending) && (
           <button type="button" className="xm-cta xm-px2" disabled={busy || (!next && !state.staff)} onClick={onPlay}>
             <span className="xm-px2">
               <span className="xm-dot" style={{ fontSize: 17, lineHeight: 1 }}>

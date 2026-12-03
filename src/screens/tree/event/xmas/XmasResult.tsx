@@ -116,9 +116,11 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
   }, [result]);
 
   const subj = XMAS_SUBJECT_JA[session.subject] ?? '';
-  const wrongN = result.results.filter((r) => !r.correct).length;
-  const mins = Math.floor(result.summary.elapsedMs / 60_000);
-  const secs = Math.floor((result.summary.elapsedMs % 60_000) / 1000);
+  // 再送で返る保存済みの結果（stored）には results・elapsedMs が無い（12-04 Codex: そのまま読むと結果画面が落ちた）
+  const wrongN = (result.results ?? []).filter((r) => !r.correct).length;
+  const elapsed = result.summary.elapsedMs;
+  const mins = Math.floor((elapsed ?? 0) / 60_000);
+  const secs = Math.floor(((elapsed ?? 0) % 60_000) / 1000);
 
   // 塾のツリー: 飾る前 → 後（before が無い古い Proxy は数から引く）
   const tr = result.tree;
@@ -181,12 +183,14 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
                     {result.summary.correct}/{result.summary.total}
                   </span>
                 </span>
-                <span>
-                  所要時間{' '}
-                  <span className="xm-arc" style={{ fontSize: 9, color: '#EAF6FF' }}>
-                    {mins}:{String(secs).padStart(2, '0')}
+                {elapsed != null && (
+                  <span>
+                    所要時間{' '}
+                    <span className="xm-arc" style={{ fontSize: 9, color: '#EAF6FF' }}>
+                      {mins}:{String(secs).padStart(2, '0')}
+                    </span>
                   </span>
-                </span>
+                )}
                 {todayLeft != null && (
                   <span>
                     今日の残り{' '}

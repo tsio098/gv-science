@@ -110,6 +110,12 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
   }, []);
   useEffect(() => {
     void reload();
+    // LINE から戻ったとき取り直す（開いたまま 0:00 をまたぐと「今日の分は終わり」のままだった・12-04 Codex）
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void reload();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
   }, [reload]);
 
   // 12/24 の点灯式（その日にはじめて開いたとき 1 回だけ・Proxy の ceremony）・12/23 23:00〜24:00 のライブは、ツリーを開いたら自動で出す
@@ -214,7 +220,8 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     const subj = stage.session.subject;
     // E03「· n 回目」: その科目の今日の何回目か（state は始める前の値・続きからなら数え済み）
     const p = state.plays?.find((x) => x.subject === subj);
-    const round = p ? p.today + (stage.session.resumed || p.pending ? 0 : 1) : undefined;
+    // today は今日の回数の枠（済んだ数ではない）→ 済んだ数 = today − todayLeft（12-04 Codex: 初回が「3 回目」と出ていた）
+    const round = p ? p.today - p.todayLeft + (stage.session.resumed || p.pending ? 0 : 1) : undefined;
     return (
       <PlayScreen
         xmasRound={round}

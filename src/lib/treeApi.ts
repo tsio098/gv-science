@@ -1649,8 +1649,8 @@ export async function fetchXmas(): Promise<XmasState> {
   try {
     return await get<XmasState>(`/tree/xmas${xq()}`);
   } catch (e) {
-    // D1 の表がまだ無い（EVENT_NOT_READY）・古い Proxy（404）→ イベントなし
-    if (e instanceof TreeApiError && (e.status === 404 || e.status === 503)) return { event: null };
+    // D1 の表がまだ無い（EVENT_NOT_READY）・古い Proxy（404）→ イベントなし。ほかの 503 は読み込みエラー（再読み込みボタン・12-04 Codex）
+    if (e instanceof TreeApiError && (e.status === 404 || e.code === 'EVENT_NOT_READY')) return { event: null };
     throw e;
   }
 }
