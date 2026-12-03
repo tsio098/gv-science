@@ -13,6 +13,7 @@ import type { ToastItem } from '../../trophy/toastQueue';
 import { rootClass } from '../../treeTheme';
 import { XMAS_SUBJECT_JA } from './XmasParts';
 import { XmasResult } from './XmasResult';
+import { BELLS_RING, xmasSfx } from './xmasSfx';
 import { XmasScreen } from './XmasScreen';
 import { XmasBoxScreen, XmasDoorScreen, puzzleEntry } from './XmasPuzzles';
 import { XmasBossScreen, bossEntry } from './XmasBoss';
@@ -51,6 +52,8 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reported, setReported] = useState<Record<string, 'sent' | 'already'>>({});
+  // A02: 80% 以上の結果から「ツリーに飾る」で戻ったら、ツリーでサンタが飾りに来る
+  const [decorate, setDecorate] = useState<{ seq: number; gold: boolean } | null>(null);
   const alive = useRef(true);
   // StrictMode（開発）は付けて外して付け直す → 付けたときに true に戻す
   useEffect(() => {
@@ -112,7 +115,10 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
   const bell = (i: number) => {
     ringXmasBell(i)
       .then((r) => {
-        if (r.rung) void reload();
+        if (r.rung) {
+          xmasSfx(BELLS_RING, 0); // 5 人目（鳴らした本人）にだけ。いなかった人はトーストだけ（11-04 先生）
+          void reload();
+        }
       })
       .catch(() => {});
   };
@@ -180,7 +186,11 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
         session={stage.session}
         todayLeft={left}
         full={state.config?.full ?? 400}
-        onTree={toTree}
+        onTree={() => {
+          const l = stage.result.light;
+          setDecorate(l && l.seq != null && !l.bubble && (l.kind === 'orn' || l.kind === 'gold') ? { seq: l.seq, gold: l.kind === 'gold' } : null);
+          toTree();
+        }}
         onAgain={left ? () => void play() : undefined}
         onReport={async (qid, msg, label, img) => {
           const r = await onReport(stage.session.sessionId, qid, msg, label, img);
@@ -222,6 +232,8 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
       onDoor={() => open('door')}
       extras={entries}
       rulesFirst={initialSub == null && state.event.phase === 'soon'}
+      decorate={decorate}
+      onDecorated={() => setDecorate(null)}
     />
   );
 }

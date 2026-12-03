@@ -11,7 +11,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { XmasState, XmasSubject } from '../../../../lib/treeApi';
 import { evLeftText, evMd, useEvNow } from '../evTheme';
 import { XmasScene } from './XmasScene';
-import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, nextTicketText, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
+import { XmasDecorate } from './XmasDecorate';
+import { bellTapSeq, xmasSfx } from './xmasSfx';
+import * as SEQ from './xmasSeqData';
+import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, decodeXmasTree, nextTicketText, slotXY, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
 import '../../../../styles/tree-xmas.css';
 
 interface Props {
@@ -30,9 +33,12 @@ interface Props {
   overlay?: ReactNode;
   /** 最初から遊び方を開く（予告のノードから）*/
   rulesFirst?: boolean;
+  /** A02: 80% 以上の結果から「ツリーに飾る」で戻った（その灯りの seq）。終わったら onDecorated */
+  decorate?: { seq: number; gold: boolean } | null;
+  onDecorated?: () => void;
 }
 
-export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, overlay, rulesFirst }: Props) {
+export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, overlay, rulesFirst, decorate, onDecorated }: Props) {
   const now = useEvNow();
   const ev = state.event!;
   const cfg = state.config;
@@ -51,13 +57,49 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   const [pressed, setPressed] = useState<Set<number>>(() => new Set());
   const vp = useRef<HTMLDivElement>(null);
   const dock = useDock();
+  // A02: 飾った枠（取り直した tree に入ってから）へ寄って約 3.6 秒。400 個を超えた光の泡・見つからないときは出さない
+  const decoXY = useMemo(() => {
+    if (!decorate) return null;
+    const l = decodeXmasTree(t?.tree ?? '', full).find((x) => x.seq === decorate.seq);
+    return l && l.slot != null ? slotXY(l.slot) : null;
+  }, [decorate, t?.tree, full]);
+  const [deco, setDeco] = useState<[number, number] | null>(null);
+  const focus = useRef<[number, number] | null>(null);
+  const doneDeco = useRef(onDecorated);
+  doneDeco.current = onDecorated;
+  useEffect(() => {
+    if (!decorate) return;
+    if (!decoXY) {
+      const id = window.setTimeout(() => doneDeco.current?.(), 4000); // 取り直しが来なければあきらめる
+      return () => window.clearTimeout(id);
+    }
+    focus.current = decoXY;
+    setZoom(true);
+    setDeco(decoXY);
+    xmasSfx(decorate.gold ? SEQ.decorateGold : SEQ.decorate, 0);
+    const el = vp.current;
+    if (el && zoom) window.setTimeout(() => scrollToFocus(el), 0);
+    const id = window.setTimeout(() => {
+      setDeco(null);
+      doneDeco.current?.();
+    }, 3600);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [decorate, decoXY?.[0], decoXY?.[1]]);
+  const skipDeco = () => {
+    if (!deco) return;
+    setDeco(null);
+    doneDeco.current?.();
+  };
 
   // 拡大・縮小したら見やすい所へ（ボードと同じ: 拡大は塔の中ほど・縮小は上から 130px）
   useEffect(() => {
     const el = vp.current;
     if (!el) return;
     const id = window.setTimeout(() => {
-      if (zoom) {
+      if (zoom && focus.current) {
+        scrollToFocus(el);
+      } else if (zoom) {
         el.scrollLeft = 342;
         el.scrollTop = 300;
       } else {
@@ -67,6 +109,14 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     }, 0);
     return () => window.clearTimeout(id);
   }, [zoom]);
+  // 飾る枠を画面の上の方（パネルに隠れない所）に
+  function scrollToFocus(el: HTMLDivElement) {
+    const f = focus.current;
+    if (!f) return;
+    el.scrollLeft = Math.max(0, f[0] - el.clientWidth / 2);
+    el.scrollTop = Math.max(0, f[1] - el.clientHeight * 0.3);
+    focus.current = null;
+  }
 
   // 押した鐘は 1 分だけかすかに光る（本人の画面だけ・時間は出さない＝11-04 先生）
   const bell = (i: number) => {
@@ -76,6 +126,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
       n.delete(i);
       return n;
     }), 60_000);
+    xmasSfx(bellTapSeq(i), 0);
     onBell?.(i);
   };
 
@@ -91,7 +142,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
 
   return (
     <div className={`xm-root${dock ? ' is-dock' : ''}`}>
-      <div ref={vp} className={`xm-vp${zoom ? ' is-zoom' : ''}`} role="region" aria-label="塾のツリー（スクロールで動かせる）">
+      <div ref={vp} className={`xm-vp${zoom ? ' is-zoom' : ''}`} role="region" aria-label="塾のツリー（スクロールで動かせる）" onPointerDown={deco ? skipDeco : undefined}>
         <div style={{ position: 'relative', width: zoom ? 1074 : '100%', height: zoom ? 1960 : Math.round(1704 * scale) + 208, overflow: 'hidden' }}>
           <div className="xm-scene" style={{ left, transform: zoom ? 'none' : `scale(${scale})` }}>
             <XmasScene
@@ -111,7 +162,10 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
               boxOpen={!!state.box?.open}
               doorVisible={!!state.door?.visible}
               onDoor={onDoor}
-            />
+              hideSeq={deco && decorate ? decorate.seq : null}
+            >
+              {deco && decorate && <XmasDecorate x={deco[0]} y={deco[1]} color={xmasColor(me?.color ?? 0)} gold={decorate.gold} />}
+            </XmasScene>
           </div>
         </div>
       </div>

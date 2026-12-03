@@ -32,9 +32,11 @@ interface Props {
   onDoor?: () => void;
   /** 場面の上に重ねるもの（演出など）*/
   children?: ReactNode;
+  /** A02 で飾っている最中の灯り（演出が掛け終わるまで描かない）*/
+  hideSeq?: number | null;
 }
 
-function XmasSceneBody({ tree, smalls, threads, full, star, mine, myColor, glow, group = null, onBell, pressed, bellLetters, onBox, boxOpen, doorVisible, onDoor, children }: Props) {
+function XmasSceneBody({ tree, smalls, threads, full, star, mine, myColor, glow, group = null, onBell, pressed, bellLetters, onBox, boxOpen, doorVisible, onDoor, children, hideSeq = null }: Props) {
   const lights = decodeXmasTree(tree, full);
   const mineSet = new Set(mine);
   const isMe = (seq: number, color: number) => (group != null ? Math.floor(color / 10) === group : mineSet.has(seq));
@@ -68,6 +70,7 @@ function XmasSceneBody({ tree, smalls, threads, full, star, mine, myColor, glow,
         return <span key={`s${i}`} className="xm-small" aria-hidden="true" style={{ left: x, top: y, background: col, boxShadow: `0 0 10px 2px ${col}`, opacity: glow && !me ? 0.2 : 0.85 }} />;
       })}
       {lights.map((l) => {
+        if (l.seq === hideSeq && l.slot != null) return null;
         const me = isMe(l.seq, l.color);
         const gold = l.kind === 'gold';
         const c = gold ? XMAS_GOLD : xmasColor(l.color);

@@ -5,11 +5,13 @@
  * サンタ（character.png・1 ドット 2px）が右から歩いて来てランタンを掲げる（OOPS は来ない）。動きは transform だけで、止まっても最後の位置に見える
  * トロフィー（EVENT・FIRST・OOPS）はこの画面のあとに左上の通知（TreeRoot が出す）
  */
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { TreeSession, XmasResult } from '../../../../lib/treeApi';
 import { WrongList } from '../../ResultScreen';
 import { rootClass } from '../../treeTheme';
 import { PxOrnament, XMAS_ASSET, XMAS_GOLD, XMAS_SUBJECT_JA, XmasLogo, Phrases, nextTicketText, xmasColor } from './XmasParts';
+import { xmasSfx } from './xmasSfx';
+import * as SEQ from './xmasSeqData';
 import '../../../../styles/tree-xmas.css';
 
 const SEAC = 'linear-gradient(180deg,#FFFFFF 0%,#D8F8FF 30%,#62CCF2 52%,#1E5AA8 52%,#2F8FD2 74%,#9FE6F2 100%)';
@@ -54,6 +56,11 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
     low: { n: 'NEXT', head: 'KEEP GOING', msg: '今回は|オーナメントなし', sub: `あと ${need} 問で 80%。|サンタが待っている`, chrome: SEAC, frame: '#3D74B8', btnBg: '#55BDCE', c: '#9FC3DA', santa: true },
   };
   const b = B[band];
+  // 判定ごとの曲（ボード E04）: 金＝天には栄え・オーナメント＝ウェンセスラス・79% 台＝下がる音・それ以下＝きよしこの夜
+  useEffect(() => {
+    xmasSfx(band === 'gold' ? SEQ.resultGold : band === 'oops' ? SEQ.resultOops : band === 'small' || band === 'low' ? SEQ.resultLow : SEQ.resultOrn, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result]);
   const lit = !!l && (l.kind === 'orn' || l.kind === 'gold');
   const subj = XMAS_SUBJECT_JA[session.subject] ?? '';
   const wrongN = result.results.filter((r) => !r.correct).length;

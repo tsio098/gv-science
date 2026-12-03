@@ -13,6 +13,8 @@ import { trophyToast } from '../../trophy/toastItems';
 import { PALETTE } from './sceneData';
 import { XMAS_ASSET, XMAS_SUBJECT_JA, Phrases, XmasGlowCtx, xmasColor } from './XmasParts';
 import type { XmasEntry, XmasSubProps } from './xmasTypes';
+import { xmasSfx } from './xmasSfx';
+import * as SEQ from './xmasSeqData';
 import '../../../../styles/tree-xmas.css';
 import '../../../../styles/tree-xmas-puzzles.css';
 
@@ -165,10 +167,12 @@ export function XmasBoxScreen({ state, reload, onClose }: XmasSubProps) {
       setLeft(r.triesLeft);
       if (!r.correct) {
         setWrong((n) => n + 1);
+        xmasSfx(SEQ.doorWrong, 0);
         setMsg(r.triesLeft > 0 ? null : ERR.NO_TRIES!);
         return;
       }
       setWord('');
+      xmasSfx(r.box?.open ? SEQ.boxOpen : SEQ.lockOpen, 0);
       if (r.lock) {
         setJustOpened(r.lock.subject);
         setLocks((ls) => ls.map((l) => (l.subject === r.lock!.subject ? r.lock! : l)));
@@ -385,6 +389,7 @@ export function XmasDoorScreen({ state, reload, onClose, open, pushToasts, subje
   // 現れる動き（各自 1 回）→ 合言葉へ
   useEffect(() => {
     if (stage !== 'appear') return;
+    xmasSfx(SEQ.doorAppear, 0);
     try {
       localStorage.setItem(DOOR_SEEN_KEY, '1');
     } catch {
@@ -408,9 +413,11 @@ export function XmasDoorScreen({ state, reload, onClose, open, pushToasts, subje
       setLeft(r.triesLeft);
       if (!r.correct) {
         setWrong((n) => n + 1);
+        xmasSfx(SEQ.doorWrong, 0);
         if (r.triesLeft <= 0) setMsg(ERR.NO_TRIES!);
         return;
       }
+      xmasSfx(SEQ.doorOpen, 0);
       const tro: TrophyGet[] = r.trophies ?? [];
       if (tro.length) pushToasts(tro.map((t) => trophyToast(t, subjectName(t.subject))));
       setJustOpened(true);

@@ -4,7 +4,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IPAD_MIN_W } from '../treeTheme';
-import { playSfx, type SfxName } from './sfx';
+import { playSfx, SFX_DELAY, type SfxName } from './sfx';
+import { xmasSfx, type XmasNote } from '../event/xmas/xmasSfx';
+import * as XT from '../event/xmas/xmasToastSeq';
 import { toastSpeed } from './labSpeed';
 import { ToastLayer } from './TrophyToast';
 import { mergeToasts, pickToast, toastMs, type ToastItem, type ToastPick } from './toastQueue';
@@ -48,12 +50,24 @@ export function sfxFor(t: ToastItem): SfxName {
       return 'teacher';
     case 'firstOther':
       return 'firstOther';
-    // クリスマス（キャロルの新しい音色は未実装・今の音で代用）
+    // クリスマス: キャロルの音は xmasToastSeqFor（ここは譜面の無い通知の代わりの音）
     case 'xmasTrophy':
       return t.grade === 'F' ? 'firstSelf' : t.grade === 'Z' ? 'oops' : t.xmas?.stamp === 'SECRET' ? 'gold' : 'bronze';
     case 'xmasNote':
       return t.xmas?.icon === 'ticket' ? 'evTicket' : t.xmas?.icon === 'star' && t.xmas.stamp === '100%' ? 'evClear' : 'news';
   }
+}
+
+/** クリスマスの通知の曲（ボード R02・B01 の T）。無ければ null → sfxFor の音 */
+export function xmasToastSeqFor(t: ToastItem): XmasNote[] | null {
+  if (t.kind === 'xmasTrophy') return t.grade === 'F' ? XT.toastFirst : t.grade === 'Z' ? XT.toastOops : t.xmas?.stamp === 'SECRET' ? XT.toastSecret : XT.toastEvent;
+  if (t.kind === 'xmasNote') return t.xmas?.icon === 'ticket' ? XT.toastPresent : t.xmas?.icon === 'star' && t.xmas.stamp === '100%' ? XT.toastFull : t.xmas?.icon === 'boss' ? XT.bossNotice : null;
+  return null;
+}
+function playToastSfx(t: ToastItem, speed: number) {
+  const x = xmasToastSeqFor(t);
+  if (x) xmasSfx(x, (SFX_DELAY.news ?? 0.62) / speed);
+  else playSfx(sfxFor(t), speed);
 }
 
 function useWideToast() {
@@ -113,7 +127,7 @@ export function useToasts({
     setOut(false);
     setCur({ ...pick, n: ++seq.current });
     cb.current.onShown?.(pick.consumed);
-    playSfx(sfxFor(pick.item), toastSpeed());
+    playToastSfx(pick.item, toastSpeed());
   }, [cur, paused, queue]);
 
   // 出題・演出・読み込みが始まったら今の通知を下げ、キューの先頭に戻す（見せないまま消さない・2026-10-19 レビューで修正）
@@ -161,7 +175,7 @@ export function useToasts({
     closing.current = 0;
     setOut(false);
     setCur({ item: { ...item, replay: true }, more: 0, peek: null, consumed: [], rest: [], n: ++seq.current });
-    playSfx(sfxFor(item), toastSpeed());
+    playToastSfx(item, toastSpeed());
   }, []);
 
   const tap = useCallback(() => {

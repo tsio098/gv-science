@@ -144,4 +144,20 @@ const LIGHTING: XmasNote[] = [
   ...SN.map((m, i): XmasNote => [m, 0.05 + i * 0.35, 0.9, 'bell', 0.55]),
   [55, 6.4, 3.6, 'cbell', 0.8], [72, 6.4, 3.4, 'cbell', 0.4], [60, 6.6, 2.6, 'triangle', 0.2], [64, 6.6, 2.6, 'triangle', 0.18], [67, 6.6, 2.6, 'triangle', 0.16], [72, 6.6, 2.6, 'triangle', 0.14],
 ];
+// ほかの画面の譜面は xmasSeqData（xmas のチャンク）・通知は xmasToastSeq（TreeRoot）
 export const XMAS_SEQ = { live: LIVE, lighting: LIGHTING } satisfies Record<string, XmasNote[]>;
+
+// 鐘（A03）: 押した鐘 i の音・5 人で鳴ったとき（教会の鐘で上り下り → 和音）。音の高さはボードの M
+const BELL_M = [81, 79, 76, 74, 72];
+export const bellTapSeq = (i: number): XmasNote[] => {
+  const m = BELL_M[i] ?? 76;
+  return [[m, 0, 2.2, 'cbell', 0.8], [m, 0.38, 1.2, 'cbell', 0.28]];
+};
+export const BELLS_RING: XmasNote[] = [
+  [55, 0, 3.6, 'cbell', 1],
+  ...BELL_M.map((m, k): XmasNote => [m, 0.6 + k * 0.28, 1.6, 'cbell', 0.7]),
+  ...BELL_M.slice().reverse().map((m, k): XmasNote => [m, 2.0 + k * 0.28, 1.6, 'cbell', 0.7]),
+  ...BELL_M.map((m): XmasNote => [m, 3.5, 2.6, 'cbell', 0.45]),
+  [55, 3.5, 3.6, 'cbell', 0.9], [106, 3.5, 0.5, 'jingle', 0.8], [106, 4.1, 0.35, 'jingle', 0.5],
+  ...[60, 64, 67, 72].map((m, k): XmasNote => [m, 3.5, 2.2, 'triangle', 0.22 - k * 0.03]),
+];

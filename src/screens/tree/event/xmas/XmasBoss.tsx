@@ -6,7 +6,7 @@
  * 問題は「挑む」を押したときに Proxy が選ぶ（POST /tree/xmas/boss/start）。12/24 0:00（始めていれば +30 分）まで
  * 動きは transform だけ（止まっても最後の位置に見える）。音は付けない（shortcut: ボードの鐘の SEQ は効果音の担当がまとめて入れたら足す）
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { XmasBossResult, XmasBossSession } from '../../../../lib/treeApi';
 import { TreeApiError, startXmasBoss } from '../../../../lib/treeApi';
 import { PlayScreen } from '../../PlayScreen';
@@ -15,6 +15,8 @@ import { trophyToast } from '../../trophy/toastItems';
 import { rootClass } from '../../treeTheme';
 import { Phrases, PxBack, XMAS_ASSET, XMAS_SUBJECT_JA } from './XmasParts';
 import type { XmasEntry, XmasSubProps } from './xmasTypes';
+import { xmasSfx } from './xmasSfx';
+import * as SEQ from './xmasSeqData';
 import '../../../../styles/tree-xmas.css';
 import '../../../../styles/tree-xmas-boss.css';
 
@@ -69,6 +71,11 @@ export function XmasBossScreen({ state, me, reload, onClose, pushToasts, setSolv
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const staff = me.grade === '先生';
+  // 扉の奥へ（ボード B01 の I）: まだ挑んでいないときに開いたら
+  useEffect(() => {
+    if (!done) xmasSfx(SEQ.bossInvite, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const go = async () => {
     if (busy) return;
@@ -76,6 +83,7 @@ export function XmasBossScreen({ state, me, reload, onClose, pushToasts, setSolv
     setMsg(null);
     try {
       const s = await startXmasBoss();
+      xmasSfx(SEQ.bossQuestion, 0);
       setSolving(true);
       setStage({ kind: 'play', session: s });
     } catch (e) {
@@ -103,6 +111,7 @@ export function XmasBossScreen({ state, me, reload, onClose, pushToasts, setSolv
         onDone={() => {}}
         onBossDone={(result) => {
           setSolving(false);
+          xmasSfx(result.correct ? SEQ.bossCorrect : SEQ.bossWrong, 0);
           pushToasts((result.trophies ?? []).map((t) => trophyToast(t, subjectName(t.subject))));
           setStage({ kind: 'result', session: stage.session, result });
           void reload();
