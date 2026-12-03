@@ -36,7 +36,7 @@ import {
   RETRO,
   BRAND,
 } from './treeTheme';
-import { EventNode, eventNodeState, isBottleEvent } from './event/EventNode';
+import { EventNode, eventNodeState, isBottleEvent, isXmasEvent } from './event/EventNode';
 import { PxBottle } from './event/BottleParts';
 import { AbyssLockedSheet } from './event/AbyssLockedSheet';
 import { PxLock } from './event/EvParts';
@@ -511,10 +511,15 @@ export function TreeScreen(props: Props) {
           >
             {isBottleEvent(props.seasonEvent) ? (
               <PxBottle size={20} style={{ margin: '0 2px' }} />
+            ) : isXmasEvent(props.seasonEvent) ? (
+              <svg viewBox="0 0 9 9" width="18" height="18" shapeRendering="crispEdges" aria-hidden="true" style={{ margin: '0 2px' }}>
+                <path fill="#FFD86B" d="M4 0h1v2H4zM4 7h1v2H4zM0 4h2v1H0zM7 4h2v1H7zM3 2h3v5H3zM2 3h5v3H2z" />
+                <path fill="#FFFFFF" d="M4 3h1v3H4zM3 4h3v1H3z" />
+              </svg>
             ) : (
               <img src={EV_ASSET(ev.kind).icon2x} alt="" className="ev-mark-icon" />
             )}
-            <span className="ev-mark-text">{isBottleEvent(props.seasonEvent) ? 'BOTTLE' : name}</span>
+            <span className="ev-mark-text">{isBottleEvent(props.seasonEvent) ? 'BOTTLE' : isXmasEvent(props.seasonEvent) ? 'LIGHT' : name}</span>
             <span className="ev-mark-chev" aria-hidden="true">›</span>
             {/* 予告の日付は札の下に小さく（札の幅を開催中と同じにして、375px 幅でも根の分野にかからないように）*/}
             {st === 'soon' && <span className="ev-mark-date">{evMd(ev.startAt)}〜</span>}

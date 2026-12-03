@@ -1,0 +1,329 @@
+/**
+ * クリスマスのイベント画面（ボード E01・I01・E05）: 塾全体で 1 本のツリー。
+ *   上: 戻る・ロゴ・あと n 日・遊び方 ／ 右上: 虫めがね（0.5 倍 ⇄ 1 倍）
+ *   下のボックス: 完成度 % と n / 400（+超えた分）・次のチケットまで・30% から 10% ごとの区切り・節目（10・25・50・80）・
+ *     自分の色と飾った数・「自分の分を光らせる」・「マーク演習を解く」（科目は Proxy が自動で決める＝11-30 先生）
+ *   場面: 鐘（謎 1）・根元の箱（謎 2）・最後の扉（鐘と箱が解かれたら）は押すと onBell / onBox / onDoor
+ * iPad 横（≥900px）は左に場面・右 400px の常設パネル（§12-3）。遊び方（E05）は同じ画面の上に重ねるページ
+ * 予告（soon）は遊び方だけ（ノード・バナーから）。終わった後（closed・12/25 まで）は完成したツリー（解くボタンなし）
+ */
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { XmasState, XmasSubject } from '../../../../lib/treeApi';
+import { evLeftText, evMd, useEvNow } from '../evTheme';
+import { XmasScene } from './XmasScene';
+import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_SUBJECT_JA, XmasLogo, nextTicketText, xmasColor, xmasPct } from './XmasParts';
+import '../../../../styles/tree-xmas.css';
+
+interface Props {
+  state: XmasState;
+  message?: string | null;
+  busy?: boolean;
+  onBack: () => void;
+  /** 「マーク演習を解く」（始めて出していない挑戦があればその続き）*/
+  onPlay: () => void;
+  onBell?: (i: number) => void;
+  onBox?: () => void;
+  onDoor?: () => void;
+  /** パネルに足すもの（謎・ボス・贈り物・誘う・ふりかえり・先生用への入口）。各機能の画面が入れる */
+  extras?: ReactNode;
+  /** 場面に重ねるもの（演出）*/
+  overlay?: ReactNode;
+  /** 最初から遊び方を開く（予告のノードから）*/
+  rulesFirst?: boolean;
+}
+
+export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, overlay, rulesFirst }: Props) {
+  const now = useEvNow();
+  const ev = state.event!;
+  const cfg = state.config;
+  const full = cfg?.full ?? 400;
+  const t = state.tree;
+  const count = t?.count ?? 0;
+  const fillN = Math.min(count, full);
+  const over = Math.max(0, count - full);
+  const pct = xmasPct(count, full);
+  const me = state.me ?? null;
+  const [glow, setGlow] = useState(false);
+  const [zoom, setZoom] = useState(false);
+  const [rules, setRules] = useState(!!rulesFirst || ev.phase === 'soon');
+  const [pressed, setPressed] = useState<Set<number>>(() => new Set());
+  const vp = useRef<HTMLDivElement>(null);
+  const dock = useDock();
+
+  // 拡大・縮小したら見やすい所へ（ボードと同じ: 拡大は塔の中ほど・縮小は上から 130px）
+  useEffect(() => {
+    const el = vp.current;
+    if (!el) return;
+    const id = window.setTimeout(() => {
+      if (zoom) {
+        el.scrollLeft = 342;
+        el.scrollTop = 300;
+      } else {
+        el.scrollLeft = 0;
+        el.scrollTop = 130;
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [zoom]);
+
+  // 押した鐘は 1 分だけかすかに光る（本人の画面だけ・時間は出さない＝11-04 先生）
+  const bell = (i: number) => {
+    setPressed((s) => new Set(s).add(i));
+    window.setTimeout(() => setPressed((s) => {
+      const n = new Set(s);
+      n.delete(i);
+      return n;
+    }), 60_000);
+    onBell?.(i);
+  };
+
+  const pending = state.plays?.find((p) => p.pending) ?? null;
+  const next = (pending?.subject ?? state.next ?? null) as XmasSubject | null;
+  const open = ev.phase === 'open';
+  const scale = zoom ? 1 : 0.5;
+  const vw = dock ? Math.max(0, window.innerWidth - 400) : window.innerWidth;
+  // 縮小のときは場面の中央（塔）を画面の中央に
+  const left = zoom ? 0 : Math.round(vw / 2 - (1074 * scale) / 2);
+  const ticks = useMemo(() => [30, 40, 50, 60, 70, 80, 90], []);
+
+  return (
+    <div className={`xm-root${dock ? ' is-dock' : ''}`}>
+      <div ref={vp} className={`xm-vp${zoom ? ' is-zoom' : ''}`} role="region" aria-label="塾のツリー（スクロールで動かせる）">
+        <div style={{ position: 'relative', width: zoom ? 1074 : '100%', height: zoom ? 1960 : 1060, overflow: 'hidden' }}>
+          <div className="xm-scene" style={{ left, transform: zoom ? 'none' : `scale(${scale})` }}>
+            <XmasScene
+              tree={t?.tree ?? ''}
+              smalls={t?.smalls ?? ''}
+              threads={t?.threads ?? ''}
+              full={full}
+              star={!!t?.star}
+              mine={me?.mine ?? []}
+              myColor={me ? me.color : null}
+              glow={glow}
+              onBell={open && onBell ? bell : undefined}
+              pressed={pressed}
+              bellLetters={state.bells?.letters ?? null}
+              onBox={onBox}
+              boxOpen={!!state.box?.open}
+              doorVisible={!!state.door?.visible}
+              onDoor={onDoor}
+            />
+          </div>
+        </div>
+      </div>
+      {overlay}
+
+      <div className="xm-head">
+        <button type="button" className="xm-iconbtn xm-px2" aria-label="ツリーへ戻る" onClick={onBack}>
+          <PxBack />
+        </button>
+        <span className="xm-rays" aria-hidden="true" style={{ left: 96, top: -40, width: 140, height: 140 }} />
+        <h1 className="xm-head-logo">
+          <XmasLogo size="head" />
+        </h1>
+        <span className="xm-days xm-dot">
+          {open ? (
+            evLeftText(ev.endAt, now).replace(/^あと /, 'あと ')
+          ) : ev.phase === 'soon' ? (
+            `${evMd(ev.startAt)} から`
+          ) : (
+            '完成'
+          )}
+        </span>
+        <button type="button" className="xm-iconbtn xm-px2" aria-label="遊び方" onClick={() => setRules(true)}>
+          <PxHelp />
+        </button>
+      </div>
+
+      <button type="button" className="xm-box xm-zoom" onClick={() => setZoom((z) => !z)} aria-label={zoom ? '元の大きさに戻す' : '拡大する'} aria-pressed={zoom}>
+        <PxZoom zoomed={zoom} />
+      </button>
+
+      <div className="xm-box xm-panel">
+        <div className="xm-row" style={{ alignItems: 'flex-end' }}>
+          <span className="xm-arc xm-chrome xm-gold" style={{ fontSize: 22, lineHeight: 1 }}>
+            {pct}%
+          </span>
+          <span className="xm-arc" style={{ fontSize: 8, paddingBottom: 1 }}>
+            {fillN}
+            <span className="xm-dot" style={{ fontSize: 12, color: '#9FC3DA' }}>
+              {' '}
+              / {full}
+            </span>
+          </span>
+          {over > 0 && (
+            <span className="xm-arc" style={{ fontSize: 8, color: '#FFD86B', paddingBottom: 1 }}>
+              +{over}
+            </span>
+          )}
+          <span className="xm-dot" style={{ marginLeft: 'auto', fontSize: 12, color: '#C4DDEC', paddingBottom: 1 }}>
+            {nextTicketText(count, full)}
+          </span>
+        </div>
+        <div className="xm-bar" role="img" aria-label={`完成度 ${pct}%。30% から 10% ごとにチケット抽選が 1 枚ずつ増える`}>
+          <span className="xm-bar-fill" style={{ width: `${pct}%` }} />
+          {ticks.map((p) => (
+            <span key={p} className="xm-tick" style={{ left: `${p}%` }} />
+          ))}
+          {(cfg?.milestones ?? []).map((m) => (
+            <span key={`m${m}`} className="xm-ms" aria-hidden="true" style={{ left: `${(m * 100) / full}%` }} />
+          ))}
+        </div>
+        {me && (
+          <div className="xm-row">
+            <PxOrnament color={xmasColor(me.color)} size={12} style={{ filter: `drop-shadow(0 0 5px ${xmasColor(me.color)})` }} />
+            <span className="xm-dot" style={{ fontSize: 13 }}>
+              あなた{' '}
+              <span className="xm-arc" style={{ fontSize: 9 }}>
+                {me.lights}
+              </span>{' '}
+              個
+            </span>
+            <button type="button" className={`xm-btn2 xm-px2${glow ? ' is-on' : ''}`} aria-pressed={glow} onClick={() => setGlow((g) => !g)} style={{ marginLeft: 'auto' }}>
+              <span className="xm-dot" style={{ fontSize: 12 }}>
+                {glow ? '元に戻す' : '自分の分を光らせる'}
+              </span>
+            </button>
+          </div>
+        )}
+        {message && <p className="xm-msg xm-dot" style={{ margin: 0 }}>{message}</p>}
+        {extras}
+        {open && (
+          <button type="button" className="xm-cta xm-px2" disabled={busy || (!next && !state.staff)} onClick={onPlay}>
+            <span className="xm-px2">
+              <span className="xm-dot" style={{ fontSize: 17, lineHeight: 1 }}>
+                {pending ? '続きを提出する' : 'マーク演習を解く'}
+              </span>
+              {!next && !state.staff ? (
+                <span className="xm-dot" style={{ fontSize: 11 }}>今日の分は終わり</span>
+              ) : next && pending ? (
+                <span className="xm-dot" style={{ fontSize: 11 }}>{XMAS_SUBJECT_JA[next]}</span>
+              ) : null}
+            </span>
+          </button>
+        )}
+      </div>
+
+      {rules && <XmasRules state={state} onClose={() => (ev.phase === 'soon' ? onBack() : setRules(false))} />}
+    </div>
+  );
+}
+
+/** iPad 横（≥900px）は右に常設パネル */
+function useDock() {
+  const q = '(min-width: 900px)';
+  const [m, setM] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(q);
+    if (!mq) return;
+    const f = () => setM(mq.matches);
+    mq.addEventListener?.('change', f);
+    return () => mq.removeEventListener?.('change', f);
+  }, []);
+  return m;
+}
+
+/** 遊び方（ボード E05）。説明の文は足さない（11-04 先生）*/
+export function XmasRules({ state, onClose }: { state: XmasState; onClose: () => void }) {
+  const ev = state.event!;
+  const cfg = state.config;
+  const full = cfg?.full ?? 400;
+  const orn = Math.round((cfg?.orn ?? 0.8) * 100);
+  const gold = Math.round((cfg?.gold ?? 0.95) * 100);
+  const wd = (ms: number) => '日月火水木金土'[new Date(ms + 9 * 3600_000).getUTCDay()];
+  return (
+    <div className="xm-page" role="dialog" aria-label="遊び方" style={{ zIndex: 10 }}>
+      <div className="xm-page-body" style={{ gap: 12 }}>
+        <div className="xm-page-head">
+          <button type="button" className="xm-iconbtn xm-px2" aria-label="閉じる" onClick={onClose} style={{ background: 'rgba(234,246,255,.14)', boxShadow: 'none' }}>
+            <svg viewBox="0 0 7 7" width="14" height="14" shapeRendering="crispEdges" aria-hidden="true">
+              <path fill="#EAF6FF" d="M0 0h1v1H0zM1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 4h1v1H4zM5 5h1v1H5zM6 6h1v1H6zM6 0h1v1H6zM5 1h1v1H5zM4 2h1v1H4zM2 4h1v1H2zM1 5h1v1H1zM0 6h1v1H0z" />
+            </svg>
+          </button>
+          <h1 className="xm-dot" style={{ margin: 0, fontSize: 20, fontWeight: 'normal', textShadow: '2px 2px 0 #02101E' }}>
+            遊び方
+          </h1>
+          <span style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }} aria-label="LET THERE BE LIGHT">
+            <span className="xm-arc" style={{ fontSize: 6, letterSpacing: '.2em', color: '#FFF3C4' }}>
+              LET THERE BE
+            </span>
+            <span className="xm-arc xm-chrome xm-glow" style={{ fontSize: 14, lineHeight: 1 }}>
+              LIGHT
+            </span>
+          </span>
+        </div>
+        <Sec>
+          <span className="xm-dot" style={{ fontSize: 17, lineHeight: 1.5 }}>
+            みんなで海の底に
+            <br />
+            クリスマスツリーを作ろう
+          </span>
+          <span className="xm-dot" style={{ fontSize: 13, color: '#C4DDEC' }}>
+            {evMd(ev.startAt)}（{wd(ev.startAt)}）〜 {evMd(ev.endAt - 1)}（{wd(ev.endAt - 1)}）
+          </span>
+        </Sec>
+        <Sec n="1" title="マーク演習を解く">
+          <ul className="xm-list xm-dot">
+            <li>{Math.round((cfg?.limitMs ?? 2_400_000) / 60_000)} 分。1 日 {cfg?.daily ?? 2} 回まで</li>
+          </ul>
+        </Sec>
+        <Sec n="2" title="オーナメントを飾る">
+          <div style={{ display: 'flex', gap: 10 }}>
+            <span style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, padding: 10, background: 'rgba(234,246,255,.06)' }}>
+              <PxOrnament color="#577F8B" size={15} style={{ filter: 'drop-shadow(0 0 6px #577F8B)' }} />
+              <span className="xm-dot" style={{ fontSize: 13 }}>
+                <span className="xm-arc" style={{ fontSize: 10 }}>
+                  {orn}%
+                </span>{' '}
+                以上で 1 個
+              </span>
+            </span>
+            <span style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, padding: 10, background: 'rgba(255,216,107,.1)' }}>
+              <PxOrnament color="#FFD86B" size={15} style={{ filter: 'drop-shadow(0 0 6px #FFD86B)' }} />
+              <span className="xm-dot" style={{ fontSize: 13 }}>
+                <span className="xm-arc" style={{ fontSize: 10, color: '#FFD86B' }}>
+                  {gold}%
+                </span>{' '}
+                以上は金のオーナメント
+              </span>
+            </span>
+          </div>
+          <ul className="xm-list xm-dot">
+            <li>
+              <b>{full} 個</b>でツリーが完成
+            </li>
+          </ul>
+        </Sec>
+        <Sec n="3" title="チケット抽選">
+          <ul className="xm-list xm-dot">
+            <li>30% で 1 枚、10% ごとに +1（最大 8 枚）</li>
+            <li>12/25 5:00 に抽選。飾った数が多いほど当たりやすい</li>
+            <li>使えるのは {ev.ticketFrom ? evMd(ev.ticketFrom) : '12/26'} だけ</li>
+          </ul>
+        </Sec>
+        <Sec n="!" title="途中で画面を離れると終了" warn />
+        <span className="xm-dot" style={{ fontSize: 12, color: '#9FC3DA', textAlign: 'center' }}>
+          完成したツリーは 12/25 まで見られます
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Sec({ n, title, warn, children }: { n?: string; title?: string; warn?: boolean; children?: ReactNode }) {
+  return (
+    <div className="xm-box" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {title && (
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+          <span className="xm-arc" style={{ fontSize: 10, color: warn ? '#FF8A8A' : '#FFD86B' }}>
+            {n}
+          </span>
+          <span className="xm-dot" style={{ fontSize: 16 }}>
+            {title}
+          </span>
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}

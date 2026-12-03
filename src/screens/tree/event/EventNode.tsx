@@ -12,13 +12,23 @@ import { PxLock } from './EvParts';
 import { BottleLogo, PxBottle } from './BottleParts';
 import '../../../styles/tree-event.css';
 
-export type EventNodeState = 'soon' | 'lock' | 'open' | 'prog' | 'test' | 'clear' | 'mail' | 'invite';
+export type EventNodeState = 'soon' | 'lock' | 'open' | 'prog' | 'test' | 'clear' | 'mail' | 'invite' | 'todo' | 'done';
 
 /** Message in a Bottle のイベントか（古い Proxy は mode が無い）*/
 export const isBottleEvent = (s: SeasonEventState | null | undefined) => !!s?.event && (s.event.mode === 'bottle' || s.event.kind === 'bottle');
 
+/** クリスマス「LET THERE BE LIGHT」（mode 'xmas'・2026-12-05〜・ボード T01）*/
+export const isXmasEvent = (s: SeasonEventState | null | undefined) => !!s?.event && (s.event.mode === 'xmas' || s.event.kind === 'xmas');
+
 export function eventNodeState(s: SeasonEventState): EventNodeState | null {
   const ev = s.event;
+  // クリスマス: 予告（押すと遊び方）/ 開催中（今日まだ挑戦していないときは赤い「!」）/ 終了（12/25 まで完成したツリー・頂上の星）
+  if (ev && isXmasEvent(s)) {
+    if (ev.phase === 'soon') return 'soon';
+    if (ev.phase === 'closed') return 'done';
+    const left = s.xmas?.todayLeft ?? {};
+    return Object.values(left).some((n) => n > 0) ? 'todo' : 'open';
+  }
   if (!ev || ev.phase === 'closed') return null;
   if (ev.phase === 'soon') return 'soon';
   if (isBottleEvent(s)) {
@@ -48,6 +58,7 @@ export function EventNode({ state, x, y, onOpen }: Props) {
   const st = eventNodeState(state);
   if (!st || !state.event) return null;
   if (isBottleEvent(state)) return <BottleNode state={state} st={st} x={x} y={y} onOpen={onOpen} />;
+  if (isXmasEvent(state)) return <XmasNode state={state} st={st} x={x} y={y} onOpen={onOpen} />;
   const ev = state.event;
   const a = EV_ASSET(ev.kind);
   const c = evColor(ev.kind);
@@ -55,7 +66,7 @@ export function EventNode({ state, x, y, onOpen }: Props) {
   const full = pct >= 100;
   const dim = st === 'soon' || st === 'lock';
   const fill = full ? '100%' : `${Math.floor(pct / 12.5) * 12.5}%`;
-  const badge = ({ soon: 'SOON', lock: 'LOCK', open: 'NEW', prog: `${pct}%`, test: 'TEST', clear: 'CLEAR', mail: '', invite: '' } as Record<EventNodeState, string>)[st];
+  const badge = ({ soon: 'SOON', lock: 'LOCK', open: 'NEW', prog: `${pct}%`, test: 'TEST', clear: 'CLEAR', mail: '', invite: '', todo: '', done: '' } as Record<EventNodeState, string>)[st];
   const label = st === 'soon' ? `${evMd(ev.startAt)} から` : st === 'lock' ? '' : evLeftText(ev.endAt, now);
   const name = ev.name;
   const aria =
@@ -122,7 +133,7 @@ function BottleNode({ state, st, x, y, onOpen }: Props & { st: EventNodeState })
   const soon = st === 'soon';
   const full = st === 'clear' || pt >= max;
   const fill = full ? '100%' : `${Math.floor(Math.min(1, pt / max) * 8) * 12.5}%`;
-  const badge = { soon: 'SOON', open: 'NEW', mail: String(b?.unread ?? 0), prog: `${pt}PT`, invite: '???', clear: 'CLEAR', lock: '', test: '' }[st];
+  const badge = { soon: 'SOON', open: 'NEW', mail: String(b?.unread ?? 0), prog: `${pt}PT`, invite: '???', clear: 'CLEAR', lock: '', test: '', todo: '', done: '' }[st];
   const badgeStyle =
     st === 'mail' || st === 'open'
       ? { background: '#FF7A45', color: '#140A05', boxShadow: st === 'mail' ? '0 0 10px rgba(255,122,69,.6)' : undefined }
@@ -173,6 +184,53 @@ function BottleNode({ state, st, x, y, onOpen }: Props & { st: EventNodeState })
   ) : (
     <button type="button" className="ev-node nd" aria-label={aria} style={{ left: x, top: y }} onClick={onOpen}>
       {body}
+    </button>
+  );
+}
+
+/** 9×9 ドットの星（クリスマスのノード）*/
+function XmasStar({ size, dim }: { size: number; dim?: boolean }) {
+  return (
+    <svg viewBox="0 0 9 9" width={size} height={size} shapeRendering="crispEdges" aria-hidden="true" style={{ display: 'block', position: 'relative', filter: dim ? undefined : 'drop-shadow(0 0 8px rgba(255,236,170,.9))', opacity: dim ? 0.45 : 1 }}>
+      <path fill={dim ? '#C4DDEC' : '#FFD86B'} d="M4 0h1v2H4zM4 7h1v2H4zM0 4h2v1H0zM7 4h2v1H7zM3 2h3v5H3zM2 3h5v3H2z" />
+      {!dim && <path fill="#FFF0B0" d="M1 1h1v1H1zM7 1h1v1H7zM1 7h1v1H1zM7 7h1v1H7z" />}
+      {!dim && <path fill="#FFFFFF" d="M4 3h1v3H4zM3 4h3v1H3z" />}
+    </svg>
+  );
+}
+
+/**
+ * クリスマスのノード（ボード T01・72×72）: 予告 = 灰色の星と開始日（押すと遊び方）/ 開催中 = 金の縁と光の筋（今日まだのとき右上に赤い「!」）/
+ * 終了（12/24 0:00〜12/25）= 頂上の星の絵。下に「LIGHT」と「あと n 日」
+ */
+function XmasNode({ state, st, x, y, onOpen }: Props & { st: EventNodeState }) {
+  const now = useEvNow();
+  const ev = state.event!;
+  const soon = st === 'soon';
+  const done = st === 'done';
+  const label = soon ? `${evMd(ev.startAt)} から` : done ? '完成' : evLeftText(ev.endAt, now);
+  const aria = soon ? `LET THERE BE LIGHT（${evMd(ev.startAt)} から）の遊び方を開く` : `LET THERE BE LIGHT（${done ? '完成したツリー' : `${st === 'todo' ? '今日まだ挑戦していません・' : ''}${evLeftText(ev.endAt, now)}`}）を開く`;
+  const rays = 'repeating-conic-gradient(from 0deg,rgba(255,226,140,.25) 0deg 10deg,rgba(255,226,140,0) 10deg 30deg)';
+  return (
+    <button type="button" className="ev-node nd is-xmas" aria-label={aria} style={{ left: x, top: y }} onClick={onOpen}>
+      <span className="ev-xm-node" style={{ background: soon ? 'rgba(234,246,255,.35)' : done ? '#FFF3C4' : '#FFD86B', filter: soon ? undefined : 'drop-shadow(0 0 8px rgba(255,216,107,.45))' }}>
+        <span className="ev-xm-face" style={{ background: done ? '#12305A' : '#0B1D3A' }}>
+          {!soon && <span className="ev-xm-rays" aria-hidden="true" style={{ background: done ? 'repeating-conic-gradient(from 0deg,rgba(255,236,170,.4) 0deg 10deg,rgba(255,236,170,0) 10deg 30deg)' : rays }} />}
+          {done ? (
+            <img src="/tree/brand/ev/xmas/topper_star.png" alt="" style={{ position: 'relative', width: 37, height: 39, imageRendering: 'pixelated', filter: 'drop-shadow(0 0 6px rgba(255,236,170,.95))' }} />
+          ) : (
+            <XmasStar size={soon ? 30 : 40} dim={soon} />
+          )}
+          {soon && <span className="ev-arc" style={{ position: 'absolute', bottom: 6, fontSize: 6, color: '#EAF6FF' }}>{evMd(ev.startAt)}</span>}
+          {st === 'todo' && (
+            <span className="ev-xm-bang" aria-hidden="true">
+              <span className="ev-arc">!</span>
+            </span>
+          )}
+        </span>
+      </span>
+      <span className="ev-arc" style={{ fontSize: 10, marginTop: 4, color: '#FFE9A0', letterSpacing: '.06em', opacity: soon ? 0.6 : 1 }}>LIGHT</span>
+      <span className="ev-dot ev-node-days" style={{ color: soon ? 'rgba(234,251,255,.6)' : '#FFF3C4' }}>{label}</span>
     </button>
   );
 }

@@ -83,6 +83,19 @@ export const EV_COLOR: Record<string, { bg: string; card: string; main: string; 
     rgb: '246,213,142',
     chrome: 'linear-gradient(180deg,#FFFFFF 0%,#FFF1CF 30%,#F6D58E 52%,#A9792E 52%,#E7B85C 74%,#FFE7A8 100%)',
   },
+  // クリスマス「LET THERE BE LIGHT」（実装手順_クリスマス §12・ボード E01）: 夜の海＋金（主色）＋光の水色（差し色）・ボックスの枠 #3D74B8
+  xmas: {
+    bg: 'linear-gradient(180deg,#0B2A4C 0%,#06142C 45%,#040B1A 100%)',
+    card: 'rgba(3,10,28,.58)',
+    main: '#FFD86B',
+    onMain: '#1A0E00',
+    side: '#7A5A10',
+    text: '#EAF6FF',
+    sub: '#9FC3DA',
+    accent: '#9FE6F2',
+    rgb: '255,216,107',
+    chrome: 'linear-gradient(180deg,#FFFFFF 0%,#FFF7D6 30%,#FFD86B 52%,#B07A1E 52%,#F2B83A 74%,#FFF0B0 100%)',
+  },
 };
 export const evColor = (kind: string) => EV_COLOR[kind] ?? EV_COLOR.halloween!;
 

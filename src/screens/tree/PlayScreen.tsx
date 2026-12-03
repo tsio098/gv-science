@@ -39,21 +39,24 @@
  * - Message in a Bottle（2026-10-25・ボード B06）: 届いたボトル（session.bottleId）と ABYSS からの招待状（session.invite）は 1 問・制限時間なし・
  *   アリーナと同じく画面を離れたら即採点（中断も採点）。1 問だけなので、決定していなくても選んだ（入力した）答えで採点する。
  *   提出は /tree/bottle/submit・/tree/bottle/invite/submit。ボトルは羊皮紙の色（is-ev-bottle）・招待状は ABYSS の色。「あとで復習」は出さない
+ * - クリスマスの共テ模試（2026-12-05〜・session.xmas）: 全体 40 分（Proxy の endsAt まで・問題ごとの時間で次へ進めない）・アリーナと同じく
+ *   画面を離れたら終了（離れている間は問題を隠す）・時間切れは決定した問題だけで採点。決定するたびに決定済みの解答を Proxy にも途中保存する
+ *   （10 秒に 1 回まで・送れなくても止めない＝LINE のブラウザが落ちて端末の保存が消えても採点に入る・11-30 先生）。提出は /tree/xmas/submit。「あとで復習」は出さない
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AbyssPart, ArenaResult, BottleResult, FieldGroup, InviteResult, PlayQuestion, SeasonEventTestResult, SubmitResult, TreeSession } from '../../lib/treeApi';
+import type { AbyssPart, ArenaResult, BottleResult, FieldGroup, InviteResult, PlayQuestion, SeasonEventTestResult, SubmitResult, TreeSession, XmasResult, XmasSession } from '../../lib/treeApi';
 /** 途中で終了した 1 回だけの挑戦（画面を離れた・中断・前回離れたまま開いた）*/
 interface EndState {
   reason: EndReason;
   /** 決定した問題の数（採点に入る）*/
   decided: number;
   sending: boolean;
-  result: ArenaResult | SeasonEventTestResult | BottleResult | InviteResult | null;
+  result: ArenaResult | SeasonEventTestResult | BottleResult | InviteResult | XmasResult | null;
   error: string | null;
   /** 送り直しても通らないエラー */
   final: boolean;
 }
-import { FIELD_TEST, TreeApiError, choiceText, markPlayShown, playKindLabel, circled, storedResultOf, submitArena, submitBottle, submitInvite, submitSeasonEventTest, submitTreeSession, treeImage } from '../../lib/treeApi';
+import { FIELD_TEST, TreeApiError, choiceText, markPlayShown, playKindLabel, circled, saveXmasProgress, storedResultOf, submitArena, submitBottle, submitInvite, submitSeasonEventTest, submitTreeSession, submitXmas, treeImage } from '../../lib/treeApi';
 import { EV_NAME } from './event/evTheme';
 import { endAction, type EndReason } from '../../lib/playEnd';
 import { Ico } from './TreeIcons';
@@ -77,6 +80,8 @@ interface Props {
   /** Message in a Bottle: 届いたボトル（session.bottleId）・招待状（session.invite）の採点 */
   onBottleDone?: (result: BottleResult) => void;
   onInviteDone?: (result: InviteResult) => void;
+  /** クリスマスの共テ模試の採点（session.xmas のとき）*/
+  onXmasDone?: (result: XmasResult) => void;
 }
 
 /** アリーナの途中経過（端末に残す）*/
@@ -211,13 +216,16 @@ export function PlayScreen(props: Props) {
   return <PlayBody {...props} />;
 }
 
-function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onArenaDone, onEventTestDone, onBottleDone, onInviteDone }: Props) {
+function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onArenaDone, onEventTestDone, onBottleDone, onInviteDone, onXmasDone }: Props) {
   const isArena = (session as { arena?: boolean }).arena === true;
   /** Message in a Bottle: 届いたボトル・ABYSS からの招待状（1 問・制限時間なし・離れたら即採点）*/
   const bottleId = (session as { bottleId?: string }).bottleId ?? null;
   const isBottle = !!bottleId;
   const isInvite = (session as { invite?: boolean }).invite === true;
   const isMsg = isBottle || isInvite;
+  /** クリスマスの共テ模試（全体 40 分・1 回だけ）*/
+  const xmasInfo = (session as Partial<XmasSession>).xmas ?? null;
+  const isXmas = !!xmasInfo;
   /** 季節イベント: 挑戦（5 問・ふつうの提出）とテスト（20 問・1 回だけ）*/
   const evKind = (session as { event?: { kind?: string } }).event?.kind ?? null;
   const isEventTest = (session as { eventTest?: boolean }).eventTest === true;
@@ -225,12 +233,12 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   /** 分野テスト: 種別が問題ごとに変わる */
   const isFieldTest = session.qtype === FIELD_TEST;
   /** 途中を端末に残して再開する挑戦（1 回だけのもの）*/
-  const keepsProgress = isArena || isEventTest || isMsg;
+  const keepsProgress = isArena || isEventTest || isMsg || isXmas;
   /** 制限時間を過ぎたら自動で次の問題へ（イベントのテスト）*/
   const autoNext = isEventTest;
   /** 途中で画面を離れたら終了する挑戦（keepsProgress と同じ）。sessionEnded = 前回離れたまま開いた（Proxy の ended）*/
   const oneShot = keepsProgress;
-  const col = isArena ? ARENA_GOLD : isInvite ? '#00E5FF' : isBottle ? '#F6D58E' : isEvent ? '#FF9A1F' : groupColor(group);
+  const col = isArena ? ARENA_GOLD : isInvite ? '#00E5FF' : isBottle ? '#F6D58E' : isXmas ? '#FFD86B' : isEvent ? '#FF9A1F' : groupColor(group);
   const bonusMax = isArena ? 75 : 25;
   /** テストの途中で先生が外した問題の代わりに、提出のときに足された問題（2026-10-23・Proxy の more）*/
   const [extra, setExtra] = useState<{ units: TreeSession['units']; questions: TreeSession['questions'] } | null>(null);
@@ -266,7 +274,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       else n.add(qid);
       return n;
     });
-  const mark = (qid: string) => (isArena || isEventTest || isMsg ? null : <MarkToggle on={marked.has(qid)} onToggle={() => toggleMark(qid)} />);
+  const mark = (qid: string) => (isArena || isEventTest || isMsg || isXmas ? null : <MarkToggle on={marked.has(qid)} onToggle={() => toggleMark(qid)} />);
   /** ABYSS: 設問ごとの欄の入力と、キーパッドで入力中の数値欄 */
   const isBackStage = session.stage === 'back';
   const [raws, setRaws] = useState<Record<string, RawVal[]>>(() => saved?.raws ?? {});
@@ -288,7 +296,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   const shownSent = useRef(false);
   const times = useRef<Record<string, number>>(saved?.times ?? {});
   const areaRef = useRef<HTMLDivElement>(null);
-  const [away, reveal] = useAway(isArena);
+  const [away, reveal] = useAway(isArena || isXmas);
   /** 再開した問題の時計の始まり（autoNext のときだけ使う）*/
   const resumeAt = useRef(saved?.cur ?? null);
   /** 決定（または時間切れ）した単位。同じ単位で 2 回送らない */
@@ -389,6 +397,8 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   // アリーナの全体の時間: 決定した問題の時間の合計 + いまの問題の時計（決定した問題はもう数えない）
   const arenaLimitMs = isArena ? units.reduce((s, u) => s + u.limitSec * 1000, 0) + ARENA_EXTRA_MS : 0;
   const decidedMs = () => Object.values(times.current).reduce((s, v) => s + (Number(v) || 0), 0);
+  // クリスマス: 全体 40 分の残り（Proxy の endsAt まで・端末の時計）。now（performance）と一緒に 250ms ごとに描き直る
+  const xmasLeftMs = xmasInfo ? Math.max(0, xmasInfo.endsAt - Date.now()) : 0;
   const arenaUsedMs = isArena ? decidedMs() + (decidedIdx.current === idx ? 0 : elapsed) : 0;
   const filledQ = (q: PlayQuestion) =>
     q.answer.kind === 'parts'
@@ -444,6 +454,10 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
         const r = await submitArena(session.sessionId, answers, { spanMs: spanMs() });
         saveArena(session.sessionId, null);
         onArenaDone?.(r);
+      } else if (isXmas) {
+        const r = await submitXmas(session.sessionId, answers, { spanMs: spanMs() });
+        saveArena(session.sessionId, null);
+        onXmasDone?.(r);
       } else if (isMsg) {
         const r = isBottle ? await submitBottle(bottleId!, answers) : await submitInvite(answers);
         saveArena(session.sessionId, null);
@@ -474,7 +488,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       }
     } catch (e) {
       // 前の送信が届いていた（応答だけ届かなかった）→ 保存した採点で結果画面へ（2026-10-23 不具合調査 ○16）
-      const stored = isArena ? storedResultOf<ArenaResult>(e) : isEventTest || isMsg ? storedResultOf<SeasonEventTestResult | BottleResult | InviteResult>(e) : null;
+      const stored = isArena ? storedResultOf<ArenaResult>(e) : isEventTest || isMsg || isXmas ? storedResultOf<SeasonEventTestResult | BottleResult | InviteResult | XmasResult>(e) : null;
       if (stored) {
         saveArena(session.sessionId, null);
         doneWith(stored);
@@ -530,6 +544,8 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
     try {
       const r = isArena
         ? await submitArena(session.sessionId, answers, { ended: true, keepalive, spanMs: spanMs() })
+        : isXmas
+          ? await submitXmas(session.sessionId, answers, { ended: true, keepalive, spanMs: spanMs() })
         : isBottle
           ? await submitBottle(bottleId!, answers, { ended: true, keepalive })
           : isInvite
@@ -540,7 +556,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       setEnded((s) => s && { ...s, sending: false, result: r, error: null });
     } catch (e) {
       // 前の送信（keepalive など）が届いていた → 保存した採点を結果として出す（2026-10-23 不具合調査 ○16）
-      const stored = isArena ? storedResultOf<ArenaResult>(e) : storedResultOf<SeasonEventTestResult | BottleResult | InviteResult>(e);
+      const stored = isArena ? storedResultOf<ArenaResult>(e) : storedResultOf<SeasonEventTestResult | BottleResult | InviteResult | XmasResult>(e);
       if (stored) {
         saveArena(session.sessionId, null);
         setEnded((s) => s && { ...s, sending: false, result: stored, error: null });
@@ -569,8 +585,9 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   const sendEndedRef = useRef(sendEnded);
   sendEndedRef.current = sendEnded;
   /** 採点の結果を画面ごとの受け取り先へ（テスト・ボトル・招待状）*/
-  function doneWith(r: ArenaResult | SeasonEventTestResult | BottleResult | InviteResult) {
+  function doneWith(r: ArenaResult | SeasonEventTestResult | BottleResult | InviteResult | XmasResult) {
     if (isArena) onArenaDone?.(r as ArenaResult);
+    else if (isXmas) onXmasDone?.(r as XmasResult);
     else if (isBottle) onBottleDone?.(r as BottleResult);
     else if (isInvite) onInviteDone?.(r as InviteResult);
     else onEventTestDone?.(r as SeasonEventTestResult);
@@ -678,6 +695,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
     for (const id of unit.qids) times.current[id] = spent / unit.qids.length;
     clock.current.lastAt = Date.now();
     if (keepsProgress) saveProgress({ idx: Math.min(idx + 1, units.length - 1), picks, times: times.current, raws });
+    if (isXmas && idx + 1 < units.length) pushXmasProgress();
     if (idx + 1 >= units.length) {
       void submit();
       return;
@@ -704,6 +722,47 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
     return () => clearTimeout(t);
   }, [timeUp, idx]);
 
+  // クリスマス: 決定済みの解答を Proxy にも途中保存（10 秒に 1 回まで・最後の 1 回は 10 秒後に送る・送れなくても止めない）
+  const xmasPush = useRef<{ at: number; timer: number | undefined }>({ at: 0, timer: undefined });
+  function pushXmasProgress() {
+    const st = xmasPush.current;
+    const send = () => {
+      st.at = Date.now();
+      st.timer = undefined;
+      const answers = Object.keys(times.current).map((qid) => {
+        const q = questions[qid];
+        const value = q && q.answer.kind === 'parts' ? partsOf(q).map((p, i) => toValue(p, rawsRef.current[qid]?.[i])) : (picksRef.current[qid] ?? []).filter((v) => v !== '');
+        return { qid, value, timeMs: Math.round(times.current[qid] ?? 0) };
+      });
+      void saveXmasProgress(session.sessionId, answers).catch(() => {});
+    };
+    const wait = 10_000 - (Date.now() - st.at);
+    if (wait <= 0) send();
+    else if (st.timer === undefined) st.timer = window.setTimeout(send, wait);
+  }
+  useEffect(() => () => window.clearTimeout(xmasPush.current.timer), []);
+
+  // クリスマス: 全体 40 分に達したら終了して採点（決定した問題だけ・いまの問題は何か選んでいれば入れる）
+  useEffect(() => {
+    if (!isXmas || submittingRef.current || endedRef.current || sessionEnded) return;
+    if (xmasLeftMs > 0) return;
+    if (decidedIdx.current !== idx && unitStart.current !== null) {
+      const touched = qs.some((q) =>
+        q.answer.kind === 'parts'
+          ? partsOf(q).some((p, i) => isFilled(p, rawsRef.current[q.id]?.[i]))
+          : (picksRef.current[q.id] ?? []).some(Boolean),
+      );
+      if (touched) {
+        decidedIdx.current = idx;
+        const spent = performance.now() - unitStart.current;
+        for (const id of unit.qids) times.current[id] = spent / unit.qids.length;
+        clock.current.lastAt = Date.now();
+      }
+    }
+    endNow('timeup');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now, idx]);
+
   // アリーナ: 全体の制限時間（合計 + 3 分）に達したら終了して採点。いまの問題は何か選んでいれば、残りの時間を付けて採点に入れる
   useEffect(() => {
     if (!isArena || arenaLimitMs <= 0 || submittingRef.current || endedRef.current || unitStart.current === null) return;
@@ -729,6 +788,8 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
     () =>
       isArena
         ? 'CHAMPION ARENA › '
+        : isXmas
+          ? `LET THERE BE LIGHT · ${subjectName} › `
         : isInvite
           ? 'INVITATION › '
         : isBottle
@@ -850,7 +911,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
     ? (picks[first.id] ?? []).filter(Boolean).map(circled).join('・') || '—'
     : '—';
   const isLast = idx + 1 >= units.length;
-  const playRoot = isArena ? 'tr-play is-arena' : isInvite ? 'tr-play is-abyss' : evKind ? `tr-play is-ev-${evKind}` : 'tr-play';
+  const playRoot = isArena ? 'tr-play is-arena' : isInvite ? 'tr-play is-abyss' : isXmas ? 'tr-play is-ev-xmas' : evKind ? `tr-play is-ev-${evKind}` : 'tr-play';
 
   // ここから先で早く return する。hook（useState・useEffect など）は必ずこの行より上に書く（下に書くと終了画面に切り替わった時点で React が落ちる）
   if (ended) {
@@ -868,7 +929,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       <div className={rootClass(playRoot)}>
         <div className={`tr-overlay${isArena ? ' tr-ar-overlay' : ''}`}>
           <div className={isArena ? 'tr-ar-dialog' : 'tr-card'} role="alertdialog" aria-label={isArena ? '挑戦の終了' : 'テストの終了'}>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>{ended.reason === 'timeup' ? '時間切れ' : isArena ? '挑戦は終了しました' : isMsg ? '採点しました' : 'テストは終了しました'}</div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{ended.reason === 'timeup' ? '時間切れ' : isArena ? '挑戦は終了しました' : isMsg ? '採点しました' : isXmas ? 'マーク演習は終了しました' : 'テストは終了しました'}</div>
             <div style={{ color: 'var(--tr-sub)', fontSize: 13, lineHeight: 1.8 }}>
               {isMsg ? (
                 <>{why}選んでいた答えで採点{done ? 'しました' : 'します'}。</>
@@ -952,9 +1013,11 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
           <div className="tr-num" style={autoNext && limitMs - elapsed <= TIME_LOW_MS ? { color: '#FF5A5A' } : undefined}>
             <Ico id="i-clock" size={13} />
             {fmtTime(autoNext ? Math.min(elapsed, limitMs) : elapsed)}
-            {!isBackStage && !isMsg && <span> / {fmtTime(limitMs)}</span>}
+            {!isBackStage && !isMsg && !isXmas && <span> / {fmtTime(limitMs)}</span>}
           </div>
-          {isMsg ? (
+          {isXmas ? (
+            <small className={`xm-clock${xmasLeftMs <= 5 * 60_000 ? ' is-low' : ''}`}>残り {fmtTime(xmasLeftMs)}</small>
+          ) : isMsg ? (
             <small style={{ color: alpha(T.text, 0.45) }}>制限時間なし</small>
           ) : autoNext ? (
             <small style={{ color: alpha(T.text, 0.45) }}>時間切れで次へ</small>

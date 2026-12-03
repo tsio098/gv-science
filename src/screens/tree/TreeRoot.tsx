@@ -4,7 +4,7 @@
  * LIFF 内は「…」から ID / URL のモーダル（別のブラウザで使う）を開ける。
  */
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { importAiScreen } from '../../lib/lazyImports';
+import { importAiScreen, importXmasFlow } from '../../lib/lazyImports';
 import type {
   ArenaInfo,
   BottleFragment,
@@ -63,7 +63,8 @@ import { BottleLetter } from './event/BottleLetter';
 import { BottleResult } from './event/BottleResult';
 import { InviteScreen } from './event/InviteScreen';
 import { InviteResult } from './event/InviteResult';
-import { isBottleEvent } from './event/EventNode';
+import { isBottleEvent, isXmasEvent } from './event/EventNode';
+import type { XmasSub } from './event/xmas/xmasTypes';
 import { EventScreen } from './event/EventScreen';
 import { EventTestResult } from './event/EventTestResult';
 import { EventStaffScreen } from './event/EventStaffScreen';
@@ -122,6 +123,7 @@ const isEventSession = (s: TreeSession) => s.field === '_event' || !!(s as { eve
 const PENDING_GAP_MS = 30_000;
 /** 問題を解いている画面（ここにいる間は通知を取りに行かない）*/
 const AiScreen = lazy(() => importAiScreen().then((m) => ({ default: m.AiScreen })));
+const XmasFlow = lazy(() => importXmasFlow().then((m) => ({ default: m.XmasFlow })));
 /** LINE の通知「AI塩谷βから返事が届いたよ」のリンク（?open=tree&ai=<質問 ID>）。ツリーを開いた後に 1 回だけ使う */
 function takeAiParam(): string | null {
   try {
@@ -196,7 +198,9 @@ type View =
   | { kind: 'invitePlay'; session: InviteSession }
   | { kind: 'inviteResult'; correct: boolean; fragment: BottleFragment | null }
   // AI塩谷β（別チャンク・vault 実装手順_AI塩谷 §2）。qid = 結果画面から・openId = LINE の通知（?ai=）から
-  | { kind: 'ai'; qid: string | null; openId: string | null; back: View };
+  | { kind: 'ai'; qid: string | null; openId: string | null; back: View }
+  // クリスマス「LET THERE BE LIGHT」（別チャンク・2026-12-05〜）。sub = 最初に開く画面（予告のノード → 遊び方 など）
+  | { kind: 'xmas'; sub?: XmasSub | null };
 
 /**
  * 演出を止めるフラグ（LIFF WebView でアニメーションが固まったとき用）。
@@ -302,7 +306,9 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
   /** トロフィー一覧の分野チップ用（今の科目以外の manifest）*/
   const [otherManifests, setOtherManifests] = useState<Record<string, TreeManifest>>({});
   // 読み込み中（manifest / progress が無い間）は通知の層を描かないので止める（2026-10-19 レビューで修正）
-  const playing = isSolvingView(view.kind);
+  /** クリスマスの出題中（XmasFlow の中の画面なので view.kind では分からない）*/
+  const [xmasSolving, setXmasSolving] = useState(false);
+  const playing = isSolvingView(view.kind) || (view.kind === 'xmas' && xmasSolving);
   const toastPaused = playing || !!events[0] || !manifest || !progress;
   const onToastShown = useCallback((items: ToastItem[]) => {
     // まとめた EVENT CLEAR!!（ボトル・選んでいる科目それぞれ）は全部のトロフィーを既読に
@@ -1174,6 +1180,11 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
           onEvent={() => {
             setEventMessage(null);
             if (subject) loadSeasonEvent(subject);
+            // クリスマスは塾全体で 1 本のツリー（科目に関係なく 1 つの画面・別チャンク）
+            if (isXmasEvent(seasonEvent)) {
+              setView({ kind: 'xmas' });
+              return;
+            }
             // Message in a Bottle は科目に関係なく 1 つのイベント画面
             if (isBottleEvent(seasonEvent)) {
               openBottleRef.current('event');
@@ -1556,6 +1567,23 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
             openId={view.openId}
             onUnread={setAiUnread}
             onBack={() => setView(view.back)}
+          />
+        </Suspense>
+      )}
+      {view.kind === 'xmas' && (
+        <Suspense fallback={<div className={rootClass()}><div className="tr-center"><div className="tr-spinner" /></div></div>}>
+          <XmasFlow
+            me={me}
+            initialSub={view.sub ?? null}
+            onBack={() => {
+              setXmasSolving(false);
+              if (subject) loadSeasonEvent(subject);
+              setView({ kind: 'tree' });
+            }}
+            pushToasts={pushToasts}
+            onSolving={setXmasSolving}
+            subjectName={subjectJa}
+            onReport={report}
           />
         </Suspense>
       )}

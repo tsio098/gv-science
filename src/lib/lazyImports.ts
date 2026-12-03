@@ -25,3 +25,6 @@ export function preloadTreeRoot(): void {
 
 /** AI塩谷β の画面（ツリーの中で開く別チャンク・vault 実装手順_AI塩谷 §2）*/
 export const importAiScreen = () => import('../screens/tree/ai/AiScreen');
+
+/** クリスマス「LET THERE BE LIGHT」の画面（ツリーの中で開く別チャンク・vault 実装手順_クリスマス §14-4）*/
+export const importXmasFlow = () => import('../screens/tree/event/xmas/XmasFlow');

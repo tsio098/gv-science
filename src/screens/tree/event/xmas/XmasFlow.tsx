@@ -1,0 +1,210 @@
+/**
+ * クリスマス「LET THERE BE LIGHT」の画面の切り替え（TreeRoot から別チャンクで開く・vault 実装手順_クリスマス §14-4）。
+ *   ツリー（E01）→「マーク演習を解く」（POST /tree/xmas/start {}・科目は自動）→ 出題（PlayScreen の xmas・40 分）→ 結果（E04・E13）→ ツリー
+ *   謎・ボス・贈り物・誘う・ふりかえり・点灯式・ライブ・先生用は各ファイルの画面（XmasSub）
+ * 状態は GET /tree/xmas の 1 回（ポーリングしない＝負荷と安全 §5）。開いたとき・画面から戻ったとき・提出の後に取り直す
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { TreeMe, XmasResult as XmasResultData, XmasSession, XmasState } from '../../../../lib/treeApi';
+import { TreeApiError, fetchXmas, ringXmasBell, startXmas } from '../../../../lib/treeApi';
+import { PlayScreen } from '../../PlayScreen';
+import { trophyToast } from '../../trophy/toastItems';
+import type { ToastItem } from '../../trophy/toastQueue';
+import { rootClass } from '../../treeTheme';
+import { XMAS_SUBJECT_JA } from './XmasParts';
+import { XmasResult } from './XmasResult';
+import { XmasScreen } from './XmasScreen';
+import { XmasBoxScreen, XmasDoorScreen, puzzleEntry } from './XmasPuzzles';
+import { XmasBossScreen, bossEntry } from './XmasBoss';
+import { XmasGiftScreen, XmasInviteScreen, socialEntry } from './XmasSocial';
+import { XmasCeremonyScreen, XmasLiveScreen, XmasRecapScreen, ceremonyEntry } from './XmasCeremony';
+import { XmasStaffScreen, staffEntry } from './XmasStaff';
+import type { XmasSub, XmasSubProps } from './xmasTypes';
+import '../../../../styles/tree-xmas.css';
+
+interface Props {
+  me: TreeMe;
+  /** 最初に開く画面（ノードの予告から = 遊び方・LINE の通知から = 箱など）*/
+  initialSub?: XmasSub | null;
+  onBack: () => void;
+  pushToasts: (items: ToastItem[]) => void;
+  /** 問題を解いている間（通知を止める）*/
+  onSolving: (on: boolean) => void;
+  subjectName: (s: string) => string;
+  onReport: (sessionId: string, qid: string, message: string, label: string, img: string | null) => Promise<'sent' | 'already' | 'error'>;
+}
+
+type Stage = { kind: 'tree' } | { kind: 'play'; session: XmasSession } | { kind: 'result'; session: XmasSession; result: XmasResultData } | { kind: 'sub'; sub: XmasSub };
+
+const ERR: Record<string, string> = {
+  DAILY_LIMIT: '今日の分は終わりました。また明日。',
+  NOT_TODAY: '今日の分は終わりました。また明日。',
+  NO_SETS: 'いま出せるマーク演習がありません。先生に知らせてください。',
+  EVENT_CLOSED: 'イベントの期間が終わりました。',
+  EVENT_NOT_READY: 'イベントの準備中です。少し待ってから開いてください。',
+};
+
+export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjectName, onReport }: Props) {
+  const [state, setState] = useState<XmasState | null>(null);
+  const [loadErr, setLoadErr] = useState(false);
+  const [stage, setStage] = useState<Stage>(initialSub ? { kind: 'sub', sub: initialSub } : { kind: 'tree' });
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [reported, setReported] = useState<Record<string, 'sent' | 'already'>>({});
+  const alive = useRef(true);
+  useEffect(() => () => void (alive.current = false), []);
+
+  const reload = useCallback(async () => {
+    try {
+      const st = await fetchXmas();
+      if (!alive.current) return null;
+      setState(st);
+      setLoadErr(false);
+      return st;
+    } catch {
+      if (alive.current) setLoadErr(true);
+      return null;
+    }
+  }, []);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const solving = stage.kind === 'play';
+  useEffect(() => {
+    onSolving(solving);
+    return () => onSolving(false);
+  }, [solving, onSolving]);
+
+  const play = async () => {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const s = await startXmas();
+      setStage({ kind: 'play', session: s });
+    } catch (e) {
+      const code = e instanceof TreeApiError ? e.code : '';
+      setMessage(ERR[code] ?? 'マーク演習を始められませんでした。通信状況を確かめて、もう一度押してください。');
+      void reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const bell = (i: number) => {
+    ringXmasBell(i)
+      .then((r) => {
+        if (r.rung) void reload();
+      })
+      .catch(() => {});
+  };
+
+  const toTree = () => {
+    setStage({ kind: 'tree' });
+    void reload();
+  };
+  const open = (sub: XmasSub) => setStage({ kind: 'sub', sub });
+
+  if (!state) {
+    return (
+      <div className={rootClass()}>
+        <div className="tr-center">
+          <div>{loadErr ? 'イベントを読み込めませんでした。' : '読み込み中…'}</div>
+          {loadErr && (
+            <button type="button" className="tr-ghost" style={{ width: 240 }} onClick={() => void reload()}>
+              もう一度読み込む
+            </button>
+          )}
+          <button type="button" className="tr-ghost" style={{ width: 240 }} onClick={onBack}>
+            ツリーへ戻る
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (!state.event) {
+    return (
+      <div className={rootClass()}>
+        <div className="tr-center">
+          <div>クリスマスのイベントは開いていません。</div>
+          <button type="button" className="tr-ghost" style={{ width: 240 }} onClick={onBack}>
+            ツリーへ戻る
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (stage.kind === 'play') {
+    const subj = stage.session.subject;
+    return (
+      <PlayScreen
+        session={stage.session}
+        subjectName={XMAS_SUBJECT_JA[subj] ?? subjectName(subj)}
+        fieldName="LET THERE BE LIGHT"
+        group="basic"
+        onExit={toTree}
+        onDone={() => {}}
+        onXmasDone={(result) => {
+          pushToasts((result.trophies ?? []).map((t) => trophyToast(t, subjectName(t.subject))));
+          const id = stage.session.sessionId;
+          setStage((s) => (s.kind === 'play' && s.session.sessionId === id ? { kind: 'result', session: s.session, result } : s));
+          void reload();
+        }}
+      />
+    );
+  }
+  if (stage.kind === 'result') {
+    const left = state.plays ? state.plays.reduce((n, p) => n + p.todayLeft, 0) : null;
+    return (
+      <XmasResult
+        result={stage.result}
+        session={stage.session}
+        todayLeft={left}
+        full={state.config?.full ?? 400}
+        onTree={toTree}
+        onAgain={left ? () => void play() : undefined}
+        onReport={async (qid, msg, label, img) => {
+          const r = await onReport(stage.session.sessionId, qid, msg, label, img);
+          if (r !== 'error') setReported((x) => ({ ...x, [qid]: r }));
+          return r;
+        }}
+        reported={reported}
+      />
+    );
+  }
+
+  const sp: XmasSubProps = { state, me, reload, onClose: toTree, open, pushToasts, setSolving: onSolving, subjectName, onReport };
+  if (stage.kind === 'sub') {
+    const S = {
+      box: XmasBoxScreen,
+      door: XmasDoorScreen,
+      boss: XmasBossScreen,
+      gift: XmasGiftScreen,
+      invite: XmasInviteScreen,
+      recap: XmasRecapScreen,
+      ceremony: XmasCeremonyScreen,
+      live: XmasLiveScreen,
+      staff: XmasStaffScreen,
+    }[stage.sub];
+    // 各画面は hooks を使うので要素として描く（関数として呼ばない）
+    return <S {...sp} />;
+  }
+
+  const entries = [puzzleEntry, bossEntry, socialEntry, ceremonyEntry, staffEntry].map((f, i) => <span key={i} style={{ display: 'contents' }}>{f({ state, open })}</span>);
+  return (
+    <XmasScreen
+      state={state}
+      message={message}
+      busy={busy}
+      onBack={onBack}
+      onPlay={() => void play()}
+      onBell={bell}
+      onBox={() => open('box')}
+      onDoor={() => open('door')}
+      extras={entries}
+      rulesFirst={initialSub == null && state.event.phase === 'soon'}
+    />
+  );
+}

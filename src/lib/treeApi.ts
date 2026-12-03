@@ -381,7 +381,11 @@ export const startTreeSession = (subject: string, field: string, qtype: PlayKind
  * c=5 = トロフィー倍増・トロフィーレベル 50・LV.50 チケットに対応した LIFF（2026-10-22）。付けないと Proxy は新しいトロフィー・level50 を返さず、
  * レベルも前の式（Lv30）で返す。Proxy を先に出すこと（実装手順_LV50 §5）
  */
-const C2 = 'c=5';
+/**
+ * c=6 = クリスマス「LET THERE BE LIGHT」に対応した LIFF（2026-12-03）。付けないと Proxy はクリスマスのトロフィー・ノード・バナー・
+ * 抽選のチケットを返さない（古い LIFF が描けずに壊れないように・Proxy src/trophies.js xmasClient）。Proxy を先に出すこと
+ */
+const C2 = 'c=6';
 /**
  * 先生用アカウントの日付の確認（季節イベント・2026-10-20）: LIFF の URL に ?evnow=2026-10-22T09:00+09:00（%2B09:00 でも可）を付けて開くと、
  * イベントの API に now= を付ける（Proxy は先生のときだけ使い、生徒は無視する）。evnow= を空にすると消す。
@@ -673,11 +677,11 @@ export const redeemTreeTicket = (kind: TreeTicketKind, id: string, sig: string) 
   kind === 'grand' ? redeemArenaTicket(id, sig) : post<{ ok: boolean; usedAt: number }>('/tree/ticket/use', { kind, id, sig });
 export const redeemArenaTicket = (id: string, sig: string) => post<{ ok: boolean; usedAt: number }>('/tree/arena/ticket/use', { id, sig });
 // 先生の ?evnow のときはその日付でボトルの通知を出す（11/1 より前に NEW BOTTLE! / ??? を確かめる・2026-10-25）
-export const fetchTreeEvents = () => get<{ events: TreeEvent[]; bottle?: BottleNotice }>(`/tree/events${evQ().replace(/^&/, '?')}`);
+export const fetchTreeEvents = () => get<{ events: TreeEvent[]; bottle?: BottleNotice; xmas?: XmasNotices }>(`/tree/events?${C2}${evQ()}`);
 export const markTreeEventsSeen = (keys: string[]) => post<{ ok: boolean }>('/tree/events/seen', { keys });
 // 先生の ?evnow のときはその日付でイベントのバナーを出す（Proxy は先生だけ now= を使う・2026-10-23）
 export const fetchTreeHome = (subject: string) =>
-  get<TreeProgress & { home?: TreeHomeFlags }>(`/tree/progress?subject=${encodeURIComponent(subject)}&home=1${evQ()}`);
+  get<TreeProgress & { home?: TreeHomeFlags }>(`/tree/progress?subject=${encodeURIComponent(subject)}&home=1&${C2}${evQ()}`);
 
 /* ── トロフィー・通知（2026-10-19・実装手順_トロフィー）────────────
  * 科目ごとに別に獲得。グレード B / S / G / P（プラチナ）/ F（ファースト = 塾内で最初の 1 人だけ）。
@@ -953,7 +957,7 @@ export interface SeasonEventInfo {
   id: string;
   kind: string;
   /** 遊び方（2026-10-25）: 'challenge' = 70 題（ハロウィン）/ 'bottle' = Message in a Bottle。古い Proxy は無し（= challenge）*/
-  mode?: 'challenge' | 'bottle';
+  mode?: 'challenge' | 'bottle' | 'xmas';
   name: string;
   startAt: number;
   endAt: number;
@@ -999,6 +1003,8 @@ export interface SeasonEventState {
   staff?: boolean;
   /** Message in a Bottle のノードの札（mode = 'bottle' で開催中のとき）*/
   bottle?: BottleNode | null;
+  /** クリスマスのノード（mode = 'xmas' で開催中のとき・?c=6）: 科目ごとの今日の残り回数（赤い「!」）*/
+  xmas?: { todayLeft: Record<string, number> } | null;
 }
 
 /** 提出（/tree/session/submit）の event */
@@ -1050,7 +1056,7 @@ export interface SeasonEventTestResult {
 /** いまのイベント（その科目）。古い Proxy（404）・D1 0016 の前（503）は event: null */
 export async function fetchSeasonEvent(subject: string): Promise<SeasonEventState> {
   try {
-    return await get<SeasonEventState>(`/tree/season-event?subject=${encodeURIComponent(subject)}${evQ()}`);
+    return await get<SeasonEventState>(`/tree/season-event?subject=${encodeURIComponent(subject)}&${C2}${evQ()}`);
   } catch (e) {
     if (e instanceof TreeApiError && (e.status === 404 || e.status === 503)) return { event: null };
     throw e;
@@ -1462,3 +1468,187 @@ export async function fetchAiPhoto(id: string, p: 'p' | 't'): Promise<Blob> {
   if (!res.ok) throw new TreeApiError(`HTTP ${res.status}`, res.status);
   return res.blob();
 }
+
+/* ── クリスマス「LET THERE BE LIGHT」（2026-12-05 0:00〜12-24 0:00・vault 実装手順_クリスマス §14・Proxy src/xmas.js が正本）──────────
+ * 共テ模試（40 分・1 回だけ）→ 80% 以上でオーナメント（95% 以上で金）を塾全体の 1 本のツリーに飾る。謎 1〜3・最後の扉・ボス・
+ * シークレットサンタ・友達を誘う・ライブ（12/23 23:00〜）・点灯式（12/24）・抽選（12/25 5:00）。答え（鍵のことば・合言葉）はクライアントに来ない */
+export type XmasSubject = 'chemistry' | 'biology' | 'chemistry-basic' | 'biology-basic' | 'earth-basic';
+/** 箱の順（錠前・合言葉の LIGHT はこの順に読む）*/
+export const XMAS_SUBJECTS: XmasSubject[] = ['chemistry', 'biology', 'chemistry-basic', 'biology-basic', 'earth-basic'];
+export type XmasPhase = 'soon' | 'open' | 'closed';
+export interface XmasEventInfo {
+  id: string;
+  kind: 'xmas';
+  mode: 'xmas';
+  name: string;
+  startAt: number;
+  endAt: number;
+  showUntil: number;
+  ticketFrom: number | null;
+  ticketUntil: number | null;
+  phase: XmasPhase;
+  now: number;
+}
+/** 先生が直せる線（S01）と時刻（答えは入らない）*/
+export interface XmasConfig {
+  full: number;
+  orn: number;
+  gold: number;
+  small: number;
+  lockNeed: Record<string, number>;
+  lockCap: Record<string, number>;
+  milestones: number[];
+  giftRate: number;
+  rareRate: number;
+  liveFrom: number;
+  liveUntil: number;
+  notes: string[];
+  daily: number;
+  limitMs: number;
+  tries: number;
+}
+export type XmasLockState = 'locked' | 'unlock' | 'open';
+export interface XmasLock {
+  subject: XmasSubject;
+  golds: number;
+  need: number;
+  state: XmasLockState;
+  /** 開いた錠前の鍵穴に残る 1 文字 */
+  letter: string | null;
+}
+export interface XmasWho {
+  grade: string;
+  nickname: string;
+}
+export interface XmasTicketInfo {
+  id: string;
+  /** 1〜9（①星 … ⑨サンタの錨）*/
+  variant: number | null;
+  usableFrom: number;
+  usableUntil: number;
+  usedAt: number | null;
+}
+/** 飾り 6 種（ランキングのアイコンに付ける）*/
+export type XmasGiftItem = 'holly' | 'snow' | 'bell' | 'santa_hat' | 'coral' | 'star_wreath';
+export interface XmasState {
+  event: XmasEventInfo | null;
+  config?: XmasConfig;
+  subjects?: XmasSubject[];
+  staff?: boolean;
+  /** 以下は予告（soon）のときは無い */
+  tree?: { lights: number; count: number; golds: number; tree: string; smalls: string; threads: string; tickets: number; star: boolean; fullAt: number | null };
+  locks?: XmasLock[];
+  box?: { open: boolean; hint: string | null };
+  bells?: { rung: boolean; letters: string | null };
+  door?: { visible: boolean; opened: boolean; triesLeft: number; firstOpened: boolean };
+  boss?: { can: boolean; state: 'started' | 'correct' | 'wrong' | string | null; cleared: boolean; clearedBy: XmasWho | null };
+  me?: {
+    color: number;
+    group: number;
+    letter: { pos: number; of: number; char: string | null } | null;
+    lights: number;
+    smalls: number;
+    /** 自分の灯りの通し番号（tree の何番目か・1 始まり）*/
+    mine: number[];
+    tried: number;
+    bests: Record<string, number>;
+    firstLight: boolean;
+    /** 金を取った科目の鍵のなぞかけ */
+    riddles: Record<string, string>;
+    lockTriesLeft: number;
+    live: boolean;
+  } | null;
+  /** 「マーク演習を解く」で始まる科目（null = 今日の分は終わり）*/
+  next?: XmasSubject | null;
+  plays?: { subject: XmasSubject; today: number; todayLeft: number; pending: { sessionId: string; startedAt: number } | null }[];
+  gift?: { state: 'unsent' | 'sent' | 'expired' } | null;
+  received?: { id: string; note: number | null; opened: boolean; item: XmasGiftItem | null; sentAt: number }[];
+  live?: { from: number; until: number; now: boolean; here: boolean };
+  ceremony?: boolean;
+  reveal?: { id: string; from: XmasWho | null }[];
+  lottery?: { done: false } | { done: true; winners: number; won: XmasTicketInfo | null };
+}
+export interface XmasSession extends TreeSession {
+  resumed: boolean;
+  ended: boolean;
+  xmas: { setNo: number; limitMs: number; endsAt: number; saved: number };
+}
+export type XmasJudgeKind = 'gold' | 'orn' | 'small' | 'none';
+export interface XmasResult {
+  sessionId: string;
+  xmas: true;
+  results: (Omit<AnswerResult, 'set' | 'firstCorrect' | 'bonusUp'> & { type: string; field: string })[];
+  summary: { correct: number; total: number; rate: number; elapsedMs: number };
+  judge: { kind: XmasJudgeKind; oops: boolean; rate: number; recorded: boolean };
+  /** 飾った灯り（seq = 飾った順・1 始まり / bubble = 400 個を超えた分＝光の泡）・小さな光は kind 'small' */
+  light: { seq?: number; kind: 'orn' | 'gold' | 'small'; first?: boolean; rare?: 's' | 'j' | 'c' | null; bubble?: boolean; color: number } | null;
+  best: { before: number; after: number } | null;
+  riddle: { subject: string; text: string } | null;
+  gift: boolean;
+  tree: { count: number; tickets: number; star: boolean } | null;
+  trophies: TrophyGet[];
+  level50?: TreeTicket | null;
+}
+/** 左上のトーストにする出来事（GET /tree/events の xmas）*/
+export type XmasNoticeItem =
+  | { key: string; type: 'milestone'; n: number; count: number; full: number }
+  | { key: string; type: 'bells' | 'box' | 'door' | 'full' | 'live_missed' | 'thread' }
+  | { key: string; type: 'boss'; by: XmasWho | null }
+  | { key: string; type: 'lottery'; winners: number; won: XmasTicketInfo | null }
+  | { key: string; type: 'gift'; id: string };
+export interface XmasNotices {
+  items: XmasNoticeItem[];
+}
+export interface XmasRecap {
+  plays: { subject: XmasSubject; setNo: number; at: number; correct: number; total: number; judge: XmasJudgeKind }[];
+  weak: { subject: XmasSubject; field: string; name: string; correct: number; total: number }[];
+  types: Record<string, { correct: number; total: number }>;
+  overall: { correct: number; total: number; rate: number };
+  lines: { orn: number; gold: number };
+}
+export interface XmasBossSession extends TreeSession {
+  boss: true;
+}
+export interface XmasBossResult {
+  correct: boolean;
+  results: { qid: string; type: string; correct: boolean; value: PartValue[]; timeMs: number; bonus: number; gain: number }[];
+  cleared: boolean;
+  trophies?: TrophyGet[];
+}
+
+const xq = () => `?${C2}${evQ()}`;
+export async function fetchXmas(): Promise<XmasState> {
+  try {
+    return await get<XmasState>(`/tree/xmas${xq()}`);
+  } catch (e) {
+    // D1 の表がまだ無い（EVENT_NOT_READY）・古い Proxy（404）→ イベントなし
+    if (e instanceof TreeApiError && (e.status === 404 || e.status === 503)) return { event: null };
+    throw e;
+  }
+}
+/** 科目は Proxy が自動で決める（{} を送る）。subject を渡すとその科目（先生の確認用）*/
+export const startXmas = (subject?: XmasSubject) => post<XmasSession>(`/tree/xmas/start${xq()}`, subject ? { subject } : {});
+/** 決定済みの解答を丸ごと途中保存（送れなくても止めない）*/
+export const saveXmasProgress = (sessionId: string, answers: { qid: string; value: PartValue[]; timeMs: number }[]) =>
+  call<{ ok: boolean; saved?: number }>(`/tree/xmas/progress${xq()}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, answers }) });
+export const submitXmas = (sessionId: string, answers: { qid: string; value: PartValue[]; timeMs: number }[], opts: EndedSubmit = {}) =>
+  postEnded<XmasResult>(`/tree/xmas/submit${xq()}`, { sessionId, answers }, opts);
+export const ringXmasBell = (bell: number) => post<{ ok: boolean; rung: boolean }>(`/tree/xmas/bell${xq()}`, { bell });
+export const tryXmasLock = (subject: XmasSubject, word: string) =>
+  post<{ correct: boolean; triesLeft: number; lock: XmasLock | null; box: { open: boolean; hint: string | null } | null }>(`/tree/xmas/lock${xq()}`, { subject, word });
+export const tryXmasDoor = (w1: string, w2: string, w3: string) =>
+  post<{ correct: boolean; triesLeft: number; first: boolean; trophies?: TrophyGet[] }>(`/tree/xmas/door${xq()}`, { w1, w2, w3 });
+export const startXmasBoss = () => post<XmasBossSession>(`/tree/xmas/boss/start${xq()}`, {});
+export const submitXmasBoss = (answers: { qid: string; value: PartValue[]; timeMs: number }[], opts: EndedSubmit = {}) =>
+  postEnded<XmasBossResult>(`/tree/xmas/boss/submit${xq()}`, { answers }, opts);
+export const fetchXmasGiftTargets = () => get<{ targets: { key: string; grade: string; nickname: string }[] }>(`/tree/xmas/gift/targets${xq()}`);
+export const sendXmasGift = (to: string, note: number) => post<{ ok: boolean }>(`/tree/xmas/gift/send${xq()}`, { to, note });
+export const openXmasGift = (id: string) => post<{ item: XmasGiftItem }>(`/tree/xmas/gift/open${xq()}`, { id });
+export const sendXmasInvite = (to: string) => post<{ ok: boolean; sentToday: number; daily: number }>(`/tree/xmas/invite${xq()}`, { to });
+export const markXmasInvited = (token: string) => post<{ ok: boolean }>(`/tree/xmas/invited${xq()}`, { token });
+export const fetchXmasRecap = () => get<{ recap: XmasRecap | null }>(`/tree/xmas/recap${xq()}`);
+export const markXmasSeen = (body: { ceremony?: true; reveal?: string[] }) => post<{ ok: boolean }>(`/tree/xmas/seen${xq()}`, body);
+export const fetchXmasStaff = () => get<Record<string, unknown>>(`/tree/xmas/staff${xq()}`);
+export const saveXmasStaffConfig = (patch: Partial<Pick<XmasConfig, 'full' | 'orn' | 'gold' | 'small' | 'lockNeed' | 'milestones' | 'liveFrom' | 'liveUntil'>>) =>
+  post<{ config: XmasConfig }>(`/tree/xmas/staff/config${xq()}`, patch);
+export const swapXmasColors = (body: { a: string; b: string } | { a: string; color: number }) => post<{ ok: boolean }>(`/tree/xmas/staff/swap${xq()}`, body);

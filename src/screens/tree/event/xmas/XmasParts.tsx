@@ -1,0 +1,213 @@
+/**
+ * クリスマス「LET THERE BE LIGHT」の部品（ボード Main〈ロゴ B〉・E01・H01）。
+ * ロゴは CSS の文字（画像にしない・ボトルの BottleLogo と同じ）。オーナメントは 3×4 ドットの SVG（1 ドット 3px）。
+ * ツリーの灯りは Proxy の xmas_state.tree（飾った順の 4 文字ずつ・src/xmas.js encodeLight）を k 番目の枠に置く:
+ *   0〜249 = 珊瑚の塔（並びはボードと同じ乱数の順）・250〜399 = 岩壁のひも（左右交互に上から・壁の側から）・400〜 = 水の中の光の泡。
+ *   はじめての灯りは 2 個分（枠を 2 つ使う＝見た目は 1 つの大きめの灯り）
+ */
+import type { CSSProperties } from 'react';
+import { BELLS, PALETTE, SLOT_G, SLOT_T } from './sceneData';
+
+export const XMAS_ASSET = '/tree/brand/ev/xmas/';
+export const XMAS_GOLD = '#FFD86B';
+
+/* ── ロゴ（L01 の B）── */
+export type XmasLogoSize = 'banner' | 'head' | 'big';
+const LOGO: Record<XmasLogoSize, { star: number; small: number; big: number; gap: number }> = {
+  banner: { star: 22, small: 7, big: 30, gap: 6 },
+  head: { star: 0, small: 7, big: 22, gap: 5 },
+  big: { star: 54, small: 16, big: 84, gap: 14 },
+};
+export function XmasLogo({ size = 'head', style }: { size?: XmasLogoSize; style?: CSSProperties }) {
+  const z = LOGO[size];
+  return (
+    <span role="img" aria-label="LET THERE BE LIGHT" style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: size === 'head' ? 'flex-start' : 'center', gap: z.gap, ...style }}>
+      {z.star > 0 && <PxStar size={z.star} style={{ filter: 'drop-shadow(0 0 8px rgba(255,236,170,.9))' }} />}
+      <span className="xm-arc" style={{ fontSize: z.small, lineHeight: 1, letterSpacing: '.24em', marginRight: size === 'head' ? 0 : '-.24em', color: '#FFF3C4', textShadow: '1px 1px 0 #02101E', whiteSpace: 'nowrap' }}>
+        LET THERE BE
+      </span>
+      <span className="xm-arc xm-chrome xm-glow" style={{ fontSize: z.big, lineHeight: 1 }}>
+        LIGHT
+      </span>
+    </span>
+  );
+}
+
+/** 9×9 ドットの星（ロゴ・ノード・トースト）*/
+export function PxStar({ size = 22, dim = false, style }: { size?: number; dim?: boolean; style?: CSSProperties }) {
+  return (
+    <svg viewBox="0 0 9 9" width={size} height={size} shapeRendering="crispEdges" aria-hidden="true" style={{ display: 'block', flex: 'none', ...style }}>
+      <path fill={dim ? '#C4DDEC' : '#FFD86B'} d="M4 0h1v2H4zM4 7h1v2H4zM0 4h2v1H0zM7 4h2v1H7zM3 2h3v5H3zM2 3h5v3H2z" />
+      {!dim && <path fill="#FFF0B0" d="M1 1h1v1H1zM7 1h1v1H7zM1 7h1v1H1zM7 7h1v1H7z" />}
+      {!dim && <path fill="#FFFFFF" d="M4 3h1v3H4zM3 4h3v1H3z" />}
+    </svg>
+  );
+}
+
+/** オーナメント 1 つ（3×4 ドット）。size = 横の px */
+export function PxOrnament({ color, size = 12, style }: { color: string; size?: number; style?: CSSProperties }) {
+  return (
+    <svg viewBox="0 0 3 4" width={size} height={(size * 4) / 3} shapeRendering="crispEdges" aria-hidden="true" style={{ display: 'block', flex: 'none', ...style }}>
+      <path fill="#96A0AA" d="M1 0h1v1H1z" />
+      <path fill={color} d="M0 1h3v3H0z" />
+      <path fill="#FFFFFF" fillOpacity=".75" d="M0 1h1v1H0z" />
+      <path fill="#FFFFFF" fillOpacity=".45" d="M1 2h1v1H1z" />
+      <path fill="#000000" fillOpacity=".3" d="M2 3h1v1H2z" />
+    </svg>
+  );
+}
+
+/** 鐘（7×8 ドット・E01 の「飾り」）*/
+export function PxBell({ size = 42, style }: { size?: number; style?: CSSProperties }) {
+  return (
+    <svg viewBox="0 0 7 8" width={size} height={(size * 8) / 7} shapeRendering="crispEdges" aria-hidden="true" style={{ display: 'block', ...style }}>
+      <path fill="#0A1634" d="M3 0h1v1H3zM2 1h1v1H2zM4 1h1v1H4zM1 2h1v1H1zM5 2h1v1H5zM1 3h1v1H1zM5 3h1v1H5zM1 4h1v1H1zM5 4h1v1H5zM0 5h1v1H0zM6 5h1v1H6zM0 6h1v1H0zM6 6h1v1H6zM2 7h1v1H2zM4 7h1v1H4z" />
+      <path fill="#B7EFDF" d="M3 1h1v1H3z" />
+      <path fill="#F6E3A6" d="M2 2h1v1H2zM2 3h1v1H2zM2 4h1v1H2zM1 5h1v1H1z" />
+      <path fill="#C99A3E" d="M3 2h1v1H3zM4 2h1v1H4zM3 3h1v1H3zM3 4h1v1H3zM2 5h1v1H2zM3 5h1v1H3zM4 5h1v1H4z" />
+      <path fill="#7E5B1E" d="M4 3h1v1H4zM4 4h1v1H4zM5 5h1v1H5zM1 6h1v1H1zM2 6h1v1H2zM3 6h1v1H3zM4 6h1v1H4zM5 6h1v1H5z" />
+      <path fill="#E8C870" d="M3 7h1v1H3z" />
+    </svg>
+  );
+}
+
+export function PxBack() {
+  return (
+    <svg viewBox="0 0 8 8" width="14" height="14" shapeRendering="crispEdges" aria-hidden="true">
+      <path d="M5 1h1v1H5v1H4v2h1v1h1v1H5V6H4V5H3V3h1V2h1z" fill="#EAF6FF" />
+    </svg>
+  );
+}
+export function PxHelp() {
+  return (
+    <svg viewBox="0 0 6 8" width="12" height="16" shapeRendering="crispEdges" aria-hidden="true">
+      <path fill="#EAF6FF" d="M1 0h4v1H1zM0 1h1v2H0zM5 1h1v2H5zM4 3h1v1H4zM3 4h1v1H3zM2 4h1v2H2zM2 7h2v1H2z" />
+    </svg>
+  );
+}
+export function PxZoom({ zoomed }: { zoomed: boolean }) {
+  return (
+    <svg viewBox="0 0 9 9" width="18" height="18" shapeRendering="crispEdges" aria-hidden="true">
+      <path fill="#EAF6FF" d="M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v3H6zM1 5h1v1H1zM5 5h1v1H5zM2 6h3v1H2zM6 6h1v1H6zM7 7h1v1H7zM8 8h1v1H8z" />
+      <path fill="#EAF6FF" d={zoomed ? 'M2 3h3v1H2z' : 'M2 3h3v1H2zM3 2h1v3H3z'} />
+    </svg>
+  );
+}
+
+/* ── 色 ── */
+export const xmasColor = (color: number | null | undefined) => PALETTE[(((Number(color) || 0) % 50) + 50) % 50] ?? '#EAF6FF';
+/** 系統（0〜4）の代表色（系統の名前は見せない・色だけ＝11-04 13:20 先生）*/
+export const groupColor = (group: number) => PALETTE[Math.max(0, Math.min(4, group)) * 10 + 3] ?? '#EAF6FF';
+
+/* ── 灯りの並び ── */
+export interface XmasLight {
+  /** 飾った順（1 始まり・Proxy の seq）*/
+  seq: number;
+  color: number;
+  kind: 'orn' | 'gold';
+  first: boolean;
+  rare: 's' | 'j' | 'c' | null;
+  /** 枠の番号（0〜399）・400 個を超えた分は null（光の泡）*/
+  slot: number | null;
+}
+const RARES = new Set(['s', 'j', 'c']);
+/** Proxy の decodeTree と同じ（tree の文字列 → 灯り）*/
+export function decodeXmasTree(tree: string, full = 400): XmasLight[] {
+  const out: XmasLight[] = [];
+  let count = 0;
+  const s = String(tree || '');
+  for (let i = 0; i + 4 <= s.length; i += 4) {
+    const c = s.slice(i, i + 4);
+    const k = c[2] ?? 'o';
+    const first = k === 'O' || k === 'G';
+    const r = c[3] ?? '-';
+    out.push({
+      seq: out.length + 1,
+      color: parseInt(c.slice(0, 2), 36) || 0,
+      kind: k.toLowerCase() === 'g' ? 'gold' : 'orn',
+      first,
+      rare: RARES.has(r) ? (r as 's' | 'j' | 'c') : null,
+      slot: count < full ? Math.min(count, 399) : null,
+    });
+    count += first ? 2 : 1;
+  }
+  return out;
+}
+/** 2 文字ずつの色（小さな光）*/
+export const decodeColors = (s: string) => {
+  const out: number[] = [];
+  for (let i = 0; i + 2 <= String(s || '').length; i += 2) out.push(parseInt(s.slice(i, i + 2), 36) || 0);
+  return out;
+};
+/** 光の糸（4 文字 = 2 人の色）*/
+export const decodeThreads = (s: string) => {
+  const out: [number, number][] = [];
+  for (let i = 0; i + 4 <= String(s || '').length; i += 4) out.push([parseInt(s.slice(i, i + 2), 36) || 0, parseInt(s.slice(i + 2, i + 4), 36) || 0]);
+  return out;
+};
+
+/** 枠 k（0〜399）→ 場面の座標（1 ドット 6px の px・電球の左上）。並びはボード E01 と同じ */
+const key = (i: number) => {
+  const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453;
+  return v - Math.floor(v);
+};
+const T_ORDER = SLOT_T.map((_, i) => i).sort((a, b) => key(a) - key(b));
+const G_SEQ: number[] = (() => {
+  const st0 = [0, 19, 38, 57, 75, 94, 113, 132];
+  const sl = [19, 19, 19, 18, 19, 19, 19, 18];
+  const out: number[] = [];
+  // 251 個目からひもに灯る: 左右交互に上から、岩壁の側から順に
+  [0, 4, 1, 5, 2, 6, 3, 7].forEach((s) => {
+    const a = Array.from({ length: sl[s]! }, (_, j) => st0[s]! + j);
+    if (s >= 4) a.reverse();
+    out.push(...a);
+  });
+  return out;
+})();
+export function slotXY(k: number): [number, number] {
+  const p = k < 250 ? SLOT_T[T_ORDER[k]!]! : SLOT_G[G_SEQ[k - 250]!]!;
+  return [p[0] + 3, p[1] + 6];
+}
+/** 400 個を超えた分の光の泡の位置（塔のまわりの水）*/
+export function bubbleXY(i: number): [number, number] {
+  return [372 + Math.floor(key(i + 500) * 330), 120 + Math.floor(key(i + 800) * 240)];
+}
+/** 小さな光（60〜79%）の位置（塔の根元のまわり・光の泡と離す）*/
+export function smallXY(i: number): [number, number] {
+  return [300 + Math.floor(key(i + 1300) * 480), 900 + Math.floor(key(i + 1700) * 560)];
+}
+/** 鐘の位置（場面の px・ボタンの左上）*/
+export const bellXY = (i: number): [number, number] => {
+  const b = BELLS[i]!;
+  return [b[0] * 6 + 3 - 22, b[1] * 6];
+};
+export { BOX_RECT, DOOR_RECT } from './xmasRects';
+
+/* ── 文言 ── */
+export const XMAS_SUBJECT_JA: Record<string, string> = {
+  chemistry: '化学',
+  biology: '生物',
+  'chemistry-basic': '化学基礎',
+  'biology-basic': '生物基礎',
+  'earth-basic': '地学基礎',
+};
+/** 完成度（%・切り捨て）*/
+export const xmasPct = (count: number, full: number) => Math.min(100, Math.floor((Math.min(count, full) * 100) / Math.max(1, full) + 1e-9));
+/** 次のチケットまで（30% から 10% ごと）*/
+export function nextTicketText(count: number, full: number) {
+  const th = [3, 4, 5, 6, 7, 8, 9, 10].map((t) => Math.ceil((full * t) / 10));
+  const next = th.find((t) => t > count);
+  return next != null ? `あと ${next - count} 個でチケット抽選 +1` : 'チケット抽選 8 枚';
+}
+/** 文節の「|」で区切った文を折り返しの塊にする */
+export function Phrases({ text }: { text: string }) {
+  return (
+    <>
+      {text.split('|').map((w, i) => (
+        <span key={i} className="xm-ph">
+          {w}
+        </span>
+      ))}
+    </>
+  );
+}
