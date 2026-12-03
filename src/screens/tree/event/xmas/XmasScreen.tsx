@@ -415,18 +415,18 @@ export function XmasRules({ state, onClose }: { state: XmasState; onClose: () =>
               <PxOrnament color="#577F8B" size={15} style={{ filter: 'drop-shadow(0 0 6px #577F8B)' }} />
               <span className="xm-dot" style={{ fontSize: 13 }}>
                 <span className="xm-arc" style={{ fontSize: 10 }}>
-                  {orn}%
+                  {orn}
                 </span>{' '}
-                以上で 1 個
+                点以上で 1 個
               </span>
             </span>
             <span style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, padding: 10, background: 'rgba(255,216,107,.1)' }}>
               <PxOrnament color="#FFD86B" size={15} style={{ filter: 'drop-shadow(0 0 6px #FFD86B)' }} />
               <span className="xm-dot" style={{ fontSize: 13 }}>
                 <span className="xm-arc" style={{ fontSize: 10, color: '#FFD86B' }}>
-                  {gold}%
+                  {gold}
                 </span>{' '}
-                以上は金のオーナメント
+                点以上は金のオーナメント
               </span>
             </span>
           </div>

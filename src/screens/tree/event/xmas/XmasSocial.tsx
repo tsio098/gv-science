@@ -412,7 +412,7 @@ export function XmasWelcome({
             マーク演習に挑戦すると、{who.nickname} さんの灯りと
           </span>
           <span className="xm-ph">
-            光の糸でつながる（80% に届かなくても OK）
+            光の糸でつながる（80 点に届かなくても OK）
           </span>
         </span>
         <button type="button" className="xm-cta xm-px2" onClick={onPlay}>

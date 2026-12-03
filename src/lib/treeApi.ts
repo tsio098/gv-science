@@ -1593,7 +1593,8 @@ export interface XmasResult {
   sessionId: string;
   xmas: true;
   results: (Omit<AnswerResult, 'set' | 'firstCorrect' | 'bonusUp'> & { type: string; field: string })[];
-  summary: { correct: number; total: number; rate: number; elapsedMs: number };
+  /** score / max = 得点と満点（1 回分 100 点・12-04 判定は得点）。古い組は正解数・問題数 */
+  summary: { correct: number; total: number; score?: number; max?: number; rate: number; elapsedMs: number };
   judge: { kind: XmasJudgeKind; oops: boolean; rate: number; recorded: boolean };
   /** 飾った灯り（seq = 飾った順・1 始まり / bubble = 400 個を超えた分＝光の泡）・小さな光は kind 'small' */
   light: { seq?: number; kind: 'orn' | 'gold' | 'small'; first?: boolean; rare?: 's' | 'j' | 'c' | null; bubble?: boolean; color: number } | null;
@@ -1622,7 +1623,7 @@ export interface XmasNotices {
   items: XmasNoticeItem[];
 }
 export interface XmasRecap {
-  plays: { subject: XmasSubject; setNo: number; at: number; correct: number; total: number; judge: XmasJudgeKind }[];
+  plays: { subject: XmasSubject; setNo: number; at: number; correct: number; total: number; score?: number; max?: number; judge: XmasJudgeKind }[];
   /** 苦手（E07）: 12-04 から科目ごとに 5 つまで（それまでは全体で 5 つ）*/
   weak: { subject: XmasSubject; field: string; name: string; correct: number; total: number }[];
   types: Record<string, { correct: number; total: number }>;

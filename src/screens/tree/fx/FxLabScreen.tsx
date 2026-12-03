@@ -196,7 +196,7 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
     { label: 'クリスマス EVENT（1 pt）', items: () => [xmasTrophyToast({ subject, id: 'x_orn15', grade: 'E', name: 'あなたがたは|世の光である', pt: 1, desc: 'オーナメント 15 個（その科目）' })] },
     { label: 'クリスマス SECRET（6 pt）', items: () => [xmasTrophyToast({ subject, id: 'x_bells', grade: 'E', name: 'カーン、ゴーン、|鐘よ鳴れ！|ああ、すばらしい！', pt: 6, desc: '鐘を鳴らした 5 人' })] },
     { label: 'クリスマス FIRST（12 pt）', items: () => [xmasTrophyToast({ subject, id: 'f_x_gold', grade: 'F', name: '私たちは東方で|その方の星を見た', pt: 12, desc: '初の金のオーナメント' })] },
-    { label: 'クリスマス OOPS（79%）', items: () => [xmasTrophyToast({ subject, id: 'z_x_79', grade: 'Z', name: 'ばかばかしい！|くだらん！', pt: 0, desc: '79% 台（あと少しで届かない）' })] },
+    { label: 'クリスマス OOPS（79 点）', items: () => [xmasTrophyToast({ subject, id: 'z_x_79', grade: 'Z', name: 'ばかばかしい！|くだらん！', pt: 0, desc: '79 点（あと少しで届かない）' })] },
     {
       label: 'クリスマス 節目・鐘・箱・扉',
       items: () => [

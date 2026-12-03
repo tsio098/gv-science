@@ -63,16 +63,17 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
   const band: Band =
     l && (l.kind === 'orn' || l.kind === 'gold') && l.rare ? 'rare' : l && l.first ? 'first' : j.kind === 'gold' ? 'gold' : j.kind === 'orn' ? 'orn' : j.oops ? 'oops' : j.kind === 'small' ? 'small' : 'low';
   const my = l ? xmasColor(l.color) : '#9FC3DA';
-  const need = Math.max(0, Math.ceil(result.summary.total * 0.8 - 1e-9) - result.summary.correct);
+  // 得点（100 点満点に換算＝得点率×100・12-04 先生「判定も得点で」）
+  const need = Math.max(0, 80 - pct);
   const B: Record<Band, { n: string; head: string; msg: string; sub: string; chrome: string; frame: string; btnBg: string; c: string; santa: boolean }> = {
     gold: { n: 'GOLD', head: 'GOLD ORNAMENT!', msg: '金のオーナメントを|手に入れた', sub: 'サンタがツリーに|飾ってくれる', chrome: GOLDC, frame: XMAS_GOLD, btnBg: XMAS_GOLD, c: XMAS_GOLD, santa: true },
     orn: { n: 'CLEAR', head: 'ORNAMENT GET!', msg: 'オーナメントを|手に入れた', sub: 'あなたの色', chrome: SEAC, frame: '#55BDCE', btnBg: '#55BDCE', c: my, santa: true },
     rare: { n: 'RARE', head: 'RARE ORNAMENT!', msg: '色違いの|オーナメント', sub: `${RARE_JA[l?.rare ?? ''] ?? ''}の形 ·|${j.kind === 'gold' ? '金' : 'あなたの色'}`, chrome: PINKC, frame: '#E3A0B1', btnBg: '#E3A0B1', c: j.kind === 'gold' ? XMAS_GOLD : my, santa: true },
     first: { n: 'FIRST', head: 'FIRST LIGHT!', msg: 'はじめての灯り|2 個分', sub: 'ツリーが|2 個すすむ', chrome: PEARLC, frame: '#FFE9A0', btnBg: '#FFE9A0', c: '#FFE9A0', santa: true },
-    oops: { n: 'OOPS', head: 'SO CLOSE...', msg: 'あと 1 問で|オーナメント', sub: l?.kind === 'small' ? '小さな光が|灯った' : `80% に ${need} 問|たりなかった`, chrome: TINC, frame: '#A9B09A', btnBg: '#A9B09A', c: l?.kind === 'small' ? my : '#A9B09A', santa: false },
+    oops: { n: 'OOPS', head: 'SO CLOSE...', msg: 'あと 1 問で|オーナメント', sub: l?.kind === 'small' ? '小さな光が|灯った' : `80 点に ${need} 点|たりなかった`, chrome: TINC, frame: '#A9B09A', btnBg: '#A9B09A', c: l?.kind === 'small' ? my : '#A9B09A', santa: false },
     // 「あと n 問」は下の小さな光のカード（E13）
     small: { n: 'LIGHT', head: 'SMALL LIGHT', msg: 'サンタが|小さな光を|灯した', sub: '', chrome: SEAC, frame: '#3D74B8', btnBg: '#55BDCE', c: my, santa: true },
-    low: { n: 'NEXT', head: 'KEEP GOING', msg: '今回は|オーナメントなし', sub: `あと ${need} 問で 80%。|サンタが待っている`, chrome: SEAC, frame: '#3D74B8', btnBg: '#55BDCE', c: '#9FC3DA', santa: true },
+    low: { n: 'NEXT', head: 'KEEP GOING', msg: '今回は|オーナメントなし', sub: `あと ${need} 点で 80 点。|サンタが待っている`, chrome: SEAC, frame: '#3D74B8', btnBg: '#55BDCE', c: '#9FC3DA', santa: true },
   };
   const b = B[band];
   const lit = !!l && (l.kind === 'orn' || l.kind === 'gold');
@@ -128,7 +129,7 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
   const thNext = th.find((x) => x > count);
   const note =
     band === 'small'
-      ? `あと ${need} 問（80%）で|オーナメント ·|ツリーの数には|入らない`
+      ? `あと ${need} 点（80 点）で|オーナメント ·|ツリーの数には|入らない`
       : band === 'oops' && smallL
         ? '残念トロフィー（OOPS）の|通知は|このあと左上に'
         : band === 'rare'
@@ -156,15 +157,18 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
             <div className="xm-box" style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 10, boxShadow: `inset 0 0 0 2px ${b.frame}` }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span className="xm-dot" style={{ fontSize: 12, color: '#9FC3DA' }}>
-                  正答率
+                  得点
                 </span>
                 <span className="xm-arc" style={{ fontSize: 7, color: '#9FC3DA' }}>
                   MARK TEST
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                <span className="xm-arc xm-chrome xmr-pct" style={{ fontSize: 40, lineHeight: 1, backgroundImage: b.chrome, filter: 'drop-shadow(2px 2px 0 #02101E)' }} aria-label={`${pct}%`}>
-                  {shown}%
+                <span className="xm-arc xm-chrome xmr-pct" style={{ fontSize: 40, lineHeight: 1, backgroundImage: b.chrome, filter: 'drop-shadow(2px 2px 0 #02101E)' }} aria-label={`${pct} 点`}>
+                  {shown}
+                </span>
+                <span className="xm-dot" style={{ fontSize: 13, color: '#9FC3DA' }}>
+                  点 / 100
                 </span>
                 <span className="xm-arc" style={{ fontSize: 9, color: '#9FC3DA' }}>
                   {b.n}
@@ -204,7 +208,7 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
                       PERSONAL BEST
                     </span>
                     <span className="xm-arc" style={{ fontSize: 8, color: '#9FC3DA', whiteSpace: 'nowrap' }}>
-                      {Math.floor(result.best.before * 100 + 1e-9)}% <span style={{ color: '#FFD86B' }}>▶</span> <span style={{ color: '#FFFFFF' }}>{pct}%</span>
+                      {Math.floor(result.best.before * 100 + 1e-9)} <span style={{ color: '#FFD86B' }}>▶</span> <span style={{ color: '#FFFFFF' }}>{pct}</span> 点
                     </span>
                   </span>
                 </span>

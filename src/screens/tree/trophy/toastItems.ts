@@ -302,7 +302,7 @@ export function xmasTrophyToast(t: Pick<TrophyGet, 'subject' | 'id' | 'grade' | 
     head: f ? 'FIRST CLEAR!!' : z ? 'OOPS...' : 'EVENT TROPHY',
     main: t.name, sub: t.desc || undefined, pt: t.pt,
     trophy: { subject: t.subject, id: t.id },
-    xmas: { icon: 'trophy', stamp: f ? '1ST' : z ? '79%' : secret ? 'SECRET' : undefined },
+    xmas: { icon: 'trophy', stamp: f ? '1ST' : z ? '79点' : secret ? 'SECRET' : undefined },
   };
 }
 

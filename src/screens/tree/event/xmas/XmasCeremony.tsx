@@ -510,7 +510,8 @@ function TrendCard({
     pts: plays
       .filter((p) => p.subject === s)
       .map((p, k) => {
-        const pct = pctOf(p.correct, p.total);
+        // 得点（100 点満点・古い組は正答率×100）
+        const pct = p.max ? pctOf(p.score ?? 0, p.max) : pctOf(p.correct, p.total);
         const [x, y] = XY(p.at, pct / 100);
         return {
           key: `${s}|${k}`,
@@ -604,7 +605,7 @@ function TrendCard({
             <svg
               viewBox="0 0 334 230"
               role="img"
-              aria-label={`正答率の推移。${series.map((v) => `${v.name} ${v.pts[0]!.pct}% から ${v.pts[v.pts.length - 1]!.pct}%`).join("、")}`}
+              aria-label={`得点の推移。${series.map((v) => `${v.name} ${v.pts[0]!.pct} 点から ${v.pts[v.pts.length - 1]!.pct} 点`).join("、")}`}
             >
               {[0, 50, 100].map((p) => (
                 <g key={p}>
@@ -622,7 +623,7 @@ function TrendCard({
                     fill="#6F93AB"
                     fontFamily={ARC}
                   >
-                    {p}%
+                    {p}
                   </text>
                 </g>
               ))}
@@ -649,7 +650,7 @@ function TrendCard({
                 fill="#FFE9A0"
                 fontFamily={DOT}
               >
-                {gold}% 金
+                {gold} 点 金
               </text>
               <text
                 x={34}
@@ -658,7 +659,7 @@ function TrendCard({
                 fill="#CFF4FA"
                 fontFamily={DOT}
               >
-                {orn}% オーナメント
+                {orn} 点 オーナメント
               </text>
               {ticks.map((d) => (
                 <text
@@ -692,7 +693,7 @@ function TrendCard({
                     className="xmf-pt"
                     role="button"
                     tabIndex={0}
-                    aria-label={`${v.name} ${md(p.at)} ${p.pct}%`}
+                    aria-label={`${v.name} ${md(p.at)} ${p.pct} 点`}
                     aria-pressed={sel === p.key}
                     onClick={() => setSel((x) => (x === p.key ? null : p.key))}
                     onKeyDown={(e) => {
@@ -726,7 +727,7 @@ function TrendCard({
                     fill="#EAF6FF"
                     fontFamily={DOT}
                   >
-                    {v.name} {last.pct}%
+                    {v.name} {last.pct}
                   </text>
                 );
               })}
@@ -739,7 +740,7 @@ function TrendCard({
                   top: `${((tip.y - 38) / 230) * 100}%`,
                 }}
               >
-                {tip.name} · {md(tip.at)} · {tip.k + 1} 回目 · {tip.pct}%
+                {tip.name} · {md(tip.at)} · {tip.k + 1} 回目 · {tip.pct} 点
               </span>
             )}
           </div>
@@ -747,7 +748,7 @@ function TrendCard({
             className="xm-dot"
             style={{ fontSize: 11, lineHeight: 1.6, color: "#9FC3DA" }}
           >
-            中の白い点 = オーナメントを飾れた回。点を押すと日付と正答率
+            中の白い点 = オーナメントを飾れた回。点を押すと日付と得点
           </span>
         </>
       )}
