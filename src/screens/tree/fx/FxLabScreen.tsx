@@ -206,6 +206,7 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
         xmasNoticeToast({ key: 'xmas_door:1', type: 'door' })!,
       ],
     },
+    { label: 'クリスマス 250 個（TOWER FULL）', items: () => [xmasNoticeToast({ key: 'xmas_tower:1', type: 'tower' })!] },
     { label: 'クリスマス 100%（LET THERE BE LIGHT）', items: () => [xmasNoticeToast({ key: 'xmas_full:1', type: 'full' })!] },
     { label: 'クリスマス BOSS CLEAR!', items: () => [xmasNoticeToast({ key: 'xmas_boss:1', type: 'boss', by: { grade: 'H3', nickname: 'たまき' } })!] },
     {

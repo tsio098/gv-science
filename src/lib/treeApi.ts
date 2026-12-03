@@ -1595,7 +1595,7 @@ export interface XmasResult {
 /** 左上のトーストにする出来事（GET /tree/events の xmas）*/
 export type XmasNoticeItem =
   | { key: string; type: 'milestone'; n: number; count: number; full: number }
-  | { key: string; type: 'bells' | 'box' | 'door' | 'full' | 'live_missed' | 'thread' }
+  | { key: string; type: 'bells' | 'box' | 'door' | 'full' | 'tower' | 'live_missed' | 'thread' }
   | { key: string; type: 'boss'; by: XmasWho | null }
   | { key: string; type: 'lottery'; winners: number; won: XmasTicketInfo | null }
   | { key: string; type: 'gift'; id: string };

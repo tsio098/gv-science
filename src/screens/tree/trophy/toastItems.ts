@@ -317,6 +317,8 @@ export function xmasNoticeToast(n: XmasNoticeItem): ToastItem | null {
       return base('star', 'MILESTONE', `みんなの灯りが|${n.n} 個に|なった`, '塾のツリー · みんな');
     case 'full':
       return base('star', 'LET THERE BE LIGHT', '400 個そろって、|頂上に星が灯った', '100% · みんな', null, '100%');
+    case 'tower':
+      return base('star', 'TOWER FULL', '塔が|いっぱいに|なった', '251 個目からは岩壁のひもに灯る · みんな', null, '250');
     case 'bells':
       return base('bell', 'BELLS', '鐘が|鳴った', '5 人そろった · みんな');
     case 'box':
