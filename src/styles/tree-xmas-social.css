@@ -1,0 +1,175 @@
+/* ============================================================
+   クリスマス — シークレットサンタ（E09）・友達を誘う（E08）・ランキングのアイコンの飾り（2026-11-26 決定）
+   ============================================================ */
+
+/* ── ランキングのアイコンの飾り（タイルの外に 2 倍のセル・中心をそろえる・押せない）── */
+.xm-deco {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.xm-deco-art {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  z-index: 2;
+}
+/* 4 位以下・「あなた」の行に足す頭文字のタイル（tree-retro.css の .tr-avatar に重ねる）*/
+.tr-root .tr-rank-row .xm-row-tile {
+  margin: 0;
+  flex: none;
+  border-radius: 0;
+  clip-path: var(--px2);
+  font-weight: 400;
+}
+
+/* ── E01 の入口 ── */
+.xms-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+}
+.xms-entry.is-present {
+  background: rgba(255, 59, 83, 0.18);
+  color: #ffe0e5;
+}
+.xms-chip {
+  font-size: 7px;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+.xms-link {
+  align-self: flex-end;
+  background: transparent;
+  padding: 6px 2px;
+  font-size: 12px;
+  color: #9fe6f2;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 32px;
+}
+
+/* ── 贈る・開ける・誘う ── */
+.xms-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.xms-head {
+  font-size: 11px;
+}
+.xms-says {
+  font-size: 14px;
+  color: #ffe9a0;
+}
+.xms-search {
+  font-family: 'DotGothic16', 'Hiragino Sans', var(--f-jp), sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 14px;
+}
+.xms-people {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 300px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.xms-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  background: rgba(234, 246, 255, 0.06);
+  text-align: left;
+}
+.xms-person.is-on {
+  background: rgba(255, 59, 83, 0.3);
+  box-shadow: inset 0 0 0 2px #ff8a98;
+}
+.xms-person:disabled {
+  opacity: 0.5;
+}
+.xms-tile {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #04302b;
+}
+.xms-grade {
+  font-size: 11px;
+  color: #9fc3da;
+  flex: none;
+}
+.xms-name {
+  font-size: 14px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xms-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.xms-note {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 12px;
+  background: rgba(234, 246, 255, 0.08);
+}
+.xms-note.is-on {
+  background: #ffd86b;
+  color: #1a0e00;
+}
+/* 開けた中身: タイル（44 マスの 11〜33）の上に 2 倍のセル */
+.xms-art {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  flex: none;
+}
+.xms-art > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.xms-art-tile {
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  width: 44px;
+  height: 44px;
+  background: #ff7ab8;
+}
+.xms-art.is-new {
+  animation: xms-pop 0.6s steps(6) 1;
+}
+@keyframes xms-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xms-art.is-new {
+    animation: none;
+  }
+}

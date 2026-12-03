@@ -4,11 +4,14 @@
  * 分野・種別は、開いた場所（選んでいたノード・結果画面）を初期値にし、チップで切り替える。
  * 「アリーナ」タブ（ROUTE だけ・設計書 §5.7）: 今シーズン / 前シーズン / 2 シーズン合算（スコア → 時間の短い順）。
  * 前シーズンの 1 位は「チャンピオン」。2 シーズン合算の 1 位にボーナスチケット（未実装）
+ * アイコンの飾り（クリスマスのシークレットサンタ・2026-11-26 決定）: 飾りのある子の表彰台のタイルは上下の余白を ceil(タイル×7/22−6)px に広げる（1ST・名前にかぶらない）。
+ *   飾りのある子が 1 人でもいれば 4 位以下の行（26px）と「あなた」の行（30px）にも頭文字のタイルを足して飾りを出す（いなければ今までどおり）
  */
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ArenaRankWhich, ArenaSeason, QType, TreeManifest, TreeRanking, TreeStage } from '../../lib/treeApi';
 import { QTYPES, QTYPE_LABEL, fetchArenaRanking, fetchTreeRanking, gradeLabel } from '../../lib/treeApi';
 import { Ico } from './TreeIcons';
+import { DecoTile, useDecoPaths } from './event/xmas/XmasDeco';
 import { ARENA_GOLD, CROWN_MONO, RETRO, alpha, arenaPeriod, arenaSeasonName, fmtScore, fmtTime, groupColor, rootClass } from './treeTheme';
 
 export type RankScope = 'subject' | 'field' | 'type' | 'arena';
@@ -24,7 +27,11 @@ interface Props {
 }
 
 /** アリーナの行は時間も出す（同点は時間の短い順）*/
-type Row = TreeRanking['top'][number] & { elapsedMs?: number };
+type Row = TreeRanking['top'][number] & { elapsedMs?: number; deco?: string };
+/** 表彰台のタイルの大きさ（tree-retro.css の 1〜3 位）→ 飾りがあるときの上下の余白 */
+const PODIUM_TILE = [52, 46, 42];
+const decoMargin = (tile: number) => `${Math.ceil((tile * 7) / 22 - 6)}px 0`;
+const ROW_TILE_COLORS = ['#2DF4C6', '#FF7AB8', '#D08BFF', '#FFD84A', '#4FC3FF'];
 
 const SCOPES: { key: RankScope; label: string }[] = [
   { key: 'subject', label: '科目' },
@@ -127,6 +134,17 @@ export function RankingScreen({ manifest, stage = 'front', initial, arena = fals
         : `${f?.name ?? ''} · ${QTYPE_SHORT[qtype]}`;
   const podium: Row[] = data?.top.slice(0, 3) ?? [];
   const rows: Row[] = data?.top.slice(3) ?? [];
+  const myDeco = (data?.me as { deco?: string } | undefined)?.deco ?? null;
+  /** 飾りのある子がいる（行にもタイルを足す・絵を取りにいく）*/
+  const anyDeco = !isArena && (!!myDeco || (data?.top as Row[] | undefined)?.some((r) => !!r.deco) === true);
+  const decoPaths = useDecoPaths(anyDeco);
+  const rowTile = (r: { nickname: string; deco?: string | null }, size: number, i: number) => (
+    <DecoTile item={r.deco} tile={size} paths={decoPaths}>
+      <span className="tr-avatar xm-row-tile" style={{ width: size, height: size, margin: 0, fontSize: Math.round(size / 2), background: ROW_TILE_COLORS[i % ROW_TILE_COLORS.length] }}>
+        {[...r.nickname][0]}
+      </span>
+    </DecoTile>
+  );
   /**
    * 先生の行を入れる位置（スコア降順 → 時間の短い順の並びで、生徒の何人目の前か）。生徒の順位は変えない。
    * 1 位より上なら表彰台の上・表彰台の途中（1〜3 位のあいだ）なら表彰台のすぐ下に「n位とm位のあいだ」と添える
@@ -324,9 +342,11 @@ export function RankingScreen({ manifest, stage = 'front', initial, arena = fals
                         {champion(p) ? 'チャンピオン' : `${p.rank}位`}
                       </div>
                     )}
-                    <div className="tr-avatar" style={{ background: c.avatar }}>
-                      {[...p.nickname][0]}
-                    </div>
+                    <DecoTile item={isArena ? null : p.deco} tile={PODIUM_TILE[i] ?? 42} paths={decoPaths}>
+                      <div className="tr-avatar" style={{ background: c.avatar, ...(!isArena && p.deco && RETRO ? { margin: decoMargin(PODIUM_TILE[i] ?? 42) } : null) }}>
+                        {[...p.nickname][0]}
+                      </div>
+                    </DecoTile>
                     <div className="tr-podium-name">{p.nickname}</div>
                     <div style={{ fontSize: 10, color: 'var(--tr-sub)' }}>{gradeLabel(p.grade)}</div>
                     <div className="tr-num tr-podium-score" style={isArena && p.rank === 1 ? { color: ARENA_GOLD } : undefined}>
@@ -348,6 +368,7 @@ export function RankingScreen({ manifest, stage = 'front', initial, arena = fals
                   {staffListAt != null && !staffAbove && staffListAt === i + podium.length && staffRow}
                   <div className={`tr-rank-row${r.me ? ' is-me' : ''}`}>
                     <span className="tr-num tr-rank-n">{r.rank}</span>
+                    {anyDeco && rowTile(r, 26, i)}
                     <span className="tr-grade">{gradeLabel(r.grade)}</span>
                     <span className="tr-rank-name">{r.nickname}</span>
                     {isArena && r.elapsedMs != null && (
@@ -370,6 +391,7 @@ export function RankingScreen({ manifest, stage = 'front', initial, arena = fals
         <div className="tr-rank-me">
           <div className="tr-rank-row is-pinned">
             <span className="tr-num tr-rank-n">{data.me.rank ?? '—'}</span>
+            {anyDeco && rowTile({ nickname: data.me.nickname, deco: myDeco }, 30, 4)}
             <span className="tr-grade">{gradeLabel(data.me.grade)}</span>
             <span className="tr-rank-name">
               {data.me.nickname} <small>あなた</small>

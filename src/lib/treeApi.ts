@@ -1651,6 +1651,9 @@ export const sendXmasGift = (to: string, note: number) => post<{ ok: boolean }>(
 export const openXmasGift = (id: string) => post<{ item: XmasGiftItem }>(`/tree/xmas/gift/open${xq()}`, { id });
 export const sendXmasInvite = (to: string) => post<{ ok: boolean; sentToday: number; daily: number }>(`/tree/xmas/invite${xq()}`, { to });
 export const markXmasInvited = (token: string) => post<{ ok: boolean }>(`/tree/xmas/invited${xq()}`, { token });
+/** アイコンの飾り: 持っている飾り（開けた箱の中身）と付けている飾り・付ける（null = 外す）。イベントの後もずっと使える */
+export const fetchXmasDeco = () => get<{ items: string[]; deco: string | null }>(`/tree/xmas/deco${xq()}`);
+export const setXmasDeco = (deco: string | null) => post<{ deco: string | null }>(`/tree/xmas/deco${xq()}`, { deco });
 export const fetchXmasRecap = () => get<{ recap: XmasRecap | null }>(`/tree/xmas/recap${xq()}`);
 export const markXmasSeen = (body: { ceremony?: true; reveal?: string[] }) => post<{ ok: boolean }>(`/tree/xmas/seen${xq()}`, body);
 export const fetchXmasStaff = () => get<Record<string, unknown>>(`/tree/xmas/staff${xq()}`);
