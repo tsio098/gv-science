@@ -115,10 +115,9 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
   const bell = (i: number) => {
     ringXmasBell(i)
       .then((r) => {
-        if (r.rung) {
-          xmasSfx(BELLS_RING, 0); // 5 人目（鳴らした本人）にだけ。いなかった人はトーストだけ（11-04 先生）
-          void reload();
-        }
+        // 鳴ったあとは誰が押しても rung:true → 鳴らした本人（ringer）にだけ 5 秒の音。いなかった人はトーストだけ（11-04 先生）
+        if (r.ringer) xmasSfx(BELLS_RING, 0);
+        if (r.rung) void reload();
       })
       .catch(() => {});
   };

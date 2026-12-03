@@ -604,6 +604,8 @@ export interface ArenaTicket {
   nickname: string;
   score: number;
   usedAt: number | null;
+  /** クリスマスのチケット（K01）: 塾のツリーの完成度 %・その子の灯りの数（12-04 追加）*/
+  xmas?: { tree: number; lights: number } | null;
   /** id の署名（使用のときに送り返す）*/
   sig: string;
 }
@@ -1560,14 +1562,24 @@ export interface XmasState {
     riddles: Record<string, string>;
     lockTriesLeft: number;
     live: boolean;
+    /** 誘ってくれた人（E08 WELCOME・12-04 追加・無ければ undefined）*/
+    invitedBy?: XmasWho | null;
   } | null;
+  /** 友達を誘う（E08 入口）: 誘った人数・つながった（挑戦した）人数（12-04 追加）*/
+  invites?: { sent: number; joined: number };
   /** 「マーク演習を解く」で始まる科目（null = 今日の分は終わり）*/
   next?: XmasSubject | null;
   plays?: { subject: XmasSubject; today: number; todayLeft: number; pending: { sessionId: string; startedAt: number } | null }[];
-  gift?: { state: 'unsent' | 'sent' | 'expired' } | null;
+  /** to = 自分が贈った相手（sent のとき・点灯式 E09-5「あなたが贈った相手」・12-04 追加）*/
+  gift?: { state: 'unsent' | 'sent' | 'expired'; to?: XmasWho | null } | null;
   received?: { id: string; note: number | null; opened: boolean; item: XmasGiftItem | null; sentAt: number }[];
-  live?: { from: number; until: number; now: boolean; here: boolean };
+  /** seen = ライブを見た人数（ライブが終わってから・12-04 追加）*/
+  live?: { from: number; until: number; now: boolean; here: boolean; seen?: number };
   ceremony?: boolean;
+  /** 点灯式（E06）: 開催日ごとに飾られた灯りの数（[0] = 開始日・12/24 と終わった後だけ・12-04 追加）*/
+  days?: number[];
+  /** ふりかえり「みんなで」（E07）: 塾全体の数字（12/24 と終わった後だけ・12-04 追加）。rateFirst/Last = 初日と最終日の正答率 % */
+  stats?: { questions: number; plays: number; minutes: number; rares: number; rateFirst: number | null; rateLast: number | null; gifts: number };
   reveal?: { id: string; from: XmasWho | null }[];
   lottery?: { done: false } | { done: true; winners: number; won: XmasTicketInfo | null };
 }
@@ -1588,14 +1600,21 @@ export interface XmasResult {
   best: { before: number; after: number } | null;
   riddle: { subject: string; text: string } | null;
   gift: boolean;
-  tree: { count: number; tickets: number; star: boolean } | null;
+  /** before = 飾る前の塾の数（E04「137 → 138」・12-04 追加）*/
+  tree: { count: number; tickets: number; star: boolean; before?: number } | null;
+  /** 自分の小さな光の数（増えた後・E13「小さな光（あなた）2→3」・12-04 追加）*/
+  smalls?: number;
   trophies: TrophyGet[];
   level50?: TreeTicket | null;
 }
 /** 左上のトーストにする出来事（GET /tree/events の xmas）*/
 export type XmasNoticeItem =
   | { key: string; type: 'milestone'; n: number; count: number; full: number }
-  | { key: string; type: 'bells' | 'box' | 'door' | 'full' | 'tower' | 'live_missed' | 'thread' }
+  | { key: string; type: 'bells' | 'box' | 'door' | 'full' | 'tower' }
+  /** seen = 見た人数（12-04 追加）*/
+  | { key: string; type: 'live_missed'; seen?: number }
+  /** 光の糸（A06-8）: who = 相手・side = 自分が誘った側か誘われた側か（12-04 追加・古い Proxy は無い）*/
+  | { key: string; type: 'thread'; who?: XmasWho | null; side?: 'inviter' | 'invited' }
   | { key: string; type: 'boss'; by: XmasWho | null }
   | { key: string; type: 'lottery'; winners: number; won: XmasTicketInfo | null }
   | { key: string; type: 'gift'; id: string };
@@ -1604,8 +1623,11 @@ export interface XmasNotices {
 }
 export interface XmasRecap {
   plays: { subject: XmasSubject; setNo: number; at: number; correct: number; total: number; judge: XmasJudgeKind }[];
+  /** 苦手（E07）: 12-04 から科目ごとに 5 つまで（それまでは全体で 5 つ）*/
   weak: { subject: XmasSubject; field: string; name: string; correct: number; total: number }[];
   types: Record<string, { correct: number; total: number }>;
+  /** 科目ごとの種類（E07 のタブ・12-04 追加）*/
+  typesBySubject?: Record<string, Record<string, { correct: number; total: number }>>;
   overall: { correct: number; total: number; rate: number };
   lines: { orn: number; gold: number };
 }
@@ -1638,7 +1660,7 @@ export const saveXmasProgress = (sessionId: string, answers: { qid: string; valu
   call<{ ok: boolean; saved?: number }>(`/tree/xmas/progress${xq()}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, answers }) });
 export const submitXmas = (sessionId: string, answers: { qid: string; value: PartValue[]; timeMs: number }[], opts: EndedSubmit = {}) =>
   postEnded<XmasResult>(`/tree/xmas/submit${xq()}`, { sessionId, answers }, opts);
-export const ringXmasBell = (bell: number) => post<{ ok: boolean; rung: boolean }>(`/tree/xmas/bell${xq()}`, { bell });
+export const ringXmasBell = (bell: number) => post<{ ok: boolean; rung: boolean; ringer?: boolean }>(`/tree/xmas/bell${xq()}`, { bell });
 export const tryXmasLock = (subject: XmasSubject, word: string) =>
   post<{ correct: boolean; triesLeft: number; lock: XmasLock | null; box: { open: boolean; hint: string | null } | null }>(`/tree/xmas/lock${xq()}`, { subject, word });
 export const tryXmasDoor = (w1: string, w2: string, w3: string) =>

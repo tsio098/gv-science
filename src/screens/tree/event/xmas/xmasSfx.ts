@@ -84,10 +84,38 @@ export function xmasSfx(seq: XmasNote[], delay = 0.05) {
           o.start(t);
           o.stop(t + d + 0.05);
         }
+      } else if (type === 'pluck') {
+        // 弦をはじく音（A06 の光の糸）
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(hz(m), t);
+        env(g, t, vv * 1.2, d);
+        o.connect(g);
+        g.connect(out);
+        o.start(t);
+        o.stop(t + d + 0.05);
+      } else if (type === 'noise') {
+        // 紙・風・ビリッ（A06・A07）: 帯域ノイズの中心を m → m2 へ
+        const src = c.createBufferSource();
+        src.buffer = noise;
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 1.4;
+        bp.frequency.setValueAtTime(hz(m), t);
+        bp.frequency.exponentialRampToValueAtTime(hz(m2 || m), t + d);
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vv * 2.2, t + Math.min(0.04, d / 3));
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(out);
+        src.start(t, Math.random() * 0.2, d + 0.05);
       } else if (type === 'jingle') {
         const n = d > 0.2 ? Math.round(d / 0.03) : 3;
         for (let i = 0; i < n; i++) {
-          const st = t + (n === 3 ? [0, 0.011, 0.023][i]! : i * 0.03) + Math.random() * 0.004;
+          const st = t + (d > 0.2 ? i * 0.03 : [0, 0.011, 0.023][i]!) + Math.random() * 0.004;
           const src = c.createBufferSource();
           src.buffer = noise;
           const bp = c.createBiquadFilter();
@@ -96,9 +124,10 @@ export function xmasSfx(seq: XmasNote[], delay = 0.05) {
           bp.Q.value = 3;
           const hp = c.createBiquadFilter();
           hp.type = 'highpass';
-          hp.frequency.value = 4500;
+          // 低い鈴（鎖・ブリキ）は 600Hz から（ボード A04・B01・E04・P04。高い鈴だけのボードとも同じ結果）
+          hp.frequency.value = m > 100 ? 4500 : 600;
           const g = c.createGain();
-          env(g, st, vv * [1, 0.6, 0.8][i % 3]! * 3, 0.07);
+          env(g, st, vv * (d > 0.2 ? 1 - i / n : [1, 0.6, 0.8][i]!) * 3, 0.07);
           src.connect(bp);
           bp.connect(hp);
           hp.connect(g);
