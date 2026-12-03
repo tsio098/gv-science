@@ -10,7 +10,7 @@ import { setToastSpeed } from '../trophy/labSpeed';
 import { sfxFor } from '../trophy/useToasts';
 import type { ArenaSeason, TreeEvent, TrophyGet } from '../../../lib/treeApi';
 import type { ToastItem } from '../trophy/toastQueue';
-import { bottleClearToast, bottleMysteryToast, bottleNewToast, bottleReturnedToast, eventClearToast, eventTicketToast, level50Toast, noticeToast, trophyToast } from '../trophy/toastItems';
+import { bottleClearToast, bottleMysteryToast, bottleNewToast, bottleReturnedToast, eventClearToast, eventTicketToast, level50Toast, noticeToast, trophyToast, xmasNoticeToast, xmasTrophyToast } from '../trophy/toastItems';
 import { Ico } from '../TreeIcons';
 import { rootClass } from '../treeTheme';
 import { FxScreen } from './FxScreen';
@@ -89,7 +89,7 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
   const demo = (list: ToastItem[]) => {
     const n = ++demoN.current;
     // 季節イベントの見本は科目を外す（EVENT CLEAR!! をタップしてもイベント画面へ行かない）
-    onToasts?.(list.map((t) => ({ ...t, key: `demo:${n}:${t.key}`, trophy: undefined, noticeKey: undefined, ...(t.ev ? { ev: { ...t.ev, subject: '' } } : {}) })));
+    onToasts?.(list.map((t) => ({ ...t, key: `demo:${n}:${t.key}`, trophy: undefined, noticeKey: undefined, ...(t.ev ? { ev: { ...t.ev, subject: '' } } : {}), ...(t.xmas ? { xmas: { ...t.xmas, seenKey: undefined, open: undefined } } : {}) })));
   };
   const tg = (grade: TrophyGet['grade'], name: string, pt: number, note: string | null = null): ToastItem =>
     trophyToast({ subject, id: name, grade, name, pt, first: grade === 'F', desc: '', ...(grade === 'Z' ? { oops: true, note } : {}) }, subjectName);
@@ -191,6 +191,33 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
           ),
         ),
       ],
+    },
+    // 2026-12-05 クリスマス（ボード R02・E01 のトースト）: トロフィー（EVENT・SECRET・FIRST・OOPS）と塾全体の出来事
+    { label: 'クリスマス EVENT（1 pt）', items: () => [xmasTrophyToast({ subject, id: 'x_orn15', grade: 'E', name: 'あなたがたは|世の光である', pt: 1, desc: 'オーナメント 15 個（その科目）' })] },
+    { label: 'クリスマス SECRET（6 pt）', items: () => [xmasTrophyToast({ subject, id: 'x_bells', grade: 'E', name: 'カーン、ゴーン、|鐘よ鳴れ！|ああ、すばらしい！', pt: 6, desc: '鐘を鳴らした 5 人' })] },
+    { label: 'クリスマス FIRST（12 pt）', items: () => [xmasTrophyToast({ subject, id: 'f_x_gold', grade: 'F', name: '私たちは東方で|その方の星を見た', pt: 12, desc: '初の金のオーナメント' })] },
+    { label: 'クリスマス OOPS（79%）', items: () => [xmasTrophyToast({ subject, id: 'z_x_79', grade: 'Z', name: 'ばかばかしい！|くだらん！', pt: 0, desc: '79% 台（あと少しで届かない）' })] },
+    {
+      label: 'クリスマス 節目・鐘・箱・扉',
+      items: () => [
+        xmasNoticeToast({ key: 'xmas_ms:25', type: 'milestone', n: 25, count: 25, full: 400 })!,
+        xmasNoticeToast({ key: 'xmas_bells:1', type: 'bells' })!,
+        xmasNoticeToast({ key: 'xmas_box:1', type: 'box' })!,
+        xmasNoticeToast({ key: 'xmas_door:1', type: 'door' })!,
+      ],
+    },
+    { label: 'クリスマス 100%（LET THERE BE LIGHT）', items: () => [xmasNoticeToast({ key: 'xmas_full:1', type: 'full' })!] },
+    { label: 'クリスマス BOSS CLEAR!', items: () => [xmasNoticeToast({ key: 'xmas_boss:1', type: 'boss', by: { grade: 'H3', nickname: 'たまき' } })!] },
+    {
+      label: 'クリスマス PRESENT（当選）/ THANK YOU',
+      items: () => [
+        xmasNoticeToast({ key: 'xmas_lottery:1', type: 'lottery', winners: 3, won: { id: 'lab', variant: 1, usableFrom: Date.parse('2026-12-26T00:00:00+09:00'), usableUntil: Date.parse('2026-12-27T00:00:00+09:00'), usedAt: null } })!,
+        xmasNoticeToast({ key: 'xmas_lottery:2', type: 'lottery', winners: 3, won: null })!,
+      ],
+    },
+    {
+      label: 'クリスマス 箱が届いた・光の糸・ライブを見逃した',
+      items: () => [xmasNoticeToast({ key: 'xmas_gift:lab', type: 'gift', id: 'lab' })!, xmasNoticeToast({ key: 'xmas_thread:1', type: 'thread' })!, xmasNoticeToast({ key: 'xmas_live_missed:1', type: 'live_missed' })!],
     },
   ];
 

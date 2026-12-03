@@ -80,7 +80,8 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   const pending = state.plays?.find((p) => p.pending) ?? null;
   const next = (pending?.subject ?? state.next ?? null) as XmasSubject | null;
   const open = ev.phase === 'open';
-  const scale = zoom ? 1 : 0.5;
+  // スマホは 1 ドット 3px（0.5 倍）・iPad 横は 1 ドット 4px（2/3 倍・§12-3）・虫めがねで 1 ドット 6px
+  const scale = zoom ? 1 : dock ? 2 / 3 : 0.5;
   const vw = dock ? Math.max(0, window.innerWidth - 400) : window.innerWidth;
   // 縮小のときは場面の中央（塔）を画面の中央に
   const left = zoom ? 0 : Math.round(vw / 2 - (1074 * scale) / 2);
@@ -89,7 +90,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   return (
     <div className={`xm-root${dock ? ' is-dock' : ''}`}>
       <div ref={vp} className={`xm-vp${zoom ? ' is-zoom' : ''}`} role="region" aria-label="塾のツリー（スクロールで動かせる）">
-        <div style={{ position: 'relative', width: zoom ? 1074 : '100%', height: zoom ? 1960 : 1060, overflow: 'hidden' }}>
+        <div style={{ position: 'relative', width: zoom ? 1074 : '100%', height: zoom ? 1960 : Math.round(1704 * scale) + 208, overflow: 'hidden' }}>
           <div className="xm-scene" style={{ left, transform: zoom ? 'none' : `scale(${scale})` }}>
             <XmasScene
               tree={t?.tree ?? ''}

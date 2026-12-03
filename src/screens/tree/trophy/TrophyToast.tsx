@@ -9,6 +9,7 @@ import { CHROME, GRADE_COLOR, LV30_BAND, PRISM, PX_ICON, PxIcon, TrophyIcon } fr
 import { toastNameSize, toastWidth, type ToastItem, type ToastKind } from './toastQueue';
 import { EventToastCard } from './EventToast';
 import { BottleToastCard } from './BottleToast';
+import { XmasToastCard } from './XmasToast';
 import { isBottleToast } from './toastQueue';
 
 const ROUTE_BG = 'linear-gradient(180deg,#0C4250,#062530)';
@@ -54,6 +55,9 @@ const NOTE_LOOK: Record<Exclude<ToastKind, 'trophy'>, Look> = {
   bottleClear: { c: '#F6D58E', d: '#04102A', rgb: '246,213,142', chrome: BOTTLE_CHROME, bg: BOTTLE_BG, subc: '#C4D1E8' },
   bottleReturned: { c: '#C9D3E6', d: '#04102A', rgb: '201,211,230', chrome: CHROME.S, bg: BOTTLE_BG, subc: '#C4D1E8' },
   bottleMystery: { c: '#00E5FF', d: '#01060F', rgb: '0,229,255', chrome: 'linear-gradient(180deg,#FFFFFF 0%,#C9FAFF 30%,#00E5FF 52%,#0089A8 52%,#2CC8E0 74%,#B8F7FF 100%)', bg: 'linear-gradient(180deg,#111E3E,#02050E)', subc: '#C4D1E8' },
+  // クリスマス（2026-12-05〜）: 絵は XmasToast.tsx。ここは下にのぞく次の通知の色だけ
+  xmasTrophy: { c: '#FFD86B', d: '#040B1A', rgb: '255,216,107', chrome: CHROME.G, bg: 'linear-gradient(180deg,#0B2A4C,#040B1A)', subc: '#C4DDEC' },
+  xmasNote: { c: '#9FE6F2', d: '#040B1A', rgb: '159,230,242', chrome: CHROME.G, bg: 'linear-gradient(180deg,#0B2A4C,#040B1A)', subc: '#C4DDEC' },
 };
 
 export function toastLook(t: ToastItem): Look {
@@ -393,6 +397,8 @@ export function ToastLayer({
     >
       {isBottleToast(item) ? (
         <BottleToastCard key={item.key} item={item} wide={wide} out={out} onTap={onTap} />
+      ) : item.kind === 'xmasTrophy' || item.kind === 'xmasNote' ? (
+        <XmasToastCard key={item.key} item={item} more={more} wide={wide} out={out} onTap={onTap} />
       ) : item.kind === 'evClear' || item.kind === 'evTicket' ? (
         <EventToastCard key={item.key} item={item} wide={wide} out={out} onTap={onTap} />
       ) : (

@@ -384,7 +384,7 @@ function Row({ it, isNew, onOpen, holderName }: { it: TrophyItem; isNew: boolean
   }
 
   return (
-    <button type="button" className="tt-rowbtn tt-px2" style={{ background: frame }} onClick={onOpen} aria-label={`${it.hidden ? '隠しトロフィー' : it.name} ${g.en} ${got ? '獲得済み' : '未獲得'}`}>
+    <button type="button" className="tt-rowbtn tt-px2" style={{ background: frame }} onClick={onOpen} aria-label={`${it.hidden ? '隠しトロフィー' : it.name.replace(/\|/g, '')} ${g.en} ${got ? '獲得済み' : '未獲得'}`}>
       <div className="tt-rowin tt-px2" style={{ background: bg }}>
         <div className="tt-rowwell tt-px2" style={{ background: well }}>
           {it.hidden ? (
@@ -398,7 +398,7 @@ function Row({ it, isNew, onOpen, holderName }: { it: TrophyItem; isNew: boolean
         {it.first && !it.hidden && <span className="tt-mini1 tt-arc" aria-hidden="true" style={{ left: 40, right: 'auto', top: 2 }}>1ST</span>}
         <div className="tt-rowtext">
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-            <span className="tt-dot tt-rowname" style={{ color: oops ? '#E4E8D8' : got ? '#FFFFFF' : 'rgba(234,251,255,.65)' }}>{it.hidden ? '隠しトロフィー' : it.name}</span>
+            <span className="tt-dot tt-rowname" style={{ color: oops ? '#E4E8D8' : got ? '#FFFFFF' : 'rgba(234,251,255,.65)' }}>{it.hidden ? '隠しトロフィー' : it.name.replace(/\|/g, '')}</span>
             {sk && (
               <span className="tt-dot tt-px2" title={sk === 'q' ? '生徒には ??? で表示' : '生徒には獲得まで出ない'} style={{ flex: 'none', padding: '1px 5px', background: 'rgba(208,139,255,.22)', border: '1px solid #D08BFF', color: '#E9CCFF', fontSize: 10, lineHeight: 1.3 }}>
                 {sk === 'q' ? '隠し ???' : '隠し'}

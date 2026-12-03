@@ -107,8 +107,9 @@ export function TrophyDetailSheet({ item, fieldInfo, onClose, onReplay, holderNa
                   隠しトロフィー（先生用）· {SECRET_NOTE[sk]}
                 </div>
               )}
-              <h2 className="tt-dot" style={{ margin: 0, fontSize: [...item.name].length > 13 ? 18 : 21, fontWeight: 400, color: '#FFFFFF', textShadow: '3px 3px 0 #021014' }}>
-                {item.hidden ? '隠しトロフィー' : item.name}
+              <h2 className="tt-dot" style={{ margin: 0, fontSize: [...item.name.replace(/\|/g, '')].length > 13 ? 18 : 21, fontWeight: 400, color: '#FFFFFF', textShadow: '3px 3px 0 #021014' }}>
+                {/* クリスマスの名前は「|」で文節に区切って持つ（塊の間でだけ折り返す）*/}
+                {item.hidden ? '隠しトロフィー' : item.name.split('|').map((w, i) => <span key={i} style={{ display: 'inline-block' }}>{w}</span>)}
               </h2>
               {!item.hidden && item.source && (
                 <p className="tt-dot" style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: '#C9D3E6' }}>

@@ -18,6 +18,8 @@ import { Ico } from './TreeIcons';
 import { rootClass } from './treeTheme';
 import { EV_ASSET } from './event/evTheme';
 import { EvDayTag } from './event/EvParts';
+import { XMAS_TICKET_AC, XmasTicketArt, XmasTicketLogo, xmasVariant } from './XmasTicketArt';
+import '../../styles/tree-xmas-notice.css';
 import '../../styles/tree-ticket.css';
 import '../../styles/tree-event.css';
 
@@ -64,7 +66,9 @@ export function ArenaTicketScreen({ tickets, subjectName, onUsed, onBack, demo =
   return (
     <div className={rootClass('tk-screen') + (abyssOnly ? ' is-abyss' : lvOnly ? ' is-lv30' : evOnly ? ' is-arena is-evtk' : ' is-arena')}>
       <div className="tr-ar-head">
-        {evOnly ? (
+        {evOnly && tickets[0]!.eventKind === 'xmas' ? (
+          <XmasTicketLogo />
+        ) : evOnly ? (
           <>
             <img className="crown" src={EV_ASSET(tickets[0]!.eventKind ?? 'halloween').icon2x} alt="" style={{ width: 28, imageRendering: 'pixelated' }} />
             <img className="logo" src={EV_ASSET(tickets[0]!.eventKind ?? 'halloween').text} alt={tickets[0]!.eventName ?? 'EVENT'} style={{ height: 18, width: 'auto' }} />
@@ -180,12 +184,17 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
   const lv50 = ticket.kind === 'level50';
   const lv30 = ticket.kind === 'level30' || lv50;
   const ev = ticket.kind === 'event';
+  /** クリスマスの抽選のチケット（①〜⑨の絵・ボード K01）*/
+  const xm = ev && ticket.eventKind === 'xmas';
+  const xv = xm ? xmasVariant((ticket as { variant?: number | null }).variant) : 0;
   const premium = ticket.kind === 'grand' && ticket.premium;
   const [s1, s2] = ticket.pair ?? [];
   const title = abyss
     ? `${subjectName} ABYSS 開放`
     : lv30
       ? `${subjectName} トロフィーレベル ${lv50 ? 50 : 30} 達成`
+      : xm
+        ? xv === 9 ? '扉の奥の難問 CLEAR' : 'サンタさんからのプレゼント'
       : ev
         ? `${subjectName} CLEAR`
         : `SEASON ${s1?.n ?? ''}–${s2?.n ?? ''} 総合チャンピオン`;
@@ -193,7 +202,7 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
   const now = Date.now();
   const evEarly = ev && !used && ticket.usableFrom != null && now < ticket.usableFrom && !demo;
   const evExpired = ev && !used && ticket.usableUntil != null && now >= ticket.usableUntil && !demo;
-  const evAsset = ev ? EV_ASSET(ticket.eventKind ?? 'halloween') : null;
+  const evAsset = ev && !xm ? EV_ASSET(ticket.eventKind ?? 'halloween') : null;
   const who = `${gradeLabel(ticket.grade)} · ${ticket.nickname}`;
 
   const cut = async () => {
@@ -274,7 +283,8 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
   return (
     <>
       <div
-        className={`tk ${wide ? 'tk--h' : 'tk--v'}${premium ? ' is-premium' : ''}${abyss ? ' is-abyss' : ''}${lv30 ? ' is-lv30' : ''}${ev ? ' is-event' : ''}${ev && (evEarly || evExpired) ? ' no-stub' : ''}${used ? ' is-used' : ''}${evExpired ? ' is-expired' : ''}`}
+        className={`tk ${wide ? 'tk--h' : 'tk--v'}${premium ? ' is-premium' : ''}${abyss ? ' is-abyss' : ''}${lv30 ? ' is-lv30' : ''}${ev ? ' is-event' : ''}${xm ? ` is-xmas${xv === 9 ? ' is-boss' : ''}` : ''}${ev && (evEarly || evExpired) ? ' no-stub' : ''}${used ? ' is-used' : ''}${evExpired ? ' is-expired' : ''}`}
+        style={xm ? ({ '--xn-ac': XMAS_TICKET_AC[xv] } as React.CSSProperties) : undefined}
         role="group"
         aria-label={`${abyss ? 'ABYSS チケット' : lv30 ? `LV.${lv50 ? 50 : 30} チケット` : ev ? 'イベントのボーナスチケット' : 'ボーナスチケット'} ${title}${used ? '（使用済み）' : evExpired ? '（期限切れ）' : ''}`}
       >
@@ -285,20 +295,25 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
             {lv30 && !used && <Sparks />}
             <div className="tk-content">
               <div className="tk-brand">
-                <img className="tk-crown" src={evAsset ? evAsset.icon2x : BRAND + (abyss ? 'icon_abyss.svg' : lv30 ? 'icon_trophy_platinum.svg' : 'icon_crown.svg')} alt="" />
+                {xm ? (
+                  <XmasTicketArt variant={xv} size={wide ? 56 : 72} className="tk-crown xn-tart" />
+                ) : (
+                  <img className="tk-crown" src={evAsset ? evAsset.icon2x : BRAND + (abyss ? 'icon_abyss.svg' : lv30 ? 'icon_trophy_platinum.svg' : 'icon_crown.svg')} alt="" />
+                )}
                 <div className="tk-words">
-                  <img
+                  {xm ? <XmasTicketLogo /> : <img
                     className="tk-champion"
                     src={evAsset ? evAsset.text2 : BRAND + (abyss ? 'text_abyss.svg' : lv50 ? 'text_lv50.svg' : lv30 ? 'text_lv30.svg' : 'text_champion.svg')}
                     alt={ev ? ticket.eventName ?? 'EVENT' : abyss ? 'ABYSS' : lv30 ? `LV.${lv50 ? 50 : 30}` : 'CHAMPION'}
-                  />
+                  />}
                   {premium && <img className="tk-premium" src={BRAND + 'text_premium.svg'} alt="PREMIUM" />}
                   {!used && !(premium && wide) && <div className="tk-bonus">BONUS TICKET</div>}
                 </div>
               </div>
               {!used && premium && wide && <div className="tk-bonus">BONUS TICKET</div>}
               <div className="tk-title">{title}</div>
-              {ev && <div className="tk-evline">MASTER 100% · TEST {Math.round((ticket.testRate ?? 0) * 100)}%</div>}
+              {xm && xv === 9 && <div className="tk-evline">BOSS CLEAR</div>}
+              {ev && !xm && <div className="tk-evline">MASTER 100% · TEST {Math.round((ticket.testRate ?? 0) * 100)}%</div>}
               {lv30 && !used && <Pips n={lv50 ? 50 : 30} />}
               <div className="tk-who">{who}</div>
               {!wide && !used && <div className="tk-show">先生へ提示してください</div>}

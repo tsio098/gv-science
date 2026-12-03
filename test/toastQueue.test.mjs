@@ -86,3 +86,16 @@ test('LEVEL 50（2026-10-22）は LEVEL 30 と同じ扱い: 畳まず最後に�
   assert.deepEqual(order, ['c', 'level50:chemistry', 'evclear:chemistry']);
   assert.deepEqual([toastMs(l50), toastWidth(l50), toastNameSize(l50)], [6000, 272, 15]);
 });
+
+test('クリスマス: トロフィー（xmasTrophy）はグレードの順で畳み、塾全体の出来事（xmasNote）は畳まず最後に 1 件ずつ', () => {
+  const xt = (key, grade) => ({ key, kind: 'xmasTrophy', grade, head: 'EVENT TROPHY', main: 'あなたがたは|世の光である', xmas: { icon: 'trophy' } });
+  const xn = (key) => ({ key, kind: 'xmasNote', head: 'MILESTONE', main: 'みんなの灯りが|25 個に|なった', xmas: { icon: 'star', open: null, seenKey: key } });
+  const q = [xn('ms'), xt('e', 'E'), tr('b', 'B'), xt('f', 'F')];
+  assert.deepEqual(sortToasts(q).map((t) => t.key), ['f', 'b', 'e', 'ms']);
+  const p = pickToast(q);
+  assert.equal(p.item.key, 'f');
+  assert.equal(p.more, 2);
+  assert.deepEqual(p.rest.map((t) => t.key), ['ms'], '出来事は畳まずに残る');
+  assert.equal(toastWidth(xn('x')), 300);
+  assert.equal(toastMs(xt('f', 'F')), 7000);
+});

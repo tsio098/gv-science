@@ -39,6 +39,7 @@ import {
   fetchTreeTickets,
   fetchTreeEvents,
   markTreeEventsSeen,
+  markXmasInvited,
   fetchTreeManifest,
   fetchTreeMe,
   fetchTreeProgress,
@@ -98,6 +99,7 @@ import { useToasts } from './trophy/useToasts';
 import {
   bottleClearToast,
   bottleMysteryToast,
+  xmasNoticeToast,
   bottleNewToast,
   bottleReturnedToast,
   eventTicketToast,
@@ -129,6 +131,15 @@ function takeAiParam(): string | null {
   try {
     const v = new URLSearchParams(window.location.search).get('ai');
     return v && /^q_[0-9a-f]{12}$/.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+/** クリスマスの「友達を誘う」のリンク（?open=tree&xi=<誘った人の印・12 桁>）。ツリーを開いた後に 1 回だけ送る */
+function takeXmasInvite(): string | null {
+  try {
+    const v = new URLSearchParams(window.location.search).get('xi');
+    return v && /^[0-9a-f]{12}$/.test(v) ? v : null;
   } catch {
     return null;
   }
@@ -236,6 +247,11 @@ function demoTickets(me: TreeMe, arena: ArenaInfo | null, subject: string): Tree
       ...base, kind: 'event', id: 'demo-event', pair: null, premium: false, eventId: 'halloween-2026', eventKind: 'halloween', eventName: 'HALLOWEEN CHALLENGE',
       testRate: 0.85, usableFrom: Date.parse('2026-10-31T00:00:00+09:00'), usableUntil: Date.parse('2026-11-01T00:00:00+09:00'),
     },
+    // クリスマスの抽選のチケット（①星・⑨サンタの錨）の見本（variant は TreeTicket の型の外・Proxy の eventTicketPub が返す）
+    ...[1, 9].map((variant) => ({
+      ...base, kind: 'event' as const, id: `demo-xmas-${variant}`, pair: null, premium: false, eventId: 'xmas-2026', eventKind: 'xmas', eventName: 'LET THERE BE LIGHT',
+      testRate: 0, usableFrom: null, usableUntil: null, variant,
+    })),
   ];
 }
 
@@ -314,7 +330,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
     // まとめた EVENT CLEAR!!（ボトル・選んでいる科目それぞれ）は全部のトロフィーを既読に
     const trophies = items.flatMap((t) => (t.trophy ? [t.trophy, ...(t.moreTrophies ?? [])] : []));
     // ボトルの通知（NEW BOTTLE! / ???）は出したら既読（/tree/events/seen・1 回だけ）
-    const bottleSeen = items.map((t) => t.bottle?.seenKey).filter((k): k is string => !!k);
+    const bottleSeen = items.map((t) => t.bottle?.seenKey ?? t.xmas?.seenKey).filter((k): k is string => !!k);
     if (bottleSeen.length) markTreeEventsSeen(bottleSeen).catch(() => {});
     const keys = items.filter((t) => t.noticeKey).map((t) => t.noticeKey!);
     // 一度に送るのは 50 件ずつ（公開前の到達者は何十件もまとめて届く。Proxy は 1 回 100 件まで）
@@ -327,7 +343,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
       dropTrophyMemo();
     }
     // LV.30 / LV.50 チケット・イベントのチケットが出た → ヘッダーのチケットの枚数を取り直す（一覧の「LV.50 チケットを見る」も）
-    if (items.some((t) => t.kind === 'level30' || t.kind === 'level50' || t.kind === 'evTicket')) {
+    if (items.some((t) => t.kind === 'level30' || t.kind === 'level50' || t.kind === 'evTicket' || t.xmas?.icon === 'ticket')) {
       dropTrophyMemo();
       loadTicketsRef.current();
     }
@@ -353,7 +369,12 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
   /** ボトルの通知をタップ → イベント画面 / 招待状 */
   const openBottleRef = useRef<(to: 'event' | 'invite') => void>(() => {});
   const onToastBottle = useCallback((to: 'event' | 'invite') => openBottleRef.current(to), []);
-  const toasts = useToasts({ paused: toastPaused, onShown: onToastShown, onOpenTrophy: onToastOpen, onOpenTickets: onToastTickets, onOpenEvent: onToastEvent, onOpenBottle: onToastBottle });
+  // クリスマスの出来事の通知をタップ → チケット画面 / クリスマスの画面（贈り物など）
+  const onToastXmas = useCallback((open: string | null) => {
+    if (open === 'tickets') onToastTickets();
+    else setView({ kind: 'xmas', sub: (open as XmasSub | null) ?? null });
+  }, [onToastTickets]);
+  const toasts = useToasts({ paused: toastPaused, onShown: onToastShown, onOpenTrophy: onToastOpen, onOpenTickets: onToastTickets, onOpenEvent: onToastEvent, onOpenBottle: onToastBottle, onOpenXmas: onToastXmas });
   const pushToasts = toasts.push;
   /**
    * 未通知の獲得とお知らせ（ツリーを開いた・科目を切り替えたとき）。古い Proxy は空。
@@ -449,6 +470,9 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
             ...(b.mystery ? [bottleMysteryToast(b.mysteryKey)] : []),
           ];
         }
+        // クリスマスの出来事（節目・鐘・箱・扉・100%・ボス・抽選・光の糸・箱が届いた・ライブ）もトロフィーの通知の後に
+        const xs = (r.xmas?.items ?? []).map(xmasNoticeToast).filter((t): t is ToastItem => !!t);
+        if (xs.length) bottleToasts.current = [...bottleToasts.current, ...xs];
         const list = (r.events ?? []).filter((e) => !fxSeen.current.has(e.key));
         if (!list.length || eventsShown.current) return;
         void preloadFxImages(); // 演出の画像を先にデコード（カクつき対策）
@@ -624,6 +648,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
   );
 
   const aiParam = useRef<string | null>(takeAiParam());
+  const xmasInvite = useRef<string | null>(takeXmasInvite());
   const setAiUnread = useCallback((n: number | null) => setMe((m) => (m ? { ...m, aiUnread: n } : m)), []);
   const load = useCallback(() => {
     setError(null);
@@ -634,6 +659,13 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
         const aiId = aiParam.current;
         aiParam.current = null;
         if (aiId && m.aiUnread != null) setView({ kind: 'ai', qid: null, openId: aiId, back: { kind: 'tree' } });
+        // 友達に誘われて来た（?xi=）→ 誘った人を記録してクリスマスの画面へ（1 回だけ・失敗しても止めない）
+        const xi = xmasInvite.current;
+        xmasInvite.current = null;
+        if (xi) {
+          markXmasInvited(xi).catch(() => {});
+          if (!aiId) setView({ kind: 'xmas' });
+        }
         // 着せ替えの錨を端末にも覚える（ログイン画面・GV Science のホームのタイルは誰か分かる前に描くので）
         if (m.iconSkin !== undefined) rememberIconSkin(m.iconSkin);
         const list = treeSubjectsFor(m.subjects, m.grade === '先生');

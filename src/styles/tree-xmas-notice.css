@@ -1,0 +1,122 @@
+/* ============================================================
+   クリスマスの通知（R02 の枠・trophy/XmasToast.tsx）とクリスマスの抽選チケット（L02・K01）
+   骨組み・入場・閉じる動きは tree-trophy.css の .tt-*（止まっても .is-done で最後の状態）
+   ============================================================ */
+
+/* 文節で折り返す（トロフィーの名前・本文は「|」で区切って持つ）*/
+.xn-ph {
+  display: inline-block;
+}
+.xn-slot {
+  min-height: 90px;
+}
+.xn-main {
+  font-size: 13px;
+  line-height: 1.25;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #02101e;
+  white-space: normal;
+}
+.xn-sub {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  color: #c4ddec;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xn-well {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.xn-stamp {
+  background: #ffd86b;
+  color: #1a0e00;
+  box-shadow: 3px 3px 0 #7a5a10, 0 0 12px rgba(255, 216, 107, 0.75);
+}
+.xn-stamp.is-sea {
+  background: #55bdce;
+  color: #021018;
+  box-shadow: 3px 3px 0 #1f5a7a, 0 0 12px rgba(85, 189, 206, 0.75);
+}
+.xn-stamp.is-red {
+  background: #ff3b53;
+  color: #1a0004;
+  box-shadow: 3px 3px 0 #6a0a18, 0 0 12px rgba(255, 59, 83, 0.6);
+}
+.xn-stamp.is-tin {
+  background: #a9b09a;
+  color: #1a1c14;
+  box-shadow: 3px 3px 0 #4c523f;
+}
+
+/* ── クリスマスの抽選チケット 9 種（ボード K01）: 夜の海＋金の縁・差し色（--xn-ac）は BONUS TICKET・半券の矢印・右の切り欠き ── */
+.tk.is-event.is-xmas {
+  --tk-gold: #ffd86b;
+  --tk-perf: rgba(255, 216, 107, 0.55);
+  --tk-notch-bg: #040b1a;
+  --tk-notch-line: var(--xn-ac, #ffd86b);
+  --tk-notch-line2: #9fe6f2;
+  --tk-arrow: var(--xn-ac, #ffd86b);
+  color: #eaf6ff;
+}
+.tk.is-event.is-xmas .tk-face {
+  background: linear-gradient(160deg, #0b2a4c 0%, #06142c 55%, #040b1a 100%);
+}
+.tk.is-event.is-xmas .tk-stub .tk-face {
+  background: linear-gradient(160deg, #0b2a4c 0%, #040b1a 100%);
+}
+.tk.is-event.is-xmas:not(.is-premium) .tk-main .tk-face {
+  box-shadow: 0 0 24px rgba(255, 216, 107, 0.3);
+}
+/* ⑨ サンタの錨（ボスをクリア）: 金の二重の縁 */
+.tk.is-event.is-xmas.is-boss .tk-main .tk-face {
+  border-style: double;
+  border-width: 4px;
+  box-shadow: 0 0 28px rgba(255, 216, 107, 0.55);
+}
+.tk.is-event.is-xmas .tk-bonus {
+  color: var(--xn-ac, #ffd86b);
+}
+.tk.is-event.is-xmas .tk-who,
+.tk.is-event.is-xmas .tk-show,
+.tk.is-event.is-xmas .tk-swipe {
+  color: #9fc3da;
+}
+.tk.is-event.is-xmas .tk-evline {
+  color: #ffd86b;
+}
+.tk.is-event.is-xmas .tk-crown.xn-tart {
+  width: auto;
+  filter: drop-shadow(0 0 8px rgba(255, 236, 170, 0.6));
+}
+.tk.is-event.is-xmas.is-used .tk-main .tk-face,
+.tk.is-event.is-xmas.is-expired .tk-main .tk-face {
+  border-color: #3d5a7a;
+}
+/* ロゴ（LET THERE BE / LIGHT・CSS の文字）*/
+.xn-tlogo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.xn-tlogo-s {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 7px;
+  line-height: 1;
+  letter-spacing: 0.24em;
+  color: #fff3c4;
+  text-shadow: 1px 1px 0 #02101e;
+}
+.xn-tlogo-b {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 24px;
+  line-height: 1;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  background-image: linear-gradient(180deg, #ffffff 0%, #ffffff 40%, #fff3c4 52%, #ffd86b 52%, #ffe9a0 74%, #ffffff 100%);
+  filter: drop-shadow(0 0 8px rgba(255, 226, 140, 0.6)) drop-shadow(2px 2px 0 #02101e);
+}

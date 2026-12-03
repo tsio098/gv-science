@@ -77,8 +77,10 @@ const gid = (g: ToastGrade) => g.toLowerCase();
  * 種類が分からない（古い Proxy）ときはハロウィン
  */
 const EVENT_TROPHY_KINDS = new Set(['halloween', 'bottle']);
+/** クリスマスの杯（ボード R01 の決定版・44×40 の 12 倍の PNG）*/
+export const XMAS_TROPHY_IMG = '/tree/brand/ev/xmas/trophy_xmas.png';
 export const eventTrophyImg = (kind?: string | null) =>
-  `/tree/brand/ev/icon_trophy_ev_${kind && EVENT_TROPHY_KINDS.has(kind) ? kind : 'halloween'}.svg`;
+  kind === 'xmas' ? XMAS_TROPHY_IMG : `/tree/brand/ev/icon_trophy_ev_${kind && EVENT_TROPHY_KINDS.has(kind) ? kind : 'halloween'}.svg`;
 export const EVENT_TROPHY_IMG = eventTrophyImg('halloween');
 
 /** グラデの定義（画面に 1 つ）*/

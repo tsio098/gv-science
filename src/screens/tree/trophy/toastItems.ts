@@ -1,7 +1,7 @@
 /**
  * API の応答 → 通知（ToastItem）。文言はボード「通知のバリエーション」（実装手順_トロフィー §5.4・§5.5）。
  */
-import type { ArenaSeason, Level30Got, Level50Got, QType, SubmitResult, TreeManifest, TreeNotice, TreeProgress, TreeStage, TrophyGet, TrophyItem, TrophyNear } from '../../../lib/treeApi';
+import type { ArenaSeason, Level30Got, Level50Got, QType, SubmitResult, TreeManifest, TreeNotice, TreeProgress, TreeStage, TrophyGet, TrophyItem, TrophyNear, XmasNoticeItem } from '../../../lib/treeApi';
 import { FIELD_TEST, gradeLabel } from '../../../lib/treeApi';
 import { MASTER_AT, fmtScore } from '../treeTheme';
 import type { ToastItem } from './toastQueue';
@@ -38,6 +38,8 @@ export function eventTicketToast(g: { subject: string; eventId: string; usableFr
 
 /** 獲得したトロフィー */
 export function trophyToast(t: TrophyGet, subjectName: string, stage: TreeStage = 'front'): ToastItem {
+  // クリスマスのトロフィー（EVENT・SECRET・FIRST・OOPS）は 1 つずつ R02 の札（EVENT CLEAR!! にまとめない）
+  if (t.eventKind === 'xmas') return xmasTrophyToast(t);
   // EVENT トロフィーは TROPHY GET! を出さず EVENT CLEAR!! の 1 件にまとめる（2026-10-20）
   // 札の絵柄はトロフィーの eventKind（2026-10-22 修正: 'halloween' 固定で、次のイベントの通知もハロウィンの札になっていた）
   if (t.grade === 'E' || t.event) return eventClearToast(t, subjectName);
@@ -97,7 +99,7 @@ export function noticeToast(n: TreeNotice, subjectName: string): ToastItem | nul
     case 'first_broadcast':
       return {
         key: n.key, noticeKey: n.key, kind: 'firstOther',
-        head: `FIRST! ${who(n.holder)}`, main: n.trophy.name, sub: `${subjectName} · ${n.trophy.desc}`,
+        head: `FIRST! ${who(n.holder)}`, main: n.trophy.name.replace(/\|/g, ''), sub: `${subjectName} · ${n.trophy.desc}`,
       };
     case 'arena_rank': {
       const d = n.prevRank == null ? 0 : n.rank - n.prevRank;
@@ -283,3 +285,61 @@ export function bottleMysteryToast(key: string): ToastItem {
 export function bottleReturnedToast(subjectName: string): ToastItem {
   return { key: `bottle-returned:${Date.now()}`, kind: 'bottleReturned', head: 'RETURNED', main: '流したボトルが戻ってきた', sub: `${subjectName} の相手が見つからなかった`, bottle: { open: 'event' } };
 }
+
+/* ── クリスマス「LET THERE BE LIGHT」（2026-12-05〜・ボード R02・E01・A05・A06・B01・P02・L02）────────── */
+
+/** 隠しのクリスマスのトロフィー（SECRET の札・Proxy src/trophies.js XMAS_TROPHIES_DEF の隠し）*/
+const XMAS_SECRET = new Set(['x_lock', 'x_bells', 'x_boss', 'x_over', 'x_lottery', 'x_live', 'x_thread']);
+
+/** クリスマスのトロフィー → 通知。名前は「|」で文節に区切ったまま（札で塊ごとに折り返す）・既読はほかのトロフィーと同じ */
+export function xmasTrophyToast(t: Pick<TrophyGet, 'subject' | 'id' | 'grade' | 'name' | 'pt' | 'desc'>): ToastItem {
+  const z = t.grade === 'Z';
+  const f = t.grade === 'F';
+  const secret = XMAS_SECRET.has(t.id);
+  return {
+    key: `trophy:${t.subject}:${t.id}`, kind: 'xmasTrophy', grade: t.grade,
+    head: f ? 'FIRST CLEAR!!' : z ? 'OOPS...' : secret ? 'SECRET TROPHY' : 'EVENT TROPHY',
+    main: t.name, sub: t.desc || undefined, pt: t.pt,
+    trophy: { subject: t.subject, id: t.id },
+    xmas: { icon: 'trophy', stamp: f ? '1ST' : z ? '79%' : secret ? 'SECRET' : undefined },
+  };
+}
+
+const xmasWho = (w: { grade: string; nickname: string } | null) => (w ? who(w) : 'だれか');
+
+/** 塾全体の出来事（GET /tree/events の xmas）→ 通知。表示したら /tree/events/seen（キーは Proxy の XMAS_SEEN_RE）*/
+export function xmasNoticeToast(n: XmasNoticeItem): ToastItem | null {
+  const base = (icon: NonNullable<ToastItem['xmas']>['icon'], head: string, main: string, sub?: string, open: string | null = null, stamp?: string): ToastItem => ({
+    key: n.key, kind: 'xmasNote', head, main, sub, xmas: { icon, stamp, open, seenKey: n.key },
+  });
+  switch (n.type) {
+    case 'milestone':
+      return base('star', 'MILESTONE', `みんなの灯りが|${n.n} 個に|なった`, '塾のツリー · みんな');
+    case 'full':
+      return base('star', 'LET THERE BE LIGHT', '400 個そろって、|頂上に星が灯った', '100% · みんな', null, '100%');
+    case 'bells':
+      return base('bell', 'BELLS', '鐘が|鳴った', '5 人そろった · みんな');
+    case 'box':
+      return base('box', 'UNLOCK', '根元の箱が|開いた', '5 つの錠前 · みんな');
+    case 'door':
+      return base('door', 'A SIGN', '右の崖に|扉が現れた', '鐘と箱 · みんな');
+    case 'boss':
+      return base('boss', 'BOSS CLEAR!', `${xmasWho(n.by)} が|扉の奥の難問を解いた`, 'チケット抽選 +1 枚 · ⑨ サンタの錨', null, '+1');
+    case 'lottery':
+      return n.won
+        ? base('ticket', 'PRESENT', 'サンタさんから|プレゼントが届いた', `チケット抽選 · ${xmasMd(n.won.usableFrom)} のみ`, 'tickets', xmasMd(n.won.usableFrom))
+        : base('star', 'THANK YOU', '抽選が|終わりました', `当たったのは ${n.winners} 人`);
+    case 'live_missed':
+      return base('live', 'LIVE', 'ゆうべ 23 時、|サンタが来た');
+    case 'thread':
+      return base('thread', 'THREAD', '光の糸が|つながった', '友達を誘う');
+    case 'gift':
+      return base('gift', 'PRESENT', 'だれかから|プレゼントの箱が|届いた', 'シークレットサンタ', 'gift');
+    default:
+      return null;
+  }
+}
+const xmasMd = (ms: number) => {
+  const d = new Date(ms + 9 * 3600_000);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+};

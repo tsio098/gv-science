@@ -48,6 +48,11 @@ export function sfxFor(t: ToastItem): SfxName {
       return 'teacher';
     case 'firstOther':
       return 'firstOther';
+    // クリスマス（キャロルの新しい音色は未実装・今の音で代用）
+    case 'xmasTrophy':
+      return t.grade === 'F' ? 'firstSelf' : t.grade === 'Z' ? 'oops' : t.xmas?.stamp === 'SECRET' ? 'gold' : 'bronze';
+    case 'xmasNote':
+      return t.xmas?.icon === 'ticket' ? 'evTicket' : t.xmas?.icon === 'star' && t.xmas.stamp === '100%' ? 'evClear' : 'news';
   }
 }
 
@@ -68,6 +73,7 @@ export function useToasts({
   onOpenTickets,
   onOpenEvent,
   onOpenBottle,
+  onOpenXmas,
 }: {
   paused: boolean;
   /** 表示を始めた（畳んで出さない分も含む）*/
@@ -80,6 +86,8 @@ export function useToasts({
   onOpenEvent?: (subject: string) => void;
   /** Message in a Bottle の通知をタップ → イベント画面 / 招待状 */
   onOpenBottle?: (to: 'event' | 'invite') => void;
+  /** クリスマスの出来事の通知をタップ → クリスマスの画面（sub = 箱など・null = ツリー）/ 'tickets' = チケット画面 */
+  onOpenXmas?: (open: string | null) => void;
 }) {
   const [queue, setQueue] = useState<ToastItem[]>([]);
   const [cur, setCur] = useState<(ToastPick & { n: number }) | null>(null);
@@ -87,8 +95,8 @@ export function useToasts({
   const shown = useRef(new Set<string>());
   const seq = useRef(0);
   const wide = useWideToast();
-  const cb = useRef({ onShown, onOpenTrophy, onOpenTickets, onOpenEvent, onOpenBottle });
-  cb.current = { onShown, onOpenTrophy, onOpenTickets, onOpenEvent, onOpenBottle };
+  const cb = useRef({ onShown, onOpenTrophy, onOpenTickets, onOpenEvent, onOpenBottle, onOpenXmas });
+  cb.current = { onShown, onOpenTrophy, onOpenTickets, onOpenEvent, onOpenBottle, onOpenXmas };
 
   const push = useCallback((items: ToastItem[]) => {
     if (!items.length) return;
@@ -163,6 +171,10 @@ export function useToasts({
       return;
     }
     if (cur.item.bottle) cb.current.onOpenBottle?.(cur.item.bottle.open);
+    // 演出の確認の見本は open を外してある（タップで移動しない）
+    else if (cur.item.kind === 'xmasNote') {
+      if (cur.item.xmas?.open !== undefined) cb.current.onOpenXmas?.(cur.item.xmas.open);
+    }
     else if (cur.item.kind === 'evClear' && cur.item.ev) cb.current.onOpenEvent?.(cur.item.ev.subject);
     else if (!cur.peek && cur.item.trophy) cb.current.onOpenTrophy?.(cur.item.trophy);
     else if (cur.item.ticket) cb.current.onOpenTickets?.();
