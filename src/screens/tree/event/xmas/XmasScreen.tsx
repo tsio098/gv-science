@@ -259,8 +259,9 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
         <button type="button" className="xm-iconbtn xm-px2" aria-label="ツリーへ戻る" onClick={onBack}>
           <PxBack />
         </button>
-        <span className="xm-rays" aria-hidden="true" style={{ left: 96, top: -40, width: 140, height: 140 }} />
         <h1 className="xm-head-logo">
+          {/* 光の筋は LIGHT の中心に（見出しの左端からの固定値だと 55px 右にずれていた・12-04 先生）*/}
+          <span className="xm-rays" aria-hidden="true" style={{ left: '50%', top: 'calc(100% - 11px)', width: 140, height: 140, transform: 'translate(-50%, -50%)' }} />
           <XmasLogo size="head" />
         </h1>
         <span className="xm-days xm-dot">
