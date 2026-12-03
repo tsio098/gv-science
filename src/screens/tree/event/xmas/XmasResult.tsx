@@ -136,11 +136,15 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
               )}
             </div>
             <div style={{ position: 'relative', width: 110, height: 110, flex: 'none' }} aria-hidden="true">
-              {(lit || l?.kind === 'small') && (
-                <span style={{ position: 'absolute', left: 18, top: 10, width: 44, height: 44, borderRadius: '50%', background: `radial-gradient(circle,${b.c} 0,rgba(0,0,0,0) 68%)`, opacity: 0.9 }} />
-              )}
-              {lit && <PxOrnament color={l!.kind === 'gold' ? XMAS_GOLD : l!.first ? '#FFE9A0' : my} size={l!.first ? 27 : 21} style={{ position: 'absolute', left: 30, top: 16 }} />}
-              {l?.kind === 'small' && <span style={{ position: 'absolute', left: 36, top: 28, width: 9, height: 9, borderRadius: '50%', background: my, boxShadow: `0 0 10px 3px ${my}` }} />}
+              {/* A02: サンタが右から歩いて来て（〜1.0 秒）ランタンを掲げ（〜1.8）、灯りがランタンから左上へ浮かぶ（1.95〜2.75）→ 光の輪。OOPS はサンタが来ないので灯りはその場 */}
+              <span className={b.santa ? 'xm-a02-light' : undefined} style={{ position: 'absolute', inset: 0 }}>
+                {(lit || l?.kind === 'small') && (
+                  <span style={{ position: 'absolute', left: 18, top: 10, width: 44, height: 44, borderRadius: '50%', background: `radial-gradient(circle,${b.c} 0,rgba(0,0,0,0) 68%)`, opacity: 0.9 }} />
+                )}
+                {lit && <PxOrnament color={l!.kind === 'gold' ? XMAS_GOLD : l!.first ? '#FFE9A0' : my} size={l!.first ? 27 : 21} style={{ position: 'absolute', left: 30, top: 16 }} />}
+                {l?.kind === 'small' && <span style={{ position: 'absolute', left: 36, top: 28, width: 9, height: 9, borderRadius: '50%', background: my, boxShadow: `0 0 10px 3px ${my}` }} />}
+              </span>
+              {b.santa && (lit || l?.kind === 'small') && <span className="xm-a02-ring" style={{ borderColor: b.c }} />}
               {b.santa && <img className="xm-pix xm-santa" src={`${XMAS_ASSET}character.png`} alt="" style={{ position: 'absolute', right: 0, bottom: 0, width: 64, height: 'auto' }} />}
             </div>
           </div>

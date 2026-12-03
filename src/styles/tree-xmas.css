@@ -465,6 +465,46 @@
   color: #ff5a6a;
 }
 
+/* ── 結果 A02: サンタが歩いて来て灯す（transform / opacity だけ・止まっても最後の位置）── */
+.xm-santa {
+  animation: xm-a02-walk 1s steps(8) both, xm-a02-lift 0.8s 1s ease-out both;
+}
+@keyframes xm-a02-walk {
+  from { transform: translateX(46px); }
+  to { transform: none; }
+}
+@keyframes xm-a02-lift {
+  40% { transform: translateY(-6px); }
+  to { transform: none; }
+}
+/* 灯りはランタン（箱の 104,69 あたり）にあってサンタと一緒に来て（〜1.0 秒）、1.95 秒から灯りの位置（中心 41,27）へ浮かぶ */
+.xm-a02-light {
+  transform-origin: 41px 27px;
+  animation: xm-a02-float 2.75s linear both;
+}
+@keyframes xm-a02-float {
+  from { transform: translate(106px, 43px) scale(0.4); }
+  36.4% { transform: translate(60px, 43px) scale(0.4); animation-timing-function: linear; }
+  70.9% { transform: translate(60px, 43px) scale(0.4); animation-timing-function: cubic-bezier(0.3, 0.7, 0.4, 1); }
+  to { transform: none; }
+}
+.xm-a02-ring {
+  position: absolute;
+  left: 17px;
+  top: 3px;
+  width: 48px;
+  height: 48px;
+  border: 2px solid;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: xm-a02-ring 0.7s 2.75s ease-out forwards; /* 待つ間は出さない（飾りの輪だけ）*/
+}
+@keyframes xm-a02-ring {
+  from { transform: scale(0.4); opacity: 0.9; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .xm-root *,
   .xm-root *::before,
