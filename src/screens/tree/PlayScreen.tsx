@@ -964,7 +964,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
         : ended.reason === 'resume'
           ? `前回、解答の途中で画面を離れたため、${what}は終了しています（続きは解けません）。`
           : ended.reason === 'timeup'
-            ? `全体の制限時間（問題ごとの制限時間の合計 + 3 分）に達したため、${what}はここで終了しました。`
+            ? `全体の制限時間（${isXmas ? '40 分' : '問題ごとの制限時間の合計 + 3 分'}）に達したため、${what}はここで終了しました。`
             : `中断したため、${what}はここで終了しました。`;
     const done = ended.result;
     return (
