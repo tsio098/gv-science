@@ -52,7 +52,11 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
   const [busy, setBusy] = useState(false);
   const [reported, setReported] = useState<Record<string, 'sent' | 'already'>>({});
   const alive = useRef(true);
-  useEffect(() => () => void (alive.current = false), []);
+  // StrictMode（開発）は付けて外して付け直す → 付けたときに true に戻す
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
 
   const reload = useCallback(async () => {
     try {

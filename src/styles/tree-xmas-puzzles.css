@@ -1,0 +1,337 @@
+/* ============================================================
+   クリスマスの謎（ボード P01 箱と錠前・P03 自分の文字・P04 最後の扉・A04・A07）
+   - .xp-*  謎の画面（XmasPuzzles.tsx）。共通の .xm-* は tree-xmas.css
+   動きは transform / opacity の短いものだけ・止まっても最後の状態が見える
+   ============================================================ */
+
+/* 画面の後ろ（場面を 0.5 倍で暗く・ボード P01）*/
+.xp-bg {
+  position: absolute;
+  left: 50%;
+  top: -130px;
+  width: 537px;
+  height: 852px;
+  margin-left: -269px;
+}
+.xp-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 8, 20, 0.6);
+}
+.xp-sheet {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 16px;
+  bottom: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+.xp-close {
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  background: rgba(234, 246, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 錠前の行（P01）*/
+.xp-lk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 12px;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+}
+.xp-pip {
+  width: 10px;
+  height: 12px;
+  flex: none;
+}
+.xp-ch {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(159, 230, 242, 0.22);
+  color: #eaf6ff;
+  font-size: 11px;
+}
+/* 金色の入力カード */
+.xp-gold {
+  padding: 2px;
+  background: #ffd86b;
+}
+.xp-gold > div {
+  padding: 14px;
+  background: #1a1405;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.xp-in {
+  display: block;
+  width: 100%;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 0;
+  background: #0e0a02;
+  color: #fff3c4;
+  font-family: 'DotGothic16', 'Hiragino Sans', var(--f-jp), sans-serif;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.xp-in::placeholder {
+  color: rgba(255, 243, 196, 0.35);
+}
+.xp-in:focus {
+  outline: 2px solid #fff3c4;
+  outline-offset: -2px;
+}
+.xp-btn {
+  height: 44px;
+  padding: 0 16px;
+  background: #ffd86b;
+  color: #1a0e00;
+  font-size: 15px;
+  flex: none;
+}
+.xp-btn:disabled {
+  background: rgba(234, 246, 255, 0.16);
+  color: #9fc3da;
+}
+.xp-key {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(159, 230, 242, 0.18);
+  box-shadow: inset 0 0 0 2px rgba(159, 230, 242, 0.55);
+  color: #ffffff;
+  font-size: 18px;
+  text-shadow: 0 0 10px rgba(159, 230, 242, 0.9);
+}
+/* 開いた錠前・箱（A04）: 鍵穴の文字が光って残る・箱は光りながら開く */
+.xp-pop {
+  animation: xp-pop 0.6s steps(6);
+}
+@keyframes xp-pop {
+  0% {
+    transform: scale(1.8);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.xp-rise {
+  animation: xp-rise 0.5s steps(5);
+}
+@keyframes xp-rise {
+  0% {
+    transform: translateY(12px);
+    opacity: 0.3;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* 自分の文字（P03）*/
+.xp-letter {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  padding: 2px;
+  box-sizing: border-box;
+}
+.xp-letter > span {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 8, 20, 0.88);
+}
+
+/* 最後の扉（P04）*/
+.xp-door-root {
+  background: radial-gradient(ellipse 70% 55% at 50% 40%, #1a3554 0, #06142c 60%, #040b1a 100%);
+}
+.xp-door-body {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 12px 12px 24px;
+  box-sizing: border-box;
+  max-width: 400px;
+  margin: 0 auto;
+}
+.xp-head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  padding: 10px 8px 9px;
+  background: rgba(3, 10, 28, 0.62);
+  overflow: hidden;
+}
+.xp-head .l {
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.xp-head .r {
+  font-size: 6px;
+  color: #9fc3da;
+  letter-spacing: 1px;
+}
+.xp-door {
+  position: relative;
+  width: 144px;
+  height: 216px;
+  margin: 0 auto;
+  flex: none;
+}
+.xp-door > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.xp-shake {
+  animation: xp-shake 0.12s steps(3) 3;
+}
+@keyframes xp-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  33% {
+    transform: translateX(-4px);
+  }
+  66% {
+    transform: translateX(4px);
+  }
+}
+.xp-inp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.xp-inp label {
+  flex: none;
+  width: 58px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #9fc3da;
+}
+.xp-inp .xp-wrap {
+  position: relative;
+  flex: 1;
+  padding: 2px;
+  background: #3d74b8;
+}
+.xp-inp .xp-wrap.is-wrong {
+  background: #ff5a6e;
+}
+.xp-inp input {
+  width: 100%;
+  height: 40px;
+  box-sizing: border-box;
+  border: 0;
+  background: #071630;
+  color: #eaf6ff;
+  font-family: 'DotGothic16', 'Hiragino Sans', var(--f-jp), sans-serif;
+  font-size: 16px;
+  padding: 0 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.xp-inp input::placeholder {
+  color: rgba(234, 246, 255, 0.3);
+}
+/* 開く（A07）: 左右の扉が開く・奥の光 */
+.xp-open-l,
+.xp-open-r {
+  transform: scaleX(0.14);
+  animation: xp-open 0.8s steps(8);
+}
+.xp-open-l {
+  transform-origin: 0 0;
+}
+.xp-open-r {
+  transform-origin: 100% 0;
+}
+@keyframes xp-open {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0.14);
+  }
+}
+.xp-appear {
+  animation: xp-rise 0.5s steps(5);
+}
+.xp-card {
+  padding: 2px;
+  background: #3d74b8;
+}
+.xp-card > div {
+  padding: 12px 14px;
+  background: rgba(3, 10, 28, 0.95);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* iPad 横（≥900px）: 右 400px のパネルの中身が入れ替わる（§12-3）*/
+@media (min-width: 900px) {
+  .xp-sheet {
+    left: auto;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 400px;
+  }
+  .xp-bg {
+    left: calc((100% - 400px) / 2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-pop,
+  .xp-rise,
+  .xp-shake,
+  .xp-open-l,
+  .xp-open-r,
+  .xp-appear {
+    animation: none;
+  }
+}

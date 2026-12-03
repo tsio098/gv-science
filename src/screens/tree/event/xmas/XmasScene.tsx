@@ -5,6 +5,7 @@
  */
 import { memo, type ReactNode } from 'react';
 import { GARLAND_D, SCENE_H, SCENE_W } from './sceneData';
+import { XmasDoorArt } from './XmasPuzzles';
 import { BOX_RECT, DOOR_RECT, PxBell, XMAS_ASSET, XMAS_GOLD, bellXY, bubbleXY, decodeColors, decodeThreads, decodeXmasTree, slotXY, smallXY, xmasColor } from './XmasParts';
 
 const W_EDGE = 'drop-shadow(1px 0 0 #FFFFFF) drop-shadow(-1px 0 0 #FFFFFF) drop-shadow(0 1px 0 #FFFFFF) drop-shadow(0 -1px 0 #FFFFFF)';
@@ -119,7 +120,11 @@ function XmasSceneBody({ tree, smalls, threads, full, star, mine, myColor, glow,
       {onBox && (
         <button type="button" className="xm-hit" aria-label={boxOpen ? '根元のプレゼントの箱（開いている）' : '根元のプレゼントの箱'} onClick={onBox} style={BOX_RECT} />
       )}
-      {doorVisible && onDoor && <button type="button" className="xm-hit" aria-label="最後の扉" onClick={onDoor} style={DOOR_RECT} />}
+      {doorVisible && onDoor && (
+        <button type="button" className="xm-hit" aria-label="最後の扉" onClick={onDoor} style={DOOR_RECT}>
+          <XmasDoorArt width={DOOR_RECT.width} />
+        </button>
+      )}
       {children}
     </>
   );

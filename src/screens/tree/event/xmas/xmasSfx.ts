@@ -1,0 +1,147 @@
+/**
+ * クリスマスの効果音（ボード A01・A05・E06・P04 の sfx() を写したもの）。音源ファイルなしの WebAudio。
+ * 音色: 'bell'（倍音つきの鐘）・'cbell'（教会の鐘）・'jingle'（鈴＝ノイズ・m は鈴の高さ）・'swell'（合唱のように膨らむ）・ほかは波形名（'triangle' など）。
+ * 鳴らすかの決まりは trophy/sfx.ts と同じ（効果音 OFF の設定・prefers-reduced-motion で鳴らさない・最初のタップまで鳴らさない）。
+ * trophy/sfx.ts は AudioContext を外に出していないので、同じ解錠の仕方でこちらも 1 つ持つ
+ * 使い方: xmasSfx(XMAS_SEQ.lighting) / xmasSfx(seq, 0.2)。SEQ はボードの値そのまま
+ */
+import { reducedMotion, soundOn } from '../../trophy/sfx';
+
+/** [midi, 開始秒, 長さ秒, 音色, 音量=1, グライド先の midi] */
+export type XmasNote = [number, number, number, string, number?, number?];
+
+let ac: AudioContext | null = null;
+let unlocked = false;
+let noise: AudioBuffer | null = null;
+const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'click'] as const;
+function unlock() {
+  if (unlocked) return;
+  try {
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    ac = ac ?? new AC();
+    const ok = () => {
+      if (!ac || ac.state !== 'running' || unlocked) return;
+      unlocked = true;
+      for (const ev of UNLOCK_EVENTS) document.removeEventListener(ev, unlock, true);
+    };
+    if (ac.state !== 'running') void ac.resume().then(ok, () => {});
+    ok();
+  } catch {
+    /* 音の出せない端末は無音 */
+  }
+}
+if (typeof document !== 'undefined') for (const ev of UNLOCK_EVENTS) document.addEventListener(ev, unlock, true);
+
+export function xmasSfx(seq: XmasNote[], delay = 0.05) {
+  if (!unlocked || !ac || !soundOn() || reducedMotion()) return;
+  try {
+    const c = ac;
+    if (c.state !== 'running') void c.resume().catch(() => {});
+    const t0 = c.currentTime + delay;
+    const out = c.createGain();
+    out.gain.value = 0.12;
+    out.connect(c.destination);
+    const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+    if (!noise) {
+      noise = c.createBuffer(1, Math.floor(c.sampleRate * 0.5), c.sampleRate);
+      const ch = noise.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    }
+    const env = (g: GainNode, t: number, v: number, d: number) => {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(v, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    };
+    const partials = (m: number, t: number, d: number, vv: number, P: [number, number, number][]) =>
+      P.forEach(([r, a, k]) => {
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(hz(m) * r, t);
+        env(g, t, vv * a * 1.5, d * k);
+        o.connect(g);
+        g.connect(out);
+        o.start(t);
+        o.stop(t + d * k + 0.05);
+      });
+    for (const [m, s, d, type, v, m2] of seq) {
+      const t = t0 + s;
+      const vv = v == null ? 1 : v;
+      if (type === 'bell') partials(m, t, d, vv, [[1, 0.95, 1], [2, 0.33, 0.55], [3.01, 0.13, 0.55], [4.2, 0.07, 0.55]]);
+      else if (type === 'cbell') partials(m, t, d, vv, [[0.5, 0.3, 1], [1, 0.52, 0.85], [1.2, 0.3, 0.6], [1.5, 0.19, 0.5], [2, 0.43, 0.45], [2.5, 0.13, 0.3], [3.01, 0.1, 0.22]]);
+      else if (type === 'swell') {
+        for (const r of [1, 1.004]) {
+          const o = c.createOscillator();
+          const g = c.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(hz(m) * r, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(vv * 0.7, t + d * 0.5);
+          g.gain.linearRampToValueAtTime(0.0001, t + d);
+          o.connect(g);
+          g.connect(out);
+          o.start(t);
+          o.stop(t + d + 0.05);
+        }
+      } else if (type === 'jingle') {
+        const n = d > 0.2 ? Math.round(d / 0.03) : 3;
+        for (let i = 0; i < n; i++) {
+          const st = t + (n === 3 ? [0, 0.011, 0.023][i]! : i * 0.03) + Math.random() * 0.004;
+          const src = c.createBufferSource();
+          src.buffer = noise;
+          const bp = c.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = hz(m) * (0.9 + Math.random() * 0.25);
+          bp.Q.value = 3;
+          const hp = c.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 4500;
+          const g = c.createGain();
+          env(g, st, vv * [1, 0.6, 0.8][i % 3]! * 3, 0.07);
+          src.connect(bp);
+          bp.connect(hp);
+          hp.connect(g);
+          g.connect(out);
+          src.start(st, Math.random() * 0.38, 0.1);
+        }
+      } else {
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = (type || 'triangle') as OscillatorType;
+        o.frequency.setValueAtTime(hz(m), t);
+        if (m2) o.frequency.exponentialRampToValueAtTime(hz(m2), t + d);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vv, t + 0.02);
+        g.gain.setValueAtTime(vv, t + d * 0.6);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g);
+        g.connect(out);
+        o.start(t);
+        o.stop(t + d + 0.03);
+      }
+    }
+  } catch {
+    /* 鳴らせなくても演出は続ける */
+  }
+}
+
+/* ── ボードの譜面（そのまま）── */
+// ライブ（A05）: 「ジングルベル」の頭（ピアポント 1857）を鐘で・鈴・塔の先で教会の鐘・最後に SECRET の 3 音
+const J: [number, number, number][] = [[76, 0, 0.28], [76, 0.3, 0.28], [76, 0.6, 0.55], [76, 1.2, 0.28], [76, 1.5, 0.28], [76, 1.8, 0.55], [76, 2.4, 0.28], [79, 2.7, 0.28], [72, 3.0, 0.42], [74, 3.45, 0.14], [76, 3.6, 0.9]];
+const LIVE: XmasNote[] = [
+  ...J.map(([m, s, d]): XmasNote => [m + 12, s + 0.2, d + 0.5, 'bell', 0.7]),
+  ...J.map(([m, s, d]): XmasNote => [m, s + 0.2, d + 0.4, 'bell', 0.3]),
+  [48, 0.2, 1.2, 'triangle', 0.35], [43, 1.4, 1.0, 'triangle', 0.35], [48, 2.6, 1.0, 'triangle', 0.35], [43, 3.6, 1.0, 'triangle', 0.35],
+  ...Array.from({ length: 14 }, (_, i): XmasNote => [106, 0.2 + i * 0.3, 0.07, 'jingle', 0.4]),
+  [55, 4.6, 3.4, 'cbell', 0.9], [67, 4.6, 3.0, 'cbell', 0.5], [72, 5.1, 2.8, 'cbell', 0.45], [106, 4.6, 0.6, 'jingle', 0.8],
+  [72, 5.4, 2.2, 'triangle', 0.2], [76, 5.4, 2.2, 'triangle', 0.18], [79, 5.4, 2.2, 'triangle', 0.16], [84, 5.4, 2.2, 'triangle', 0.14],
+  [84, 9.4, 0.5, 'bell', 0.6], [88, 9.55, 0.5, 'bell', 0.5], [91, 9.7, 0.9, 'bell', 0.5],
+];
+// 点灯式（E06）: 1 日 0.35 秒ごとに鐘（17 音）→ 灯り終わりに教会の鐘と和音
+const SN = [79, 81, 79, 76, 79, 81, 79, 76, 86, 86, 83, 84, 84, 79, 81, 81, 84];
+const LIGHTING: XmasNote[] = [
+  ...SN.map((m, i): XmasNote => [m, 0.05 + i * 0.35, 0.9, 'bell', 0.55]),
+  [55, 6.4, 3.6, 'cbell', 0.8], [72, 6.4, 3.4, 'cbell', 0.4], [60, 6.6, 2.6, 'triangle', 0.2], [64, 6.6, 2.6, 'triangle', 0.18], [67, 6.6, 2.6, 'triangle', 0.16], [72, 6.6, 2.6, 'triangle', 0.14],
+];
+export const XMAS_SEQ = { live: LIVE, lighting: LIGHTING } satisfies Record<string, XmasNote[]>;

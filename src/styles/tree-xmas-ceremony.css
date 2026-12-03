@@ -1,0 +1,280 @@
+/* ============================================================
+   クリスマス — 点灯式（E06）・ふりかえり（E07）・ライブ（A05）・I03（iPad 横）
+   .xmc-*。動きは transform / opacity だけ・アニメが止まっても最後の状態（灯った・着いた）が見える
+   ============================================================ */
+
+.xmc-root {
+  background: linear-gradient(180deg, #0b2a4c 0%, #06142c 45%, #040b1a 100%);
+}
+.xmc-light-page {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.xmc-top,
+.xmc-foot {
+  width: 100%;
+  max-width: 600px;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.xmc-chip,
+.xmc-livechip {
+  font-size: 7px;
+  padding: 5px 7px;
+  background: #ffd86b;
+  color: #1a0e00;
+}
+.xmc-livechip {
+  background: #ff3b53;
+  color: #1a0004;
+}
+.xmc-count {
+  margin-left: auto;
+  font-size: 16px;
+  color: #ffd86b;
+}
+.xmc-count .xm-dot {
+  font-size: 12px;
+  color: #9fc3da;
+}
+.xmc-scene-wrap {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+.xmc-scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1074px;
+  height: 1704px;
+  transform-origin: 0 0;
+}
+.xmc-light {
+  position: absolute;
+  width: 9px;
+  height: 12px;
+}
+.xmc-light > svg {
+  position: relative;
+}
+.xmc-light.is-me > svg {
+  filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
+}
+.xmc-halo {
+  position: absolute;
+  border-radius: 50%;
+}
+
+/* カード（成績推移・苦手・贈り主・みんな）*/
+.xmc-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.xmc-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.xmc-tag {
+  font-size: 8px;
+  color: #ffd86b;
+}
+.xmc-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: normal;
+}
+.xmc-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+  font-family: 'DotGothic16', 'Hiragino Sans', sans-serif;
+}
+.xmc-worst {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 10px;
+  background: rgba(255, 138, 152, 0.08);
+}
+.xmc-worst > :first-child,
+.xmc-worst > :last-child {
+  grid-column: 1 / -1;
+}
+.xmc-bar-row {
+  display: grid;
+  grid-template-columns: 7em 1fr 3.4em;
+  grid-template-rows: auto auto;
+  gap: 2px 8px;
+  align-items: center;
+}
+.xmc-bar-label {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xmc-bar {
+  position: relative;
+  height: 8px;
+  background: rgba(234, 246, 255, 0.14);
+}
+.xmc-bar > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+}
+.xmc-bar > i {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 14px;
+  background: #9fe6f2;
+  opacity: 0.8;
+}
+.xmc-bar-pct {
+  font-size: 9px;
+  text-align: right;
+}
+.xmc-bar-sub {
+  grid-column: 1;
+  font-size: 10px;
+  color: #9fc3da;
+}
+.xmc-giver {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  background: rgba(255, 216, 107, 0.08);
+}
+.xmc-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.xmc-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.xmc-shot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: #040b1a;
+}
+.xmc-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.xmc-entry-row {
+  gap: 10px;
+}
+
+/* ライブ: 光の柱・そり（右上から塔の横へ・約 4 秒）・光の輪。基底の位置＝着いた後（アニメが動かなくても着いた絵）*/
+.xmc-pillar {
+  position: absolute;
+  left: 470px;
+  top: 0;
+  width: 150px;
+  height: 460px;
+  background: linear-gradient(180deg, rgba(255, 243, 196, 0.35), rgba(255, 243, 196, 0));
+}
+.xmc-sleigh {
+  position: absolute;
+  left: 600px;
+  top: 340px;
+  width: 230px;
+  height: 116px;
+  zoom: 1.4;
+}
+.xmc-sleigh.is-run {
+  animation: xmc-sleigh 9.4s ease-out;
+}
+@keyframes xmc-sleigh {
+  0% {
+    transform: translate(420px, -520px);
+  }
+  42% {
+    transform: translate(-40px, -60px);
+  }
+  60% {
+    transform: translate(-260px, 40px);
+  }
+  80% {
+    transform: translate(-120px, 120px);
+  }
+  100% {
+    transform: none;
+  }
+}
+.xmc-ring {
+  position: absolute;
+  left: 393px;
+  top: 297px;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 6px rgba(255, 216, 107, 0.45), 0 0 40px 10px rgba(159, 230, 242, 0.25);
+  opacity: 0.35;
+  animation: xmc-ring 1.6s ease-out;
+}
+.xmc-ring.is-2 {
+  box-shadow: 0 0 0 4px rgba(159, 230, 242, 0.45);
+  animation-duration: 2.4s;
+}
+@keyframes xmc-ring {
+  0% {
+    transform: scale(0.2);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.35;
+  }
+}
+.xmc-merry {
+  margin: 0;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* iPad 横（≥900px・I03）: 場面は左・文字は中央 390 の列（演出画面の決まり）*/
+@media (min-width: 900px) {
+  .xmc-light-page {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: flex-start;
+  }
+  .xmc-top {
+    max-width: 100%;
+  }
+  .xmc-foot {
+    max-width: 390px;
+    align-self: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmc-sleigh.is-run,
+  .xmc-ring {
+    animation: none;
+  }
+}
