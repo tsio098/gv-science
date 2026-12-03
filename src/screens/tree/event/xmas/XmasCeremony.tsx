@@ -1203,7 +1203,7 @@ function AllCard({ state }: { state: XmasState }) {
         {row(
           "チケット抽選",
           <>
-            {A(t?.tickets ?? 0, "#FF8A98")}
+            {A((t?.tickets ?? 0) + (state.boss?.cleared ? 1 : 0), "#FF8A98")}
             {D(" 枚 · 12/25 5:00")}
           </>,
         )}

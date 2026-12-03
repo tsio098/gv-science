@@ -166,16 +166,32 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     }
   };
 
+  const startPeal = () => {
+    xmasSfx(BELLS_RING, 0);
+    setPeal(true);
+    window.setTimeout(() => alive.current && setPeal(false), 8200);
+  };
+  // 5 人のうち先に押した 4 人: 押した応答は rung:false → 10 秒後と 61 秒後に取り直し、1 分以内に押していて鳴っていたら同じ演出（12-03 先生「演出は 5 人だけ」）
+  const bellPress = useRef({ at: 0, timers: [] as number[] });
+  useEffect(() => () => bellPress.current.timers.forEach((t) => window.clearTimeout(t)), []);
   const bell = (i: number) => {
+    const at = Date.now();
     ringXmasBell(i)
       .then((r) => {
-        // 鳴ったあとは誰が押しても rung:true → 鳴らした本人（ringer）にだけ 5 秒の音。いなかった人はトーストだけ（11-04 先生）
-        if (r.ringer) {
-          xmasSfx(BELLS_RING, 0);
-          setPeal(true);
-          window.setTimeout(() => alive.current && setPeal(false), 8200);
-        }
-        if (r.rung) void reload();
+        // 鳴ったあとは誰が押しても rung:true → 鳴らした本人（ringer）にだけ。いなかった人はトーストだけ（11-04 先生）
+        if (r.ringer) startPeal();
+        if (r.rung) return void reload();
+        const bp = bellPress.current;
+        bp.at = at;
+        bp.timers.forEach((t) => window.clearTimeout(t));
+        bp.timers = [10_000, 61_000].map((ms) => window.setTimeout(() => {
+          void reload().then((st) => {
+            if (!st?.bells?.rung || !bp.at || Date.now() - bp.at > 62_000) return;
+            bp.at = 0; // 1 回だけ
+            bp.timers.forEach((t) => window.clearTimeout(t));
+            startPeal();
+          });
+        }, ms));
       })
       .catch(() => {});
   };

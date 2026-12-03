@@ -197,10 +197,13 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
 
   // 押した鐘は 1 分だけかすかに光る（本人の画面だけ・時間は出さない＝11-04 先生）・押すたびに 1.6 秒揺れる（A03）
   const [taps, setTaps] = useState<number[]>(() => [0, 0, 0, 0, 0]);
+  const glowT = useRef<number[]>([]);
+  useEffect(() => () => glowT.current.forEach((t) => window.clearTimeout(t)), []);
   const bell = (i: number) => {
     setTaps((a) => a.map((v, j) => (j === i ? v + 1 : v)));
     setPressed((s) => new Set(s).add(i));
-    window.setTimeout(() => setPressed((s) => {
+    window.clearTimeout(glowT.current[i]); // 押し直したら最後に押してから 1 分
+    glowT.current[i] = window.setTimeout(() => setPressed((s) => {
       const n = new Set(s);
       n.delete(i);
       return n;

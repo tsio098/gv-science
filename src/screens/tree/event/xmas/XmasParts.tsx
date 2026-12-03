@@ -164,7 +164,7 @@ export function decodeXmasTree(tree: string, full = 400): XmasLight[] {
     const first = k === 'O' || k === 'G';
     const r = c[3] ?? '-';
     out.push({
-      seq: out.length + 1,
+      seq: out.length, // Proxy の xmas_lights.seq（mine・light.seq）と同じ 0 始まり
       color: parseInt(c.slice(0, 2), 36) || 0,
       kind: k.toLowerCase() === 'g' ? 'gold' : 'orn',
       first,
