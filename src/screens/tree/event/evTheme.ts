@@ -29,8 +29,9 @@ export interface EvAsset {
 export const EV_ASSET = (kind: string): EvAsset => {
   const k = kind || 'halloween';
   return {
-    icon: `${EV}icon_ev_${k}.svg`,
-    icon2x: `${EV}icon_ev_${k}@2x.png`,
+    // クリスマスはランタンのサンタ（アプリアイコン appicon_ev_xmas_* と同じ絵・ドット）
+    icon: k === 'xmas' ? `${EV}xmas/character@4x.png` : `${EV}icon_ev_${k}.svg`,
+    icon2x: k === 'xmas' ? `${EV}xmas/character@4x.png` : `${EV}icon_ev_${k}@2x.png`,
     appicon: `${EV}appicon_ev_${k}_192.png`,
     appicon512: `${EV}appicon_ev_${k}_512.png`,
     trophy: `${EV}icon_trophy_ev_${k}.svg`,
@@ -45,7 +46,7 @@ export const EV_ASSET = (kind: string): EvAsset => {
 };
 
 /** 素材のあるイベント（着せ替えで絵を出せるもの）*/
-export const EV_HAS_ART = new Set(['halloween']);
+export const EV_HAS_ART = new Set(['halloween', 'xmas']);
 
 /** 表示名（英語・ローマ字。先生の回答 v2 の 5）*/
 export const EV_NAME: Record<string, string> = {
@@ -208,6 +209,7 @@ export function rememberIconSkin(skin: string | null | undefined) {
 const HOME_ICON: Record<string, { i180: string; i192: string; manifest: string }> = {
   route: { i180: '/tree/icon/anchor-tree-180.png', i192: '/tree/icon/anchor-tree-192.png', manifest: '/tree/anchor-tree.webmanifest' },
   halloween: { i180: `${EV}appicon_ev_halloween_180.png`, i192: `${EV}appicon_ev_halloween_192.png`, manifest: '/tree/anchor-tree-halloween.webmanifest' },
+  xmas: { i180: `${EV}appicon_ev_xmas_180.png`, i192: `${EV}appicon_ev_xmas_192.png`, manifest: '/tree/anchor-tree-xmas.webmanifest' },
 };
 export function applyHomeIcon(skin: string | null) {
   try {

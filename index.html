@@ -29,12 +29,12 @@
         try {
           skin = localStorage.getItem('gvTree.iconSkin');
         } catch (e) {}
-        var hw = skin === 'halloween';
+        var hw = skin === 'halloween' || skin === 'xmas' ? skin : null;
         var icon = document.querySelector('link[rel="icon"]');
         if (icon) icon.parentNode.removeChild(icon);
-        add('link', { rel: 'icon', type: 'image/png', sizes: '192x192', href: hw ? '/tree/brand/ev/appicon_ev_halloween_192.png' : '/tree/icon/anchor-tree-192.png' });
-        add('link', { rel: 'apple-touch-icon', sizes: '180x180', href: hw ? '/tree/brand/ev/appicon_ev_halloween_180.png' : '/tree/icon/anchor-tree-180.png' });
-        add('link', { rel: 'manifest', href: hw ? '/tree/anchor-tree-halloween.webmanifest' : '/tree/anchor-tree.webmanifest' });
+        add('link', { rel: 'icon', type: 'image/png', sizes: '192x192', href: hw ? '/tree/brand/ev/appicon_ev_' + hw + '_192.png' : '/tree/icon/anchor-tree-192.png' });
+        add('link', { rel: 'apple-touch-icon', sizes: '180x180', href: hw ? '/tree/brand/ev/appicon_ev_' + hw + '_180.png' : '/tree/icon/anchor-tree-180.png' });
+        add('link', { rel: 'manifest', href: hw ? '/tree/anchor-tree-' + hw + '.webmanifest' : '/tree/anchor-tree.webmanifest' });
         add('meta', { name: 'apple-mobile-web-app-title', content: 'ANCHOR TREE' });
         add('meta', { name: 'application-name', content: 'ANCHOR TREE' });
       })();
