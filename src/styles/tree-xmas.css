@@ -574,3 +574,21 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* 止まりの保険（XmasFlow の止まりの検知 → html.xm-frozen・LIFF WebView で animation が進まない端末）:
+   消えては困る部品（本文・数字・バー・ボタン・星・扉・開いた箱/錠前）だけ基底＝最後の形で見せる。飾り（泡・輪・きらめき・閃光）は消えたまま */
+html.xm-frozen .xmf-pop, html.xm-frozen .xmf-up, html.xm-frozen .xmf-stamp, html.xm-frozen .xmf-in,
+html.xm-frozen .xmf-bar > span, html.xm-frozen .xmf-kbar > span,
+html.xm-frozen .xpf-flipin, html.xm-frozen .xpf-in, html.xm-frozen .xpf-l-open, html.xm-frozen .xpf-b-open, html.xm-frozen .xpf-b-hint,
+html.xm-frozen .xpf-a-door, html.xm-frozen .xpf-a-head, html.xm-frozen .xpf-t1, html.xm-frozen .xpf-t2, html.xm-frozen .xpf-tj,
+html.xm-frozen .xpf-o-head, html.xm-frozen .xpf-o1, html.xm-frozen .xpf-o2, html.xm-frozen .xpf-oj, html.xm-frozen .xpf-o-card,
+html.xm-frozen .xmr-in, html.xm-frozen .xmr-in2, html.xm-frozen .xmr-in3, html.xm-frozen .xmr-txt, html.xm-frozen .xmr-tag,
+html.xm-frozen .xmr-bar, html.xm-frozen .xmr-float,
+html.xm-frozen .xsc-s-star, html.xm-frozen .xsc-b-open, html.xm-frozen .xsc-b-hint, html.xm-frozen .xsc-srise,
+html.xm-frozen .xsc-grow, html.xm-frozen .xsc-pop, html.xm-frozen .xsc-in, html.xm-frozen .xsc-stamp,
+/* 最初は見えていて消えていく覆い（「?」の札・閉じた箱/錠前）と輪・閃光: 基底は透明なので、外すと消える */
+html.xm-frozen .xpf-q, html.xm-frozen .xpf-l-closed, html.xm-frozen .xpf-b-closed, html.xm-frozen .xsc-b-closed,
+html.xm-frozen .xpf-w-red, html.xm-frozen .xpf-l-ring, html.xm-frozen .xmr-ring2, html.xm-frozen .xsc-sw-r,
+html.xm-frozen .xsc-ring6, html.xm-frozen .xsc-burst {
+  animation: none !important;
+}

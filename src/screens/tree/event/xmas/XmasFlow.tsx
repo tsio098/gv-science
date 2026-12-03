@@ -72,6 +72,29 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     alive.current = true;
     return () => void (alive.current = false);
   }, []);
+  // 止まりの検知: 3 秒ごとに見えない 0.2 秒の動きを流し、1.5 秒で終わらなければ（LIFF WebView で animation が進まない）
+  // html.xm-frozen → 消えては困る部品を最後の形で見せる（tree-xmas.css）。一度付けたらそのまま
+  useEffect(() => {
+    const probe = document.createElement('i');
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+    document.body.appendChild(probe);
+    let t = 0;
+    const tick = () => {
+      if (document.documentElement.classList.contains('xm-frozen') || typeof probe.animate !== 'function') return;
+      if (document.hidden) return void (t = window.setTimeout(tick, 3000)); // 隠れている間は止まって当然
+      const a = probe.animate([{ transform: 'none' }, { transform: 'translateX(1px)' }], 200);
+      t = window.setTimeout(() => {
+        if (a.playState !== 'finished' && !document.hidden) document.documentElement.classList.add('xm-frozen');
+        a.cancel();
+        t = window.setTimeout(tick, 1500);
+      }, 1500);
+    };
+    tick();
+    return () => {
+      window.clearTimeout(t);
+      probe.remove();
+    };
+  }, []);
 
   const reload = useCallback(async () => {
     try {
