@@ -20,6 +20,8 @@ interface Props {
   mine: number[];
   myColor: number | null;
   glow: boolean;
+  /** 仲間の色を光らせる（P03）: この系統（色 ÷ 10）の灯りを自分の分の代わりに */
+  group?: number | null;
   /** 鐘: 押せる・押した鐘（本人の画面だけ 1 分かすかに光る）・鳴った後の文字（G L O R Y）*/
   onBell?: (i: number) => void;
   pressed?: Set<number>;
@@ -32,9 +34,10 @@ interface Props {
   children?: ReactNode;
 }
 
-function XmasSceneBody({ tree, smalls, threads, full, star, mine, myColor, glow, onBell, pressed, bellLetters, onBox, boxOpen, doorVisible, onDoor, children }: Props) {
+function XmasSceneBody({ tree, smalls, threads, full, star, mine, myColor, glow, group = null, onBell, pressed, bellLetters, onBox, boxOpen, doorVisible, onDoor, children }: Props) {
   const lights = decodeXmasTree(tree, full);
   const mineSet = new Set(mine);
+  const isMe = (seq: number, color: number) => (group != null ? Math.floor(color / 10) === group : mineSet.has(seq));
   const smallCols = decodeColors(smalls);
   const lineOf = new Map<number, [number, number]>();
   let bubbleN = 0;
@@ -61,11 +64,11 @@ function XmasSceneBody({ tree, smalls, threads, full, star, mine, myColor, glow,
       {smallCols.map((c, i) => {
         const [x, y] = smallXY(i);
         const col = xmasColor(c);
-        const me = myColor != null && c === myColor;
+        const me = group != null ? Math.floor(c / 10) === group : myColor != null && c === myColor;
         return <span key={`s${i}`} className="xm-small" aria-hidden="true" style={{ left: x, top: y, background: col, boxShadow: `0 0 10px 2px ${col}`, opacity: glow && !me ? 0.2 : 0.85 }} />;
       })}
       {lights.map((l) => {
-        const me = mineSet.has(l.seq);
+        const me = isMe(l.seq, l.color);
         const gold = l.kind === 'gold';
         const c = gold ? XMAS_GOLD : xmasColor(l.color);
         if (l.slot == null) {

@@ -5,8 +5,12 @@
  *   0〜249 = 珊瑚の塔（並びはボードと同じ乱数の順）・250〜399 = 岩壁のひも（左右交互に上から・壁の側から）・400〜 = 水の中の光の泡。
  *   はじめての灯りは 2 個分（枠を 2 つ使う＝見た目は 1 つの大きめの灯り）
  */
-import type { CSSProperties } from 'react';
+import { createContext, type CSSProperties } from 'react';
 import { BELLS, PALETTE, SLOT_G, SLOT_T } from './sceneData';
+
+/** E01 の「光らせる」: 自分の分（mine）か仲間の色＝同じ系統の 10 色（group・P03 のボタン）。パネルの行から切り替える */
+export type XmasGlow = 'mine' | 'group' | null;
+export const XmasGlowCtx = createContext<{ glow: XmasGlow; setGlow: (g: XmasGlow) => void }>({ glow: null, setGlow: () => {} });
 
 export const XMAS_ASSET = '/tree/brand/ev/xmas/';
 export const XMAS_GOLD = '#FFD86B';

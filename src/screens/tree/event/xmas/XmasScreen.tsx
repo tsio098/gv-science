@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { XmasState, XmasSubject } from '../../../../lib/treeApi';
 import { evLeftText, evMd, useEvNow } from '../evTheme';
 import { XmasScene } from './XmasScene';
-import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_SUBJECT_JA, XmasLogo, nextTicketText, xmasColor, xmasPct } from './XmasParts';
+import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, nextTicketText, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
 import '../../../../styles/tree-xmas.css';
 
 interface Props {
@@ -43,7 +43,9 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   const over = Math.max(0, count - full);
   const pct = xmasPct(count, full);
   const me = state.me ?? null;
-  const [glow, setGlow] = useState(false);
+  const [glowMode, setGlowMode] = useState<XmasGlow>(null);
+  const glow = glowMode === 'mine';
+  const glowCtx = useMemo(() => ({ glow: glowMode, setGlow: setGlowMode }), [glowMode]);
   const [zoom, setZoom] = useState(false);
   const [rules, setRules] = useState(!!rulesFirst || ev.phase === 'soon');
   const [pressed, setPressed] = useState<Set<number>>(() => new Set());
@@ -100,7 +102,8 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
               star={!!t?.star}
               mine={me?.mine ?? []}
               myColor={me ? me.color : null}
-              glow={glow}
+              glow={glowMode != null}
+              group={glowMode === 'group' && me ? me.group : null}
               onBell={open && onBell ? bell : undefined}
               pressed={pressed}
               bellLetters={state.bells?.letters ?? null}
@@ -180,7 +183,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
               </span>{' '}
               個
             </span>
-            <button type="button" className={`xm-btn2 xm-px2${glow ? ' is-on' : ''}`} aria-pressed={glow} onClick={() => setGlow((g) => !g)} style={{ marginLeft: 'auto' }}>
+            <button type="button" className={`xm-btn2 xm-px2${glow ? ' is-on' : ''}`} aria-pressed={glow} onClick={() => setGlowMode((g) => (g === 'mine' ? null : 'mine'))} style={{ marginLeft: 'auto' }}>
               <span className="xm-dot" style={{ fontSize: 12 }}>
                 {glow ? '元に戻す' : '自分の分を光らせる'}
               </span>
@@ -188,7 +191,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
           </div>
         )}
         {message && <p className="xm-msg xm-dot" style={{ margin: 0 }}>{message}</p>}
-        {extras}
+        <XmasGlowCtx.Provider value={glowCtx}>{extras}</XmasGlowCtx.Provider>
         {open && (
           <button type="button" className="xm-cta xm-px2" disabled={busy || (!next && !state.staff)} onClick={onPlay}>
             <span className="xm-px2">

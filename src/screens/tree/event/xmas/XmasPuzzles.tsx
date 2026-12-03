@@ -6,12 +6,12 @@
  *   最後の扉: 鐘と箱の両方が解かれたときだけ。3 つの欄（鐘・箱・色）・1 日 3 回 → POST /tree/xmas/door。開いたらボス（B01）へ
  * 答えはクライアントに来ない（Proxy の xmas_config だけ）。どの欄が違うかは出さない
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useState, type FormEvent } from 'react';
 import type { TrophyGet, XmasLock, XmasState } from '../../../../lib/treeApi';
 import { TreeApiError, XMAS_SUBJECTS, tryXmasDoor, tryXmasLock } from '../../../../lib/treeApi';
 import { trophyToast } from '../../trophy/toastItems';
 import { PALETTE } from './sceneData';
-import { XMAS_ASSET, XMAS_SUBJECT_JA, Phrases, xmasColor } from './XmasParts';
+import { XMAS_ASSET, XMAS_SUBJECT_JA, Phrases, XmasGlowCtx, xmasColor } from './XmasParts';
 import type { XmasEntry, XmasSubProps } from './xmasTypes';
 import '../../../../styles/tree-xmas.css';
 import '../../../../styles/tree-xmas-puzzles.css';
@@ -83,6 +83,8 @@ function LetterRow({ state }: { state: XmasState }) {
   const l = me.letter!;
   const c = xmasColor(me.color);
   const sw = PALETTE.slice(me.group * 10, me.group * 10 + 10);
+  const { glow, setGlow } = useContext(XmasGlowCtx);
+  const on = glow === 'group';
   return (
     <div className="xm-row" style={{ gap: 12 }}>
       <span className="xp-letter xm-px2" style={{ background: c }}>
@@ -104,9 +106,15 @@ function LetterRow({ state }: { state: XmasState }) {
             仲間の色
           </span>
           {sw.map((s) => (
-            <span key={s} aria-hidden="true" style={{ width: 8, height: 10, background: s }} />
+            <span key={s} aria-hidden="true" style={{ width: 8, height: 10, background: s, boxShadow: on ? `0 0 6px 1px ${s}` : undefined }} />
           ))}
         </span>
+        {/* 仲間の色を光らせる（P03・ボード A07）: ツリーの同じ系統 10 色の灯りに白い縁・ほかを薄く */}
+        <button type="button" className={`xm-btn2 xm-px2${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => setGlow(on ? null : 'group')} style={{ alignSelf: 'flex-start' }}>
+          <span className="xm-dot" style={{ fontSize: 12 }}>
+            {on ? '元に戻す' : '仲間の色を光らせる'}
+          </span>
+        </button>
       </span>
     </div>
   );
