@@ -1,0 +1,291 @@
+/* ============================================================
+   クリスマス — ボス（ボード B01・扉の奥）: ENTER・正解・不正解
+   動きは transform だけ（opacity で消さない＝LIFF で凍っても最後の位置に見える・CLAUDE.md）
+   ============================================================ */
+
+.xb-root {
+  overflow-y: auto;
+  background: radial-gradient(ellipse 80% 60% at 50% 30%, #123d6a 0, #06142c 55%, #01040c 100%);
+}
+.xb-correct {
+  background: radial-gradient(ellipse 90% 70% at 50% 0%, #2f8fd2 0, #0b2a4c 45%, #06142c 100%);
+}
+.xb-wrong {
+  background: linear-gradient(180deg, #06142c 0%, #030a1c 50%, #01040c 100%);
+}
+.xb-dark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 25% 38%, rgba(1, 4, 12, 0) 0, rgba(1, 4, 12, 0) 70px, rgba(1, 4, 12, 0.86) 190px);
+}
+
+/* 見出し（英語の聖書の言葉）*/
+.xb-verse {
+  position: relative;
+  margin: 96px 20px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-weight: normal;
+  z-index: 1;
+}
+.xb-vl {
+  font-size: 15px;
+  line-height: 1.3;
+  text-shadow: 2px 2px 0 #02101e;
+  animation: xb-type 0.5s steps(6) backwards;
+}
+.xb-verse.is-cyan .xb-vl {
+  color: #9fe6f2;
+}
+.xb-verse.is-gold .xb-vl {
+  color: #ffd86b;
+  text-shadow: 0 0 10px rgba(255, 216, 107, 0.6), 2px 2px 0 #02101e;
+}
+.xb-cite {
+  align-self: flex-end;
+  font-size: 8px;
+  color: #9fc3da;
+}
+@keyframes xb-type {
+  from {
+    transform: translateX(-8px);
+  }
+}
+
+/* サンタとランタン（ENTER は上から降りてくる）*/
+.xb-santa {
+  position: absolute;
+  left: 15%;
+  top: 30%;
+  width: 116px;
+  height: 108px;
+  animation: xb-down 1.2s ease-out backwards;
+  z-index: 1;
+}
+.xb-santa img {
+  position: relative;
+  width: 116px;
+  height: 108px;
+  filter: drop-shadow(2px 2px 0 #02101e);
+}
+.xb-lamp {
+  position: absolute;
+  left: 78px;
+  top: 14px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 240, 160, 0.9) 0, rgba(255, 216, 107, 0.3) 40%, rgba(255, 216, 107, 0) 70%);
+}
+@keyframes xb-down {
+  from {
+    transform: translateY(-140px);
+  }
+}
+.xb-lamp2 {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  width: 160px;
+  height: 160px;
+  margin-left: -80px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 240, 160, 0.45) 0, rgba(255, 216, 107, 0.12) 40%, rgba(255, 216, 107, 0) 70%);
+}
+
+/* 決まりの箱・ボタン */
+.xb-rules {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 2;
+  animation: xb-up 0.6s ease-out 0.6s backwards;
+}
+@keyframes xb-up {
+  from {
+    transform: translateY(24px);
+  }
+}
+.xb-cta {
+  display: block;
+  width: 100%;
+  height: 50px;
+  padding: 0;
+  background: #55bdce;
+  color: #02101e;
+  font-size: 16px;
+  filter: drop-shadow(3px 3px 0 #1f5a7a);
+}
+.xb-cta:disabled {
+  background: rgba(234, 246, 255, 0.16);
+  color: #9fc3da;
+  filter: none;
+}
+.xb-cta.is-gold {
+  background: #ffd86b;
+  color: #1a0e00;
+  filter: drop-shadow(3px 3px 0 #7a4a00);
+}
+.xb-cta.is-blue {
+  background: #3d74b8;
+  color: #eaf6ff;
+  filter: none;
+  font-size: 14px;
+  height: 48px;
+}
+.xb-cta:not(:disabled):active {
+  transform: translateY(1px);
+}
+.xb-foot {
+  position: relative;
+  margin: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 2;
+}
+.xb-card {
+  position: relative;
+  margin: 16px 16px 0;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 2;
+}
+.xb-card.is-low {
+  margin-top: 40px;
+}
+.xb-shots {
+  position: relative;
+  inset: auto;
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
+  margin: 24px 16px 0;
+  z-index: 2;
+}
+
+/* 正解: 光の柱・報酬 2 つ（隠しトロフィー・チケット ⑨）・スタンプ */
+.xb-rays {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 420px;
+  pointer-events: none;
+  background: repeating-linear-gradient(100deg, rgba(255, 250, 210, 0) 0 26px, rgba(255, 250, 210, 0.16) 26px 38px);
+  -webkit-mask-image: linear-gradient(180deg, #000, rgba(0, 0, 0, 0));
+  mask-image: linear-gradient(180deg, #000, rgba(0, 0, 0, 0));
+}
+.xb-gifts {
+  position: relative;
+  margin: 28px 16px 0;
+  display: flex;
+  justify-content: center;
+  gap: 36px;
+  z-index: 1;
+}
+.xb-gift {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: xb-pop 0.5s ease-out backwards;
+}
+.xb-tro {
+  background: radial-gradient(circle, rgba(255, 216, 107, 0.45), rgba(0, 0, 0, 0) 70%);
+  animation-delay: 1.2s;
+}
+.xb-tro img {
+  width: 88px;
+  height: 80px;
+  display: block;
+}
+.xb-tic {
+  padding: 3px;
+  box-sizing: border-box;
+  background: #ffd86b;
+  animation-delay: 1.6s;
+}
+.xb-tic > span:first-child {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #0b2a4c, #040b1a);
+}
+.xb-tic img {
+  width: 44px;
+  height: 62px;
+}
+.xb-stamp {
+  position: absolute;
+  right: -14px;
+  top: -14px;
+  padding: 6px 7px;
+  font-size: 11px;
+  background: #ff5a6e;
+  color: #ffffff;
+  transform: rotate(-10deg);
+  box-shadow: 3px 3px 0 #7a0c24;
+}
+@keyframes xb-pop {
+  from {
+    transform: translateY(40px) scale(0.4);
+  }
+}
+.xb-santa2 {
+  position: relative;
+  display: block;
+  width: 116px;
+  height: 108px;
+  margin: 8px auto 0;
+  transform: scaleX(-1);
+  filter: drop-shadow(2px 2px 0 #02101e);
+  z-index: 1;
+}
+
+/* 泡（ゆっくり昇る・止まってもその位置）*/
+.xb-bub {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid #9fe6f2;
+  background: rgba(159, 230, 242, 0.2);
+  pointer-events: none;
+  animation: xb-rise 6s linear infinite;
+}
+.xb-bub.is-gold {
+  border-color: #fff0b0;
+  background: rgba(255, 240, 176, 0.35);
+}
+.xb-wrong .xb-bub {
+  animation-direction: reverse;
+}
+@keyframes xb-rise {
+  to {
+    transform: translateY(-120px);
+  }
+}
+
+/* E01 の入口 */
+.xb-entry {
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xb-root *,
+  .xb-root *::before {
+    animation: none !important;
+  }
+}

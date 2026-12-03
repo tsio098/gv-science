@@ -1,0 +1,138 @@
+/* クリスマス — 先生用（ボード S01・XmasStaff.tsx）。iPad 横は 3 列・スマホは縦に並べる */
+.xs-body {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 16px 16px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.xs-tab {
+  height: 44px;
+  padding: 0 16px;
+  background: rgba(234, 246, 255, 0.1);
+  font-size: 13px;
+}
+.xs-tab.is-on {
+  background: #ffd86b;
+  color: #1a0e00;
+}
+.xs-sub {
+  color: #9fc3da;
+  font-size: 11px;
+}
+.xs-kvs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.xs-kv {
+  padding: 10px 12px;
+  background: rgba(234, 246, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.xs-k {
+  font-size: 11px;
+  color: #9fc3da;
+}
+.xs-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.xs-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.xs-h {
+  font-size: 8px;
+}
+.xs-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.xs-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  background: rgba(234, 246, 255, 0.05);
+  font-size: 12px;
+}
+.xs-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+.xs-color {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 5px;
+  background: rgba(234, 246, 255, 0.05);
+  color: #dcebf6;
+  font-size: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: left;
+}
+.xs-color.is-on {
+  background: rgba(255, 216, 107, 0.25);
+  box-shadow: inset 0 0 0 2px #ffd86b;
+}
+.xs-sw {
+  width: 7px;
+  height: 9px;
+  flex: none;
+}
+.xs-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.1;
+}
+.xs-g {
+  font-size: 8px;
+  color: #9fc3da;
+}
+.xs-n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xs-lab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.xs-num {
+  width: 56px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 0;
+  background: rgba(234, 246, 255, 0.1);
+  color: #eaf6ff;
+  font-family: 'Press Start 2P', 'DotGothic16', monospace;
+  font-size: 10px;
+}
+.xs-num:focus {
+  outline: 2px solid #ffd86b;
+}
+@media (min-width: 900px) {
+  .xs-kvs {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .xs-cols.is-all {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

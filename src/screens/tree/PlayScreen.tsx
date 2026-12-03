@@ -44,19 +44,19 @@
  *   （10 秒に 1 回まで・送れなくても止めない＝LINE のブラウザが落ちて端末の保存が消えても採点に入る・11-30 先生）。提出は /tree/xmas/submit。「あとで復習」は出さない
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AbyssPart, ArenaResult, BottleResult, FieldGroup, InviteResult, PlayQuestion, SeasonEventTestResult, SubmitResult, TreeSession, XmasResult, XmasSession } from '../../lib/treeApi';
+import type { AbyssPart, ArenaResult, BottleResult, FieldGroup, InviteResult, PlayQuestion, SeasonEventTestResult, SubmitResult, TreeSession, XmasBossResult, XmasResult, XmasSession } from '../../lib/treeApi';
 /** 途中で終了した 1 回だけの挑戦（画面を離れた・中断・前回離れたまま開いた）*/
 interface EndState {
   reason: EndReason;
   /** 決定した問題の数（採点に入る）*/
   decided: number;
   sending: boolean;
-  result: ArenaResult | SeasonEventTestResult | BottleResult | InviteResult | XmasResult | null;
+  result: ArenaResult | SeasonEventTestResult | BottleResult | InviteResult | XmasResult | XmasBossResult | null;
   error: string | null;
   /** 送り直しても通らないエラー */
   final: boolean;
 }
-import { FIELD_TEST, TreeApiError, choiceText, markPlayShown, playKindLabel, circled, saveXmasProgress, storedResultOf, submitArena, submitBottle, submitInvite, submitSeasonEventTest, submitTreeSession, submitXmas, treeImage } from '../../lib/treeApi';
+import { FIELD_TEST, TreeApiError, choiceText, markPlayShown, playKindLabel, circled, saveXmasProgress, storedResultOf, submitArena, submitBottle, submitInvite, submitSeasonEventTest, submitTreeSession, submitXmas, submitXmasBoss, treeImage } from '../../lib/treeApi';
 import { EV_NAME } from './event/evTheme';
 import { endAction, type EndReason } from '../../lib/playEnd';
 import { Ico } from './TreeIcons';
@@ -82,6 +82,8 @@ interface Props {
   onInviteDone?: (result: InviteResult) => void;
   /** クリスマスの共テ模試の採点（session.xmas のとき）*/
   onXmasDone?: (result: XmasResult) => void;
+  /** クリスマスのボス（session.boss・扉の奥の ABYSS の難問 1 問）の採点 */
+  onBossDone?: (result: XmasBossResult) => void;
 }
 
 /** アリーナの途中経過（端末に残す）*/
@@ -216,12 +218,16 @@ export function PlayScreen(props: Props) {
   return <PlayBody {...props} />;
 }
 
-function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onArenaDone, onEventTestDone, onBottleDone, onInviteDone, onXmasDone }: Props) {
+function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onArenaDone, onEventTestDone, onBottleDone, onInviteDone, onXmasDone, onBossDone }: Props) {
   const isArena = (session as { arena?: boolean }).arena === true;
   /** Message in a Bottle: 届いたボトル・ABYSS からの招待状（1 問・制限時間なし・離れたら即採点）*/
   const bottleId = (session as { bottleId?: string }).bottleId ?? null;
   const isBottle = !!bottleId;
-  const isInvite = (session as { invite?: boolean }).invite === true;
+  /** クリスマスのボス: 招待状と同じ仕様（1 問・制限時間なし・離れたら即採点・1 回だけ）。提出は /tree/xmas/boss/submit */
+  const isBoss = (session as { boss?: boolean }).boss === true;
+  /** ボスの問題 ID（先生用アカウントの提出に付ける）*/
+  const bossQid = (session as { qid?: string }).qid;
+  const isInvite = (session as { invite?: boolean }).invite === true || isBoss;
   const isMsg = isBottle || isInvite;
   /** クリスマスの共テ模試（全体 40 分・1 回だけ）*/
   const xmasInfo = (session as Partial<XmasSession>).xmas ?? null;
@@ -459,9 +465,10 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
         saveArena(session.sessionId, null);
         onXmasDone?.(r);
       } else if (isMsg) {
-        const r = isBottle ? await submitBottle(bottleId!, answers) : await submitInvite(answers);
+        const r = isBottle ? await submitBottle(bottleId!, answers) : isBoss ? await submitXmasBoss(answers, {}, bossQid) : await submitInvite(answers);
         saveArena(session.sessionId, null);
         if (isBottle) onBottleDone?.(r as BottleResult);
+        else if (isBoss) onBossDone?.(r as XmasBossResult);
         else onInviteDone?.(r as InviteResult);
       } else if (isEventTest) {
         const r = await submitSeasonEventTest(session.sessionId, answers, { spanMs: spanMs() });
@@ -488,7 +495,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       }
     } catch (e) {
       // 前の送信が届いていた（応答だけ届かなかった）→ 保存した採点で結果画面へ（2026-10-23 不具合調査 ○16）
-      const stored = isArena ? storedResultOf<ArenaResult>(e) : isEventTest || isMsg || isXmas ? storedResultOf<SeasonEventTestResult | BottleResult | InviteResult | XmasResult>(e) : null;
+      const stored = isArena ? storedResultOf<ArenaResult>(e) : isEventTest || isMsg || isXmas ? storedResultOf<SeasonEventTestResult | BottleResult | InviteResult | XmasResult | XmasBossResult>(e) : null;
       if (stored) {
         saveArena(session.sessionId, null);
         doneWith(stored);
@@ -548,6 +555,8 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
           ? await submitXmas(session.sessionId, answers, { ended: true, keepalive, spanMs: spanMs() })
         : isBottle
           ? await submitBottle(bottleId!, answers, { ended: true, keepalive })
+          : isBoss
+            ? await submitXmasBoss(answers, { ended: true, keepalive }, bossQid)
           : isInvite
             ? await submitInvite(answers, { ended: true, keepalive })
             : await submitSeasonEventTest(session.sessionId, answers, { ended: true, keepalive, spanMs: spanMs() });
@@ -556,7 +565,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       setEnded((s) => s && { ...s, sending: false, result: r, error: null });
     } catch (e) {
       // 前の送信（keepalive など）が届いていた → 保存した採点を結果として出す（2026-10-23 不具合調査 ○16）
-      const stored = isArena ? storedResultOf<ArenaResult>(e) : storedResultOf<SeasonEventTestResult | BottleResult | InviteResult | XmasResult>(e);
+      const stored = isArena ? storedResultOf<ArenaResult>(e) : storedResultOf<SeasonEventTestResult | BottleResult | InviteResult | XmasResult | XmasBossResult>(e);
       if (stored) {
         saveArena(session.sessionId, null);
         setEnded((s) => s && { ...s, sending: false, result: stored, error: null });
@@ -585,10 +594,11 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   const sendEndedRef = useRef(sendEnded);
   sendEndedRef.current = sendEnded;
   /** 採点の結果を画面ごとの受け取り先へ（テスト・ボトル・招待状）*/
-  function doneWith(r: ArenaResult | SeasonEventTestResult | BottleResult | InviteResult | XmasResult) {
+  function doneWith(r: ArenaResult | SeasonEventTestResult | BottleResult | InviteResult | XmasResult | XmasBossResult) {
     if (isArena) onArenaDone?.(r as ArenaResult);
     else if (isXmas) onXmasDone?.(r as XmasResult);
     else if (isBottle) onBottleDone?.(r as BottleResult);
+    else if (isBoss) onBossDone?.(r as XmasBossResult);
     else if (isInvite) onInviteDone?.(r as InviteResult);
     else onEventTestDone?.(r as SeasonEventTestResult);
   }
@@ -790,6 +800,8 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
         ? 'CHAMPION ARENA › '
         : isXmas
           ? `LET THERE BE LIGHT · ${subjectName} › `
+        : isBoss
+          ? 'BEYOND THE DOOR › '
         : isInvite
           ? 'INVITATION › '
         : isBottle
@@ -799,7 +811,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
           : isFieldTest
             ? '分野テスト › '
             : `${subjectName} › ${fieldName} › `,
-    [isArena, isInvite, isBottle, evKind, isEventTest, isFieldTest, subjectName, fieldName],
+    [isArena, isInvite, isBoss, isBottle, evKind, isEventTest, isFieldTest, subjectName, fieldName],
   );
 
   const renderImg = (path: string | null, alt: string, btn = true) => {
@@ -915,7 +927,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
 
   // ここから先で早く return する。hook（useState・useEffect など）は必ずこの行より上に書く（下に書くと終了画面に切り替わった時点で React が落ちる）
   if (ended) {
-    const what = isArena ? 'この挑戦' : isBottle ? 'このボトル' : isInvite ? 'この招待状' : 'このテスト';
+    const what = isArena ? 'この挑戦' : isBottle ? 'このボトル' : isBoss ? '扉の奥の問題' : isInvite ? 'この招待状' : 'このテスト';
     const why =
       ended.reason === 'away'
         ? `解答中に画面を離れた（アプリの切り替え・ホーム・画面ロックなど）ため、${what}はここで終了しました。`
@@ -1235,8 +1247,10 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
                 ? '中断すると、今シーズンの挑戦はここで終了し、決定した問題だけで採点します（続きは解けません・やり直しもできません）。'
                 : isEventTest
                   ? '中断すると、テストはここで終了し、決定した問題だけで採点します（受けられるのは 1 回だけで、続きは解けません）。'
+                  : isXmas
+                    ? '中断すると、マーク演習はここで終了し、決定した問題だけで採点します（今日の 1 回を使います・続きは解けません）。'
                   : isMsg
-                    ? `やめると、いま選んでいる答えで採点します（${isInvite ? '招待状は 1 回だけで、やり直しはできません' : 'ボトルは 1 回だけ解けます'}）。`
+                    ? `やめると、いま選んでいる答えで採点します（${isBoss ? '1 回だけで、やり直しはできません' : isInvite ? '招待状は 1 回だけで、やり直しはできません' : 'ボトルは 1 回だけ解けます'}）。`
                     : 'この挑戦の解答は記録されません。'}
             </div>
             <button type="button" className={isArena ? 'tr-ar-btn' : 'tr-cta'} onClick={() => setConfirmExit(false)}>

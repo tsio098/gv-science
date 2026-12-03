@@ -1611,6 +1611,8 @@ export interface XmasRecap {
 }
 export interface XmasBossSession extends TreeSession {
   boss: true;
+  /** 出した問題（先生用アカウントは提出に qid を付ける＝Proxy handleXmasBossSubmit）*/
+  qid: string;
 }
 export interface XmasBossResult {
   correct: boolean;
@@ -1642,8 +1644,8 @@ export const tryXmasLock = (subject: XmasSubject, word: string) =>
 export const tryXmasDoor = (w1: string, w2: string, w3: string) =>
   post<{ correct: boolean; triesLeft: number; first: boolean; trophies?: TrophyGet[] }>(`/tree/xmas/door${xq()}`, { w1, w2, w3 });
 export const startXmasBoss = () => post<XmasBossSession>(`/tree/xmas/boss/start${xq()}`, {});
-export const submitXmasBoss = (answers: { qid: string; value: PartValue[]; timeMs: number }[], opts: EndedSubmit = {}) =>
-  postEnded<XmasBossResult>(`/tree/xmas/boss/submit${xq()}`, { answers }, opts);
+export const submitXmasBoss = (answers: { qid: string; value: PartValue[]; timeMs: number }[], opts: EndedSubmit = {}, qid?: string) =>
+  postEnded<XmasBossResult>(`/tree/xmas/boss/submit${xq()}`, qid ? { answers, qid } : { answers }, opts);
 export const fetchXmasGiftTargets = () => get<{ targets: { key: string; grade: string; nickname: string }[] }>(`/tree/xmas/gift/targets${xq()}`);
 export const sendXmasGift = (to: string, note: number) => post<{ ok: boolean }>(`/tree/xmas/gift/send${xq()}`, { to, note });
 export const openXmasGift = (id: string) => post<{ item: XmasGiftItem }>(`/tree/xmas/gift/open${xq()}`, { id });
