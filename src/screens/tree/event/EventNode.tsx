@@ -205,7 +205,7 @@ function XmasStar({ size, dim }: { size: number; dim?: boolean }) {
 
 /**
  * クリスマスのノード（ボード T01・72×72）: 予告 = 灰色の星と開始日（押すと遊び方）/ 開催中 = 金の縁と光の筋（今日まだのとき右上に赤い「!」）/
- * 終了（12/24 0:00〜12/25）= 頂上の星の絵。下に「LIGHT」と「あと n 日」
+ * 終了（12/24 0:00〜12/25）= 頂上の星の絵。下にロゴ「LET THERE BE / LIGHT」と「あと n 日」
  */
 function XmasNode({ state, st, x, y, onOpen }: Props & { st: EventNodeState }) {
   const now = useEvNow();
@@ -247,7 +247,16 @@ function XmasNode({ state, st, x, y, onOpen }: Props & { st: EventNodeState }) {
           )}
         </span>
       </span>
-      <span className="ev-arc" style={{ fontSize: 10, marginTop: 4, color: '#FFE9A0', letterSpacing: '.06em', opacity: soon ? 0.6 : 1 }}>LIGHT</span>
+      {/* ノード名はロゴ（XmasLogo と同じ見た目・別チャンクを本体に入れないよう文字だけここに書く・12-04 先生）*/}
+      <span role="img" aria-label="LET THERE BE LIGHT" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, marginTop: 4, opacity: soon ? 0.6 : 1 }}>
+        <span className="ev-arc" style={{ fontSize: 5, lineHeight: 1, letterSpacing: '.12em', marginRight: '-.12em', color: '#FFF3C4', textShadow: '1px 1px 0 #02101E', whiteSpace: 'nowrap' }}>LET THERE BE</span>
+        <span
+          className="ev-arc"
+          style={{ fontSize: 12, lineHeight: 1, color: 'transparent', WebkitBackgroundClip: 'text', backgroundClip: 'text', backgroundImage: 'linear-gradient(180deg,#fff 0%,#fff 40%,#fff3c4 52%,#ffd86b 52%,#ffe9a0 74%,#fff 100%)', filter: 'drop-shadow(0 0 6px rgba(255,226,140,.6)) drop-shadow(1px 1px 0 #02101e)' }}
+        >
+          LIGHT
+        </span>
+      </span>
       <span className="ev-dot ev-node-days" style={{ color: soon ? 'rgba(234,251,255,.6)' : '#FFF3C4' }}>{label}</span>
     </button>
   );
