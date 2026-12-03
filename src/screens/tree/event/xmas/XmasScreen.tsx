@@ -290,7 +290,7 @@ export function XmasRules({ state, onClose }: { state: XmasState; onClose: () =>
   const gold = Math.round((cfg?.gold ?? 0.95) * 100);
   const wd = (ms: number) => '日月火水木金土'[new Date(ms + 9 * 3600_000).getUTCDay()];
   return (
-    <div className="xm-page" role="dialog" aria-label="遊び方" style={{ zIndex: 10 }}>
+    <div className="xm-page is-sheet" role="dialog" aria-label="遊び方" style={{ zIndex: 10 }}>
       <div className="xm-page-body" style={{ gap: 12 }}>
         <div className="xm-page-head">
           <button type="button" className="xm-iconbtn xm-px2" aria-label="閉じる" onClick={onClose} style={{ background: 'rgba(234,246,255,.14)', boxShadow: 'none' }}>

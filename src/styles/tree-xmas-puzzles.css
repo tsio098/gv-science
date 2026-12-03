@@ -320,8 +320,22 @@
     bottom: 0;
     width: 400px;
   }
+  /* 左の場面は E01 と同じ（1 ドット 4px＝2/3 倍・上から 130px）*/
   .xp-bg {
     left: calc((100% - 400px) / 2);
+    top: -130px;
+    width: 716px;
+    height: 1136px;
+    margin-left: -358px;
+  }
+  .xp-door-body {
+    left: auto;
+    right: 0;
+    width: 400px;
+    margin: 0;
+    padding-top: 24px;
+    background: radial-gradient(ellipse 90% 55% at 50% 40%, #1a3554 0, #06142c 60%, #040b1a 100%);
+    box-shadow: inset 2px 0 0 #3d74b8;
   }
 }
 

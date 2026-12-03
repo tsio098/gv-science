@@ -442,6 +442,7 @@ export function XmasDoorScreen({ state, reload, onClose, open, pushToasts, subje
   const bossCan = !!state.boss?.can || (justOpened && !!state.subjects?.some((s) => s === 'chemistry' || s === 'biology'));
   return (
     <div className="xm-root xp-door-root" role="dialog" aria-label="最後の扉">
+      <img className="xm-dockbg xm-pix" src={`${XMAS_ASSET}scene@6x.png`} alt="" draggable={false} />
       <div className="xp-door-body">
         <div style={{ display: 'flex', alignItems: 'center', minHeight: 44 }}>
           <Close onClick={onClose} />

@@ -370,6 +370,31 @@
   }
 }
 
+/* iPad 横: スマホで E01 に重なる画面（遊び方・箱・扉・贈る・誘う）は、左に E01 と同じ場面・右 400px に中身（§12-3）。
+   遊び方は E01 の上に重ねるのでそのまま場面が見える。ほかは .xm-dockbg で同じ位置に場面を置く（箱は .xp-bg）*/
+.xm-dockbg {
+  display: none;
+}
+@media (min-width: 900px) {
+  .xm-dockbg {
+    display: block;
+    position: absolute;
+    left: calc((100% - 400px) / 2 - 358px);
+    top: -130px;
+    width: 716px;
+    height: 1136px;
+    filter: brightness(0.45);
+  }
+  .xm-page.is-sheet {
+    left: auto;
+    width: 400px;
+    box-shadow: inset 2px 0 0 #3d74b8;
+  }
+  .xm-page-body.is-result {
+    max-width: 720px;
+  }
+}
+
 /* ── 全画面のページ（遊び方・ふりかえり など・中央 600）── */
 .xm-page {
   position: absolute;

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { XmasState } from '../../../../lib/treeApi';
 import { TreeApiError, fetchXmasDeco, fetchXmasGiftTargets, gradeLabel, openXmasGift, sendXmasGift, sendXmasInvite, setXmasDeco } from '../../../../lib/treeApi';
 import { DECO_NAME, DECO_RARE, DecoArt, useDecoPaths } from './XmasDeco';
-import { PxBack } from './XmasParts';
+import { PxBack, XMAS_ASSET } from './XmasParts';
 import type { XmasEntry, XmasSub, XmasSubProps } from './xmasTypes';
 import '../../../../styles/tree-xmas.css';
 import '../../../../styles/tree-xmas-social.css';
@@ -221,7 +221,8 @@ export function XmasGiftScreen({ state, reload, onClose }: XmasSubProps) {
 
   return (
     <div className="xm-root">
-      <div className="xm-page">
+      <img className="xm-dockbg xm-pix" src={`${XMAS_ASSET}scene@6x.png`} alt="" draggable={false} />
+      <div className="xm-page is-sheet">
         <div className="xm-page-body">
           <Head en="SECRET SANTA" ja="シークレットサンタ" onBack={onClose} />
 
@@ -366,7 +367,8 @@ export function XmasInviteScreen({ state, onClose }: XmasSubProps) {
 
   return (
     <div className="xm-root">
-      <div className="xm-page">
+      <img className="xm-dockbg xm-pix" src={`${XMAS_ASSET}scene@6x.png`} alt="" draggable={false} />
+      <div className="xm-page is-sheet">
         <div className="xm-page-body">
           <Head en="INVITE" ja="友達を誘う" onBack={onClose} />
           <div className="xm-box xms-card">

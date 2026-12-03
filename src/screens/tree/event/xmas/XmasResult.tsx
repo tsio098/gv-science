@@ -70,7 +70,7 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
   return (
     <div className="xm-root" ref={layer}>
       <div className="xm-page">
-        <div className="xm-page-body">
+        <div className="xm-page-body is-result">
           <div className="xm-page-head" style={{ gap: 10 }}>
             <XmasLogo size="head" />
             <span className="xm-dot" style={{ fontSize: 12, color: '#9FC3DA' }}>
