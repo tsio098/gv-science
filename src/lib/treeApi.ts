@@ -637,9 +637,12 @@ export interface TreeHomeFlags {
 export interface TreeHomeEvent {
   id: string;
   kind: string;
-  phase?: 'open' | 'soon';
+  /** closed = 終わった後も出すイベント（クリスマスの完成したツリー・抽選の結果・12/25 まで）*/
+  phase?: 'open' | 'soon' | 'closed';
   start?: number;
   end: number;
+  /** クリスマス: 塾のツリーの数・抽選（予告の間は無い・2026-12-03）*/
+  xmas?: { count: number; full: number; lottery: { done: boolean; won: boolean } } | null;
 }
 
 export const fetchArenaTickets = () => get<{ tickets: ArenaTicket[] }>('/tree/arena/tickets');

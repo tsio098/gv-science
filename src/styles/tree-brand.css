@@ -229,3 +229,143 @@
   color: rgba(var(--tr-text-rgb), 0.4);
   text-align: center;
 }
+
+/* クリスマス「LET THERE BE LIGHT」（2026-12-03・ボード H01 の 358×119 を TreeBanner が scale で縮める）*/
+.tb-banner.is-ev.is-ev-xmas {
+  background: #071a38;
+  box-shadow: 0 6px 18px rgba(4, 11, 26, 0.36);
+  overflow: hidden;
+}
+.tb-xm {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 358px;
+  height: 119px;
+  transform-origin: 0 0;
+  color: #eaf6ff;
+  text-align: left;
+}
+.tb-xm-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 358px;
+  height: 119px;
+  image-rendering: pixelated;
+}
+.tb-xm-rays {
+  position: absolute;
+  left: 46px;
+  top: -25px;
+  width: 120px;
+  height: 120px;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 140, 0.22) 0deg 8deg, rgba(255, 226, 140, 0) 8deg 22deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0) 60%);
+  mask-image: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0) 60%);
+}
+.tb-xm-top {
+  position: absolute;
+  left: 68px;
+  top: 46px;
+  width: 76px;
+  height: 120px;
+  opacity: 0.55;
+  image-rendering: pixelated;
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 50%, rgba(0, 0, 0, 0) 90%);
+  mask-image: linear-gradient(180deg, #000 0, #000 50%, rgba(0, 0, 0, 0) 90%);
+}
+.tb-xm-logo {
+  position: absolute;
+  left: 12px;
+  width: 188px;
+  top: 24px;
+  height: 71px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.tb-xm-logo > svg {
+  display: block;
+  flex: none;
+}
+.tb-xm-arc {
+  font-family: 'Press Start 2P', 'DotGothic16', monospace;
+  display: block;
+  white-space: nowrap;
+}
+.tb-xm-dot {
+  font-family: 'DotGothic16', 'Hiragino Sans', sans-serif;
+}
+.tb-xm-light {
+  font-size: 30px;
+  line-height: 30px;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  background-image: linear-gradient(180deg, #ffffff 0%, #ffffff 40%, #fff3c4 52%, #ffd86b 52%, #ffe9a0 74%, #ffffff 100%);
+  filter: drop-shadow(0 0 8px rgba(255, 226, 140, 0.7)) drop-shadow(2px 2px 0 #02101e);
+}
+.tb-xm-info {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 132px;
+  max-width: 150px;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 7px;
+  background: rgba(3, 10, 28, 0.78);
+  box-shadow: inset 0 0 0 2px rgba(61, 116, 184, 0.85);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 2px 4px, 2px 2px, 4px 2px);
+}
+.tb-xm-chip {
+  align-self: flex-start;
+  padding: 4px 7px;
+  font-size: 7px;
+  white-space: nowrap;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 2px 4px, 2px 2px, 4px 2px);
+}
+.tb-xm-count {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.tb-xm-bar {
+  align-self: stretch;
+  height: 5px;
+  background: rgba(234, 246, 255, 0.18);
+}
+.tb-xm-bar > span {
+  display: block;
+  height: 5px;
+  background: #ffd86b;
+}
+.tb-xm-blink {
+  width: 6px;
+  height: 6px;
+  background: #ffffff;
+  animation: tb-xm-blink 1s steps(1) infinite;
+}
+@keyframes tb-xm-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-xm-blink {
+    animation: none;
+  }
+}

@@ -37,7 +37,7 @@ const md = (ms: number) => {
 };
 
 /** バナーの素材のあるイベント（着せ替えの素材 EV_HAS_ART ＋ ボトル。ボトルは着せ替えが無いので別に持つ）*/
-const BANNER_ART = new Set([...EV_HAS_ART, 'bottle']);
+const BANNER_ART = new Set([...EV_HAS_ART, 'bottle', 'xmas']);
 
 /**
  * どのバナーを出すか（実装手順 §5.8）。アリーナは開放済みのアカウントだけ・シーズン開始日と最終日の 2 日だけ。
@@ -57,6 +57,8 @@ export function treeBannerKind(
     if (today === jstDay(s.end - 1)) return 'arenaLast';
   }
   const ev = home.event;
+  // クリスマスは終わった後（closed）も 12/25 まで完成したツリー・抽選の結果を出す（出す期間は Proxy の showUntil）
+  if (ev && ev.kind === 'xmas') return 'event';
   if (ev && BANNER_ART.has(ev.kind) && now < ev.end) return 'event';
   return home.abyssOpen ? 'abyss' : 'route';
 }
@@ -119,6 +121,9 @@ function useBannerScale(ref: RefObject<HTMLElement>) {
 }
 
 export function TreeBanner({ kind, season, event, iconSkin, onOpen, buttonProps }: Props) {
+  if (kind === 'event' && event && event.kind === 'xmas') {
+    return <XmasBanner event={event} onOpen={onOpen} buttonProps={buttonProps} />;
+  }
   if (kind === 'event' && event && event.kind === 'bottle') {
     return <BottleBanner event={event} onOpen={onOpen} buttonProps={buttonProps} />;
   }
@@ -265,6 +270,98 @@ function BottleBanner({ event, onOpen, buttonProps }: { event: TreeHomeEvent; on
         <span className="tb-bt-cta" style={{ color: soon ? '#7EEBC6' : '#F6D58E' }}>
           {soon ? 'COMING SOON' : 'TAP TO START'} ▶
         </span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * クリスマス「LET THERE BE LIGHT」のバナー（2026-12-03・ボード H01・358×119 の見本を幅に合わせて縮める）。ロゴ（L01 の B）はどの状態でも同じ位置・
+ * 右のボックスに日付と数だけ（説明の文は入れない）:
+ *   予告 COMING SOON「12/5」「0:00 スタート」／開催中「137 / 400 個」バー「あと n 日」／ライブの日（12/23）TONIGHT 23:00-24:00（点だけ点滅）／
+ *   点灯式（12/24）LIGHTING「12/24」＋塔の先／12/25 抽選の前「137 / 400 個」／抽選の後 当たった人 PRESENT「12/26 のみ使用可能」・ほか THANK YOU「137 / 400 個」
+ */
+const XM_W = 358;
+function XmasBanner({ event, onOpen, buttonProps }: { event: TreeHomeEvent; onOpen: () => void; buttonProps?: Props['buttonProps'] }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const scale = useBannerScale(ref) * (1200 / XM_W);
+  const now = Date.now();
+  const x = event.xmas ?? null;
+  const day = jstDay(now);
+  const phase = event.phase ?? 'open';
+  const liveDay = phase === 'open' && day === '2026-12-23';
+  const lighting = phase === 'closed' && day === '2026-12-24';
+  const after = phase === 'closed' && !!x?.lottery.done;
+  const count = x ? Math.min(x.count, x.full) : null;
+  const left = Math.max(0, Math.ceil((event.end - now) / (24 * 3600_000)));
+  const startHm = event.start != null ? `${new Date(event.start + JST_MS).getUTCHours()}:${String(new Date(event.start + JST_MS).getUTCMinutes()).padStart(2, '0')}` : '';
+  const countRow = count != null && (
+    <span className="tb-xm-count">
+      <span className="tb-xm-arc" style={{ fontSize: 12, color: '#FFD86B' }}>{count}</span>
+      <span className="tb-xm-dot" style={{ fontSize: 11, color: '#C4DDEC' }}>/ {x!.full} 個</span>
+    </span>
+  );
+  const info =
+    phase === 'soon' ? (
+      <>
+        <span className="tb-xm-chip tb-xm-arc" style={{ background: 'rgba(234,246,255,.16)', color: '#EAF6FF' }}>COMING SOON</span>
+        <span className="tb-xm-arc" style={{ fontSize: 12, color: '#FFD86B' }}>{event.start != null ? evMd(event.start) : ''}</span>
+        <span className="tb-xm-dot" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{startHm} スタート</span>
+      </>
+    ) : liveDay ? (
+      <>
+        <span className="tb-xm-chip" style={{ background: '#FF3B53', color: '#1A0004', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span className="tb-xm-blink" aria-hidden="true" />
+          <span className="tb-xm-arc">TONIGHT</span>
+        </span>
+        <span className="tb-xm-arc" style={{ fontSize: 12, color: '#FF8A98', whiteSpace: 'nowrap' }}>23:00-24:00</span>
+      </>
+    ) : lighting ? (
+      <>
+        <span className="tb-xm-chip tb-xm-arc" style={{ background: '#FFD86B', color: '#1A0E00' }}>LIGHTING</span>
+        <span className="tb-xm-arc" style={{ fontSize: 12, color: '#FFD86B' }}>12/24</span>
+      </>
+    ) : after && x?.lottery.won ? (
+      <>
+        <span className="tb-xm-chip tb-xm-arc" style={{ background: '#FF3B53', color: '#1A0004' }}>PRESENT</span>
+        <span className="tb-xm-dot" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>12/26 のみ使用可能</span>
+      </>
+    ) : after ? (
+      <>
+        <span className="tb-xm-chip tb-xm-arc" style={{ background: 'rgba(234,246,255,.16)', color: '#EAF6FF' }}>THANK YOU</span>
+        {countRow}
+      </>
+    ) : phase === 'closed' ? (
+      countRow
+    ) : (
+      <>
+        {countRow}
+        {count != null && (
+          <span aria-hidden="true" className="tb-xm-bar">
+            <span style={{ width: `${Math.min(100, Math.floor((count * 100) / Math.max(1, x!.full)))}%` }} />
+          </span>
+        )}
+        <span className="tb-xm-dot" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+          あと <span className="tb-xm-arc" style={{ fontSize: 9, color: '#FFD86B' }}>{left}</span> 日
+        </span>
+      </>
+    );
+  const aria = `LET THERE BE LIGHT ${phase === 'soon' ? `予告（${event.start != null ? evMd(event.start) : ''} ${startHm} スタート）` : count != null ? `${count} / ${x!.full} 個` : '開催中'}。ANCHOR TREE をひらく`;
+  return (
+    <button ref={ref} type="button" className="tb-banner is-ev is-ev-xmas" aria-label={aria} onClick={onOpen} {...buttonProps}>
+      <span className="tb-xm" aria-hidden="true" style={{ transform: `scale(${scale})`, visibility: scale > 0 ? undefined : 'hidden' }}>
+        <img className="tb-xm-bg" src={`${BRAND}ev/xmas/banner-bg_ev_xmas@2x.png`} alt="" draggable={false} style={{ filter: phase === 'soon' ? 'brightness(.7)' : undefined }} />
+        <span className="tb-xm-rays" style={{ opacity: phase === 'soon' ? 0.5 : 1 }} />
+        {lighting && <img className="tb-xm-top" src={`${BRAND}ev/xmas/tower_top.png`} alt="" />}
+        <span className="tb-xm-logo">
+          <svg viewBox="0 0 9 9" width="22" height="22" shapeRendering="crispEdges" style={{ filter: 'drop-shadow(0 0 8px rgba(255,236,170,.9))' }}>
+            <path fill="#FFD86B" d="M4 0h1v2H4zM4 7h1v2H4zM0 4h2v1H0zM7 4h2v1H7zM3 2h3v5H3zM2 3h5v3H2z" />
+            <path fill="#FFFFFF" d="M4 3h1v3H4zM3 4h3v1H3z" />
+          </svg>
+          <span className="tb-xm-arc" style={{ fontSize: 7, lineHeight: '7px', letterSpacing: '.24em', marginRight: '-.24em', color: '#FFF3C4' }}>LET THERE BE</span>
+          <span className="tb-xm-arc tb-xm-light">LIGHT</span>
+        </span>
+        <span className="tb-xm-info">{info}</span>
       </span>
     </button>
   );
