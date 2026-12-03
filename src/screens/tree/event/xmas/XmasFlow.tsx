@@ -121,8 +121,10 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
   const soonLeft = state?.event?.phase === 'soon' ? state.event.startAt - state.event.now : null;
   useEffect(() => {
     if (soonLeft == null || soonLeft > 6 * 3600_000) return;
-    const t = window.setTimeout(() => void reload(), Math.max(0, soonLeft) + 1000 + Math.random() * 3000);
-    return () => window.clearTimeout(t);
+    let t2: number | undefined;
+    // 取れなかったら 15 秒後にもう 1 回（12-04 Codex）
+    const t = window.setTimeout(() => void reload().then((st) => { if (!st) t2 = window.setTimeout(() => void reload(), 15_000); }), Math.max(0, soonLeft) + 1000 + Math.random() * 3000);
+    return () => { window.clearTimeout(t); window.clearTimeout(t2); };
   }, [soonLeft, reload]);
 
   // 12/24 の点灯式（その日にはじめて開いたとき 1 回だけ・Proxy の ceremony）・12/23 23:00〜24:00 のライブは、ツリーを開いたら自動で出す
