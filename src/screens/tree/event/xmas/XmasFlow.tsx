@@ -70,6 +70,19 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     void reload();
   }, [reload]);
 
+  // 12/24 の点灯式（その日にはじめて開いたとき 1 回だけ・Proxy の ceremony）・12/23 23:00〜24:00 のライブは、ツリーを開いたら自動で出す
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!state || autoOpened.current || stage.kind !== 'tree') return;
+    if (state.ceremony || (state.reveal && state.reveal.length > 0)) {
+      autoOpened.current = true;
+      setStage({ kind: 'sub', sub: 'ceremony' });
+    } else if (state.live?.now) {
+      autoOpened.current = true;
+      setStage({ kind: 'sub', sub: 'live' });
+    }
+  }, [state, stage.kind]);
+
   const solving = stage.kind === 'play';
   useEffect(() => {
     onSolving(solving);
