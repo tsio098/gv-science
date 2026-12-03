@@ -117,6 +117,13 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [reload]);
+  // 予告を開いたまま開始時刻（12/5 0:00）をまたいだら取り直す（12-04 Codex）。集中しないよう 1〜4 秒ずらす
+  const soonLeft = state?.event?.phase === 'soon' ? state.event.startAt - state.event.now : null;
+  useEffect(() => {
+    if (soonLeft == null || soonLeft > 6 * 3600_000) return;
+    const t = window.setTimeout(() => void reload(), Math.max(0, soonLeft) + 1000 + Math.random() * 3000);
+    return () => window.clearTimeout(t);
+  }, [soonLeft, reload]);
 
   // 12/24 の点灯式（その日にはじめて開いたとき 1 回だけ・Proxy の ceremony）・12/23 23:00〜24:00 のライブは、ツリーを開いたら自動で出す
   const autoOpened = useRef(false);
