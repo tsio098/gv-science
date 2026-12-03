@@ -6,7 +6,7 @@
  *   最後の扉: 鐘と箱の両方が解かれたときだけ。3 つの欄（鐘・箱・色）・1 日 3 回 → POST /tree/xmas/door。開いたらボス（B01）へ
  * 答えはクライアントに来ない（Proxy の xmas_config だけ）。どの欄が違うかは出さない
  */
-import { useContext, useEffect, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import type { TrophyGet, XmasLock, XmasState } from '../../../../lib/treeApi';
 import { TreeApiError, XMAS_SUBJECTS, tryXmasDoor, tryXmasLock } from '../../../../lib/treeApi';
 import { trophyToast } from '../../trophy/toastItems';
@@ -17,6 +17,7 @@ import { xmasSfx } from './xmasSfx';
 import * as SEQ from './xmasSeqData';
 import '../../../../styles/tree-xmas.css';
 import '../../../../styles/tree-xmas-puzzles.css';
+import '../../../../styles/tree-xmas-puzzles-fx.css';
 
 const SHORT: Record<string, string> = { chemistry: '化学', biology: '生物', 'chemistry-basic': '化基', 'biology-basic': '生基', 'earth-basic': '地基' };
 const ERR: Record<string, string> = {
@@ -24,6 +25,25 @@ const ERR: Record<string, string> = {
   EVENT_CLOSED: 'イベントの期間が終わりました。',
   NOT_READY: 'まだ準備中です。少し待ってから入れてください。',
 };
+const LETTER_SEEN_KEY = 'gvTree.xmasLetterSeen';
+/** 箱を開けた本人はツリー側の「全員の画面で 1 回」の箱の演出を出さない（ツリーの担当との約束）*/
+const BOX_SEEN_KEY = 'gvTree.xmasBoxSeen';
+const SUB_EN: Record<string, string> = { chemistry: 'CHEMISTRY', biology: 'BIOLOGY', 'chemistry-basic': 'CHEMISTRY BASIC', 'biology-basic': 'BIOLOGY BASIC', 'earth-basic': 'EARTH BASIC' };
+/** ボードの見本の乱数（A04・P04 の renderVals と同じ式）*/
+const seed = (i: number) => {
+  const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453;
+  return v - Math.floor(v);
+};
+const px = (n: number) => `${n}px`;
+/** A04 1 のきらめき・2 の光の泡・P04 1 の泡と砂・3 の吸い込まれる泡（renderVals のまま）*/
+const L_SPARK = [[118, 230, '1.1s'], [212, 230, '1.2s'], [165, 186, '1.15s'], [165, 330, '1.25s']] as const;
+const B_BUB = Array.from({ length: 10 }, (_, i) => ({ x: 110 + Math.floor(seed(i + 200) * 200), y: 220 + Math.floor(seed(i + 220) * 60), s: i % 3 ? 5 : 8, dl: `${(1.25 + seed(i + 240) * 1.2).toFixed(2)}s` }));
+const A_DUST = Array.from({ length: 8 }, (_, i) => ({ x: 210 + Math.floor(seed(i + 5) * 120), y: 380 + Math.floor(seed(i + 9) * 20), s: i % 3 ? 4 : 7, dl: `${(seed(i + 13) * 0.8).toFixed(2)}s` }));
+const O_IN = Array.from({ length: 8 }, (_, i) => {
+  const a = (i / 8) * Math.PI * 2;
+  return { x: 72 + Math.cos(a) * 110, y: 110 + Math.sin(a) * 110, dx: px(-Math.cos(a) * 100), dy: px(-Math.sin(a) * 100), s: i % 2 ? 4 : 6, dl: `${(1.7 + i * 0.08).toFixed(2)}s` };
+});
+const RAYS_MASK = (r: number): CSSProperties => ({ WebkitMaskImage: `radial-gradient(circle,#000 0,rgba(0,0,0,0) ${r}%)`, maskImage: `radial-gradient(circle,#000 0,rgba(0,0,0,0) ${r}%)` });
 const errText = (e: unknown) => ERR[e instanceof TreeApiError ? e.code : ''] ?? '送れませんでした。通信状況を確かめて、もう一度入れてください。';
 
 function Close({ onClick }: { onClick: () => void }) {
@@ -87,17 +107,43 @@ function LetterRow({ state }: { state: XmasState }) {
   const sw = PALETTE.slice(me.group * 10, me.group * 10 + 10);
   const { glow, setGlow } = useContext(XmasGlowCtx);
   const on = glow === 'group';
+  // 札が裏返る（A07 4）: 文字が見えてから最初にこの行を見たとき 1 回
+  const [flip] = useState(() => {
+    try {
+      return localStorage.getItem(LETTER_SEEN_KEY) !== '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    if (!flip) return;
+    try {
+      localStorage.setItem(LETTER_SEEN_KEY, '1');
+    } catch {
+      /* 覚えられない端末は出さない（読めないときは flip=false）*/
+    }
+    xmasSfx(SEQ.letterFlip, 0);
+  }, [flip]);
   return (
     <div className="xm-row" style={{ gap: 12 }}>
-      <span className="xp-letter xm-px2" style={{ background: c }}>
-        <span className="xm-px2">
-          <span className="xm-arc" style={{ fontSize: 28, lineHeight: 1, color: '#FFFFFF', textShadow: `2px 2px 0 ${c}` }}>
-            {l.char ?? '?'}
+      <span className="xpf-card">
+        <span className={`xp-letter xm-px2${flip ? ' xpf-flipin' : ''}`} style={{ background: c, display: 'block' }}>
+          <span className="xm-px2">
+            <span className="xm-arc" style={{ fontSize: 28, lineHeight: 1, color: '#FFFFFF', textShadow: `2px 2px 0 ${c}` }}>
+              {l.char ?? '?'}
+            </span>
           </span>
         </span>
+        {flip && (
+          <span className="xpf-q xm-px2" aria-hidden="true">
+            <span className="xm-arc" style={{ fontSize: 18, color: '#6F93AB' }}>
+              ?
+            </span>
+          </span>
+        )}
       </span>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-        <span className="xm-arc" style={{ fontSize: 7, color: c }}>
+        <span className={`xm-arc${flip ? ' xpf-in' : ''}`} style={{ fontSize: 7, color: c }}>
           LETTER · {l.pos} / {l.of}
         </span>
         <span className="xm-dot" style={{ fontSize: 14, lineHeight: 1.4 }}>
@@ -156,10 +202,34 @@ export function XmasBoxScreen({ state, reload, onClose }: XmasSubProps) {
   }, [state]);
   const cur = locks.find((l) => l.subject === sel && l.state === 'unlock') ?? null;
   const open = state.event?.phase === 'open';
+  // 正解の動き: 'ok'（A07 1・入力欄が金に光り錠前がガタガタ）→ 'lock'（A04 1）→ 'box'（A04 2・5 つ目のときだけ）
+  const [fx, setFx] = useState<null | 'ok' | 'lock' | 'box'>(null);
+  const [fxSub, setFxSub] = useState('');
+  const timers = useRef<number[]>([]);
+  const boxPending = useRef(false);
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+  const after = (ms: number, f: () => void) => void timers.current.push(window.setTimeout(f, ms));
+  const clearFx = () => {
+    timers.current.forEach((t) => window.clearTimeout(t));
+    timers.current = [];
+  };
+  const showBox = () => {
+    clearFx();
+    boxPending.current = false;
+    setFx('box');
+    xmasSfx(SEQ.boxOpen, 0);
+    after(5000, () => setFx(null));
+  };
+  // 大写しを押すと先へ（錠前のあとに箱が残っていれば箱へ）
+  const skipFx = () => {
+    if (fx === 'lock' && boxPending.current) return showBox();
+    clearFx();
+    setFx(null);
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!cur || busy || !word.trim()) return;
+    if (!cur || busy || fx || !word.trim()) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -167,22 +237,40 @@ export function XmasBoxScreen({ state, reload, onClose }: XmasSubProps) {
       setLeft(r.triesLeft);
       if (!r.correct) {
         setWrong((n) => n + 1);
-        xmasSfx(SEQ.doorWrong, 0);
+        xmasSfx(SEQ.keyNg, 0);
         setMsg(r.triesLeft > 0 ? null : ERR.NO_TRIES!);
         return;
       }
-      setWord('');
-      xmasSfx(r.box?.open ? SEQ.boxOpen : SEQ.lockOpen, 0);
-      if (r.lock) {
-        setJustOpened(r.lock.subject);
-        setLocks((ls) => ls.map((l) => (l.subject === r.lock!.subject ? r.lock! : l)));
+      xmasSfx(SEQ.keyOk, 0);
+      setFx('ok');
+      setFxSub(cur.subject);
+      const boxNow = !!r.box?.open;
+      if (boxNow) {
+        boxPending.current = true;
+        try {
+          localStorage.setItem(BOX_SEEN_KEY, '1');
+        } catch {
+          /* 覚えられない端末はツリーでもう 1 回出る */
+        }
       }
-      if (r.box?.open) {
-        setBox({ open: true, hint: r.box.hint ?? null });
-        setBoxJust(true);
-      }
-      setSel(locks.find((l) => l.state === 'unlock' && l.subject !== cur.subject)?.subject ?? null);
-      void reload();
+      // 錠前がガタガタし終わる 1 秒後に開いた形へ（それまでは入力欄と行をそのまま見せる）
+      after(1000, () => {
+        setWord('');
+        if (r.lock) {
+          setJustOpened(r.lock.subject);
+          setLocks((ls) => ls.map((l) => (l.subject === r.lock!.subject ? r.lock! : l)));
+        }
+        if (boxNow) {
+          setBox({ open: true, hint: r.box!.hint ?? null });
+          setBoxJust(true);
+        }
+        setSel(locks.find((l) => l.state === 'unlock' && l.subject !== cur.subject)?.subject ?? null);
+        setFx('lock');
+        xmasSfx(SEQ.lockOpen, 0);
+        void reload();
+        // きらめき（1.1s から 0.4s×5）が終わるまで
+        after(3200, () => (boxPending.current ? showBox() : setFx(null)));
+      });
     } catch (err) {
       if (err instanceof TreeApiError && (err.code === 'ALREADY_OPEN' || err.code === 'LOCKED')) void reload();
       if (err instanceof TreeApiError && err.code === 'NO_TRIES') setLeft(0);
@@ -204,7 +292,11 @@ export function XmasBoxScreen({ state, reload, onClose }: XmasSubProps) {
           <Close onClick={onClose} />
         </div>
         <div style={{ height: box.open ? 210 : 200, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-          {box.open ? (
+          {fx === 'ok' ? (
+            <span className="xpf-rattle" style={{ position: 'relative', width: 78, height: 120 }}>
+              <img className="xm-pix" src={`${XMAS_ASSET}lock_ledge_closed@4x.png`} alt="錠前" style={{ width: 78, height: 120 }} />
+            </span>
+          ) : box.open ? (
             <img className={`xm-pix${boxJust ? ' xp-rise' : ''}`} src={`${XMAS_ASSET}box_ledge_open@4x.png`} alt="開いた箱" style={{ width: 280, height: 194, filter: 'drop-shadow(0 0 20px rgba(255,236,170,.45))' }} />
           ) : (
             <img className="xm-pix" src={`${XMAS_ASSET}box_ledge@4x.png`} alt="5 つの錠前が付いた箱" style={{ width: 258, height: 194 }} />
@@ -286,7 +378,7 @@ export function XmasBoxScreen({ state, reload, onClose }: XmasSubProps) {
                   <span className="xm-dot" style={{ fontSize: 14, color: '#FFF0B0' }}>
                     {XMAS_SUBJECT_JA[cur.subject]}の錠前 · 鍵のことば（英語 1 語）
                   </span>
-                  <div key={wrong} className={wrong ? 'xp-shake' : undefined} style={{ display: 'flex', gap: 8 }}>
+                  <div key={wrong} className={fx === 'ok' ? 'xpf-flashG' : wrong ? 'xp-shake' : undefined} style={{ display: 'flex', gap: 8 }}>
                     <label htmlFor="xp-lockword" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>
                       鍵のことば
                     </label>
@@ -302,12 +394,12 @@ export function XmasBoxScreen({ state, reload, onClose }: XmasSubProps) {
                         spellCheck={false}
                         maxLength={30}
                         value={word}
-                        disabled={busy || left <= 0}
+                        disabled={busy || !!fx || left <= 0}
                         onChange={(e) => setWord(e.target.value)}
                       />
                     </span>
                     <span style={{ flex: 'none', filter: 'drop-shadow(3px 3px 0 #7A4A00)' }}>
-                      <button type="submit" className="xp-btn xm-px2 xm-dot" disabled={busy || left <= 0 || !word.trim()}>
+                      <button type="submit" className="xp-btn xm-px2 xm-dot" disabled={busy || !!fx || left <= 0 || !word.trim()}>
                         開ける
                       </button>
                     </span>
@@ -330,6 +422,70 @@ export function XmasBoxScreen({ state, reload, onClose }: XmasSubProps) {
           </p>
         )}
       </div>
+      {(fx === 'lock' || fx === 'box') && (
+        <div className="xp-sheet xpf-ov" role="status" aria-label={fx === 'box' ? '箱が開いた' : '錠前が開いた'} onClick={skipFx}>
+          {fx === 'lock' ? <LockFx sub={fxSub} /> : <BoxFx hint={box.hint} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A04 1 LOCK: 鍵穴に光がたまる → ガタガタ → カチッと白く光って掛け金が跳ね上がる → 光の輪と筋・きらめき（鍵穴は光ったまま）*/
+function LockFx({ sub }: { sub: string }) {
+  return (
+    <div className="xpf-frame xm-px" style={{ maxWidth: 330 }}>
+      <div className="xpf-stage xm-px" style={{ background: 'radial-gradient(circle at 50% 55%,#0F3560 0,#040B1A 70%)' }}>
+        <div className="xpf-co" style={{ width: 330, marginLeft: -165 }}>
+          <span className="xpf-ab xpf-l-rays" style={{ left: -15, top: 40, width: 360, height: 360, background: 'repeating-conic-gradient(from 6deg,rgba(255,236,170,.32) 0deg 7deg,rgba(255,236,170,0) 7deg 24deg)', ...RAYS_MASK(62) }} />
+          <span className="xpf-ab xpf-l-glow" style={{ left: 105, top: 205, width: 120, height: 120, borderRadius: '50%', background: 'radial-gradient(circle,rgba(255,240,160,.85) 0,rgba(255,216,107,.3) 35%,rgba(255,216,107,0) 66%)' }} />
+          <span className="xpf-ab xpf-l-rat" style={{ left: 87, top: 96, width: 156, height: 264 }}>
+            <img className="xm-pix xpf-l-closed" src={`${XMAS_ASSET}lock_ledge_closed@4x.png`} alt="" style={{ position: 'absolute', left: 0, bottom: 0, width: 156, height: 240 }} />
+            <img className="xm-pix xpf-l-open" src={`${XMAS_ASSET}lock_ledge_opened@4x.png`} alt="開いた錠前" style={{ position: 'absolute', left: 0, bottom: 0, width: 156, height: 264 }} />
+          </span>
+          <span className="xpf-ab xpf-l-ring" style={{ left: 135, top: 235, width: 60, height: 60, borderRadius: '50%', boxShadow: '0 0 0 3px #FFF0A0,0 0 14px #FFF0A0' }} />
+          {L_SPARK.map(([x, y, dl]) => (
+            <span key={dl} className="xpf-ab xpf-l-spark" style={{ left: x, top: y, width: 6, height: 6, background: '#FFF5C8', boxShadow: '0 0 8px #FFD86B', animationDelay: dl }} />
+          ))}
+        </div>
+        <span className="xpf-flash xpf-l-flash" />
+        <span className="xm-arc" style={{ position: 'absolute', left: 0, right: 0, bottom: 18, textAlign: 'center', fontSize: 9, color: '#FFD86B' }}>
+          {SUB_EN[sub] ?? ''} · UNLOCKED
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** A04 2 BOX: 5 つ目の錠前が光る → 箱がガタガタ → 白く光ってふたが開き光の筋と泡 → 謎 1 のヒントの札が下から */
+function BoxFx({ hint }: { hint: string | null }) {
+  return (
+    <div className="xpf-frame xm-px" style={{ maxWidth: 420 }}>
+      <div className="xpf-stage xm-px" style={{ background: 'radial-gradient(circle at 50% 60%,#0F3560 0,#040B1A 70%)' }}>
+        <div className="xpf-co" style={{ width: 420, marginLeft: -210 }}>
+          <span className="xpf-ab xpf-b-rays" style={{ left: 40, top: 20, width: 340, height: 340, background: 'repeating-conic-gradient(from 0deg,rgba(255,236,170,.4) 0deg 8deg,rgba(255,236,170,0) 8deg 26deg)', ...RAYS_MASK(60) }} />
+          <span className="xpf-ab xpf-b-shake" style={{ left: 66, top: 150, width: 280, height: 194 }}>
+            <img className="xm-pix xpf-b-closed" src={`${XMAS_ASSET}box_ledge@4x.png`} alt="" style={{ position: 'absolute', left: 0, bottom: 0, width: 258, height: 194 }} />
+            <img className="xm-pix xpf-b-open" src={`${XMAS_ASSET}box_ledge_open@4x.png`} alt="開いた箱" style={{ position: 'absolute', left: 0, bottom: 0, width: 280, height: 194 }} />
+            <span className="xpf-ab xpf-b-glow5" style={{ left: 212, top: 104, width: 40, height: 40, borderRadius: '50%', background: 'radial-gradient(circle,rgba(255,240,160,.9) 0,rgba(255,216,107,0) 66%)' }} />
+          </span>
+          {B_BUB.map((u) => (
+            <span key={u.dl + u.x} className="xpf-ab xpf-b-bub" style={{ left: u.x, top: u.y, width: u.s, height: u.s, boxSizing: 'border-box', border: '1px solid #D8FAFF', background: 'rgba(255,240,176,.3)', boxShadow: '0 0 8px rgba(255,236,170,.9)', animationDelay: u.dl }} />
+          ))}
+        </div>
+        <span className="xpf-flash xpf-b-flash" />
+        {hint && (
+          <div className="xpf-b-hint xm-px2" style={{ position: 'absolute', left: 20, right: 20, bottom: 16, padding: 2, background: '#FFD86B' }}>
+            <div className="xm-px2 xm-dot" style={{ padding: '10px 12px', background: 'rgba(3,10,28,.95)', fontSize: 13, lineHeight: 1.5, color: '#EAF6FF' }}>
+              <span className="xm-arc" style={{ fontSize: 7, color: '#FFD86B' }}>
+                HINT
+              </span>
+              <br />
+              {hint}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -340,24 +496,47 @@ const DOOR: { frame: { f: string; d: string }[]; left: { f: string; d: string }[
 const DOOR_SEEN_KEY = 'gvTree.xmasDoorSeen';
 type DoorStage = 'appear' | 'word' | 'open';
 
-/** 扉の絵（16×24 ドット）。ツリーの場面（右の崖の根元）に置くときも使える */
-export function XmasDoorArt({ width = 96, glow = false }: { width?: number; glow?: boolean }) {
+/** 扉の絵（16×24 ドット）。ツリーの場面（右の崖の根元）に置くときも使える。opened = P04 の開いた形（奥は ABYSS の深い青・扉は左右へ 0.14 に畳む）*/
+export function XmasDoorArt({ width = 96, glow = false, opened = false }: { width?: number; glow?: boolean; opened?: boolean }) {
+  const gid = `xp-abyss${useId().replace(/:/g, '')}`;
   return (
-    <svg viewBox="0 0 16 24" width={width} height={(width * 24) / 16} shapeRendering="crispEdges" role="img" aria-label="最後の扉" style={{ display: 'block' }}>
-      {DOOR.frame.map((p, i) => <path key={`f${i}`} fill={p.f} d={p.d} />)}
-      {DOOR.left.map((p, i) => <path key={`l${i}`} fill={p.f} d={p.d} />)}
-      {DOOR.right.map((p, i) => <path key={`r${i}`} fill={p.f} d={p.d} />)}
-      <path fill="#FFE9A0" fillOpacity={glow ? 0.55 : 0.35} d={DOOR.light} />
+    <svg viewBox="0 0 16 24" width={width} height={(width * 24) / 16} shapeRendering="crispEdges" role="img" aria-label={opened ? '開いた最後の扉' : '最後の扉'} style={{ display: 'block' }}>
+      {opened ? (
+        <>
+          <defs>
+            <radialGradient id={gid} cx=".5" cy=".55" r=".6">
+              <stop offset="0" stopColor="#1B4E8A" />
+              <stop offset=".55" stopColor="#061230" />
+              <stop offset="1" stopColor="#01040C" />
+            </radialGradient>
+          </defs>
+          <path fill={`url(#${gid})`} d={DOOR.hole} />
+          <g transform="scale(.14 1)">{DOOR.left.map((p, i) => <path key={`l${i}`} fill={p.f} d={p.d} />)}</g>
+          <g transform="translate(16 0) scale(.14 1) translate(-16 0)">{DOOR.right.map((p, i) => <path key={`r${i}`} fill={p.f} d={p.d} />)}</g>
+          {DOOR.frame.map((p, i) => <path key={`f${i}`} fill={p.f} d={p.d} />)}
+        </>
+      ) : (
+        <>
+          {DOOR.frame.map((p, i) => <path key={`f${i}`} fill={p.f} d={p.d} />)}
+          {DOOR.left.map((p, i) => <path key={`l${i}`} fill={p.f} d={p.d} />)}
+          {DOOR.right.map((p, i) => <path key={`r${i}`} fill={p.f} d={p.d} />)}
+          <path fill="#FFE9A0" fillOpacity={glow ? 0.55 : 0.35} d={DOOR.light} />
+        </>
+      )}
     </svg>
   );
 }
 
-function Head({ l1, l2, src }: { l1: string; l2: string; src: string }) {
+/** 見出し（P04）。fx = 打ち出しの動き [見出し, 1 行目, 2 行目, 出典, 光の筋]。cls = ちらつきなど見出し全体へ */
+const HEAD_A = ['xpf-a-head xpf-head-abs', 'xpf-t1', 'xpf-t2', 'xpf-tj', 'xpf-tsh'];
+const HEAD_O = ['xpf-o-head', 'xpf-o1', 'xpf-o2', 'xpf-oj', 'xpf-osh'];
+function Head({ l1, l2, src, fx, cls = '' }: { l1: string; l2: string; src: string; fx?: string[]; cls?: string }) {
   return (
-    <div className="xp-head xm-px2 xp-appear">
-      <span className="xm-arc xm-chrome xm-gold l">{l1}</span>
-      <span className="xm-arc xm-chrome xm-gold l">{l2}</span>
-      <span className="xm-arc r">{src}</span>
+    <div className={`xp-head xm-px2 ${fx?.[0] ?? ''} ${cls}`}>
+      <span className={`xm-arc xm-chrome xm-gold l ${fx?.[1] ?? ''}`}>{l1}</span>
+      <span className={`xm-arc xm-chrome xm-gold l ${fx?.[2] ?? ''}`}>{l2}</span>
+      <span className={`xm-arc r ${fx?.[3] ?? ''}`}>{src}</span>
+      {fx && <span className={`xpf-sh ${fx[4]}`} aria-hidden="true" />}
     </div>
   );
 }
@@ -395,7 +574,7 @@ export function XmasDoorScreen({ state, reload, onClose, open, pushToasts, subje
     } catch {
       /* 覚えられない端末は毎回出る */
     }
-    const t = window.setTimeout(() => setStage('word'), 3200);
+    const t = window.setTimeout(() => setStage('word'), 4600); // 見出しの光の筋（3.65s+0.8s）まで
     return () => window.clearTimeout(t);
   }, [stage]);
   useEffect(() => {
@@ -452,16 +631,36 @@ export function XmasDoorScreen({ state, reload, onClose, open, pushToasts, subje
             扉はまだ現れていません。
           </p>
         ) : stage === 'appear' ? (
-          <>
-            <Head l1="AND THIS SHALL BE" l2="A SIGN UNTO YOU" src="LUKE 2:12" />
-            <div className="xp-door xp-appear" style={{ filter: 'drop-shadow(0 0 10px rgba(255,216,107,.6))' }}>
-              <XmasDoorArt width={144} glow />
+          <div className="xpf-a-stage xm-px">
+            {/* P04 1 APPEAR: 崖が揺れて泡と砂 → 金の光が扉の形を下からなぞる → 扉が浮かぶ → 白く光り合わせ目から光 → 見出しを 1 行ずつ */}
+            <div className="xpf-co">
+              <div className="xpf-a-shake">
+                <img className="xm-pix" src={`${XMAS_ASSET}scene@6x.png`} alt="" draggable={false} style={{ position: 'absolute', left: -674, top: -1182, width: 1074, height: 1704, maxWidth: 'none' }} />
+                <svg className="xpf-a-out" viewBox="0 0 16 24" width="96" height="144" shapeRendering="crispEdges" aria-hidden="true" style={{ position: 'absolute', left: 220, top: 228, filter: 'drop-shadow(0 0 6px #FFD86B) drop-shadow(0 0 14px rgba(255,216,107,.7))' }}>
+                  <path fill="#FFE9A0" d={DOOR.outline} />
+                </svg>
+                <span className="xpf-a-door" style={{ position: 'absolute', left: 220, top: 228 }}>
+                  <svg viewBox="0 0 16 24" width="96" height="144" shapeRendering="crispEdges" role="img" aria-label="最後の扉" style={{ display: 'block' }}>
+                    {DOOR.frame.map((p, i) => <path key={`f${i}`} fill={p.f} d={p.d} />)}
+                    {DOOR.left.map((p, i) => <path key={`l${i}`} fill={p.f} d={p.d} />)}
+                    {DOOR.right.map((p, i) => <path key={`r${i}`} fill={p.f} d={p.d} />)}
+                  </svg>
+                </span>
+                <svg className="xpf-a-crack" viewBox="0 0 16 24" width="96" height="144" shapeRendering="crispEdges" aria-hidden="true" style={{ position: 'absolute', left: 220, top: 228, mixBlendMode: 'screen', filter: 'drop-shadow(0 0 4px #FFD86B)' }}>
+                  <path fill="#FFE9A0" fillOpacity=".55" d={DOOR.light} />
+                </svg>
+              </div>
+              {A_DUST.map((u) => (
+                <span key={u.dl + u.x} className="xpf-ab xpf-a-bub" style={{ left: u.x, top: u.y, width: u.s, height: u.s, boxSizing: 'border-box', border: '1px solid #D8FAFF', background: 'rgba(159,230,242,.25)', animationDelay: u.dl }} />
+              ))}
             </div>
-          </>
+            <span className="xpf-flash xpf-a-flash" />
+            <Head l1="AND THIS SHALL BE" l2="A SIGN UNTO YOU" src="LUKE 2:12" fx={HEAD_A} />
+          </div>
         ) : stage === 'word' ? (
           <>
-            <Head l1="IN THE BEGINNING" l2="WAS THE WORD" src="JOHN 1:1" />
-            <div key={wrong} className={`xp-door${wrong ? ' xp-shake' : ''}`}>
+            <Head key={`h${wrong}`} l1="IN THE BEGINNING" l2="WAS THE WORD" src="JOHN 1:1" cls={wrong ? 'xpf-w-flick' : ''} />
+            <div key={wrong} className={`xp-door${wrong ? ' xpf-w-shake' : ''}`}>
               <XmasDoorArt width={144} />
             </div>
             <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -473,7 +672,7 @@ export function XmasDoorScreen({ state, reload, onClose, open, pushToasts, subje
                     </svg>
                     {f.label}
                   </label>
-                  <span className={`xp-wrap xm-px2${wrong ? ' is-wrong' : ''}`}>
+                  <span className="xp-wrap xm-px2">
                     <input
                       id={f.id}
                       className="xm-px2"
@@ -490,6 +689,7 @@ export function XmasDoorScreen({ state, reload, onClose, open, pushToasts, subje
                         setW((x) => x.map((y, j) => (j === i ? v : y)));
                       }}
                     />
+                    {wrong > 0 && <span key={wrong} className="xm-px2 xpf-w-red" aria-hidden="true" />}
                   </span>
                 </div>
               ))}
@@ -521,8 +721,9 @@ export function XmasDoorScreen({ state, reload, onClose, open, pushToasts, subje
           </>
         ) : (
           <>
-            <Head l1="WHEN THEY HAD OPENED" l2="THEIR TREASURES" src="MATTHEW 2:11" />
-            <div className="xp-door" aria-label="開いた最後の扉" role="img">
+            <Head l1="WHEN THEY HAD OPENED" l2="THEIR TREASURES" src="MATTHEW 2:11" fx={justOpened ? HEAD_O : undefined} />
+            {/* P04 3 OPEN: 錨のノッカーで 3 回 → 合わせ目の光が強まる → 白く光って左右に開く（光の筋・泡が吸い込まれる）→ 見出し → 札 */}
+            <div className={`xp-door${justOpened ? ' xpf-o-knock' : ''}`} aria-label="開いた最後の扉" role="img">
               <svg viewBox="0 0 16 24" width="144" height="216" shapeRendering="crispEdges" aria-hidden="true">
                 <defs>
                   <radialGradient id="xp-abyss" cx=".5" cy=".55" r=".6">
@@ -533,18 +734,27 @@ export function XmasDoorScreen({ state, reload, onClose, open, pushToasts, subje
                 </defs>
                 <path fill="url(#xp-abyss)" d={DOOR.hole} />
               </svg>
-              <span aria-hidden="true" className="xm-rays" style={{ left: -108, top: -60, width: 360, height: 360 }} />
-              <svg className={justOpened ? 'xp-open-l' : undefined} viewBox="0 0 8 24" width="72" height="216" shapeRendering="crispEdges" aria-hidden="true" style={{ left: 0, transform: 'scaleX(.14)', transformOrigin: '0 0' }}>
+              <span aria-hidden="true" className={`xpf-o-rays${justOpened ? ' is-go' : ''}`} />
+              {justOpened &&
+                O_IN.map((u) => (
+                  <span key={u.dl} className="xpf-o-in" aria-hidden="true" style={{ left: u.x, top: u.y, width: u.s, height: u.s, animationDelay: u.dl, ['--dx' as string]: u.dx, ['--dy' as string]: u.dy }} />
+                ))}
+              <svg className="xpf-o-L" viewBox="0 0 8 24" width="72" height="216" shapeRendering="crispEdges" aria-hidden="true" style={{ left: 0, animationName: justOpened ? undefined : 'none' }}>
                 {DOOR.left.map((p, i) => <path key={i} fill={p.f} d={p.d} />)}
               </svg>
-              <svg className={justOpened ? 'xp-open-r' : undefined} viewBox="8 0 8 24" width="72" height="216" shapeRendering="crispEdges" aria-hidden="true" style={{ left: 72, transform: 'scaleX(.14)', transformOrigin: '100% 0' }}>
+              <svg className="xpf-o-R" viewBox="8 0 8 24" width="72" height="216" shapeRendering="crispEdges" aria-hidden="true" style={{ left: 72, animationName: justOpened ? undefined : 'none' }}>
                 {DOOR.right.map((p, i) => <path key={i} fill={p.f} d={p.d} />)}
               </svg>
               <svg viewBox="0 0 16 24" width="144" height="216" shapeRendering="crispEdges" aria-hidden="true">
                 {DOOR.frame.map((p, i) => <path key={i} fill={p.f} d={p.d} />)}
               </svg>
+              {justOpened && (
+                <svg className="xpf-o-crack" viewBox="0 0 16 24" width="144" height="216" shapeRendering="crispEdges" aria-hidden="true" style={{ opacity: 0 }}>
+                  <path fill="#FFE9A0" d={DOOR.light} />
+                </svg>
+              )}
             </div>
-            <div className={`xp-card xm-px2${justOpened ? ' xp-appear' : ''}`}>
+            <div className={`xp-card xm-px2${justOpened ? ' xpf-o-card' : ''}`}>
               <div className="xm-px2">
                 <span className="xm-arc" style={{ fontSize: 8, lineHeight: 1.5, color: '#9FE6F2', letterSpacing: 1 }}>
                   THE LIGHT SHINETH IN DARKNESS
@@ -563,6 +773,7 @@ export function XmasDoorScreen({ state, reload, onClose, open, pushToasts, subje
                 )}
               </div>
             </div>
+            {justOpened && <span className="xpf-flash xpf-o-flash" />}
           </>
         )}
         {msg && (

@@ -1,0 +1,321 @@
+/* ============================================================
+   クリスマスの謎の動き（XmasPuzzles.tsx）。.xpf-* だけ・keyframes も xpf- で始める
+   値はボード A07（ok・ng・letter）・A04（1 LOCK・2 BOX）・P04（現れる・まちがい・開く）のまま。
+   止まっても最後の形が見える（基底状態＝終わりの形・backwards / both）
+   ============================================================ */
+
+/* ── A07 1 鍵のことば 正解: 入力欄が金に光る・錠前が 4 回ガタガタ ── */
+@keyframes xpf-flashG {
+  0% { box-shadow: 0 0 0 4px #ffd86b, 0 0 18px #ffd86b; }
+  100% { box-shadow: 0 0 0 0 rgba(255, 216, 107, 0); }
+}
+@keyframes xpf-rattle7 {
+  0%, 100% { transform: none; }
+  25% { transform: rotate(-6deg); }
+  75% { transform: rotate(6deg); }
+}
+.xpf-flashG { animation: xpf-flashG 0.8s steps(6) 0.3s backwards; }
+.xpf-rattle { display: block; transform-origin: 50% 0; animation: xpf-rattle7 0.12s steps(2) 0.5s 4; }
+
+/* ── A07 4 自分の文字が見える: 「?」の札がくるっと裏返る ── */
+@keyframes xpf-flipOut {
+  from { transform: scaleX(1); opacity: 1; }
+  to { transform: scaleX(0); opacity: 1; }
+}
+@keyframes xpf-flipIn {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes xpf-fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.xpf-card { position: relative; flex: none; }
+.xpf-q {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(234, 246, 255, 0.14);
+  opacity: 0;
+  animation: xpf-flipOut 0.25s steps(3) 0.3s backwards;
+}
+.xpf-flipin { animation: xpf-flipIn 0.25s steps(3) 0.55s backwards; }
+.xpf-in { animation: xpf-fadeIn 0.2s steps(2) 0.9s backwards; }
+
+/* ── A04 の場面（錠前・箱の大写し）: 箱のシートの上に重ねる ── */
+.xpf-ov {
+  z-index: 3;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 8, 20, 0.6);
+  cursor: pointer;
+}
+.xpf-frame {
+  width: 100%;
+  padding: 3px;
+  box-sizing: border-box;
+  background: rgba(61, 116, 184, 0.6);
+  flex: none;
+}
+.xpf-stage {
+  position: relative;
+  height: 440px;
+  overflow: hidden;
+}
+/* ボードの座標系（幅はボードのまま）を中央に置く */
+.xpf-co {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+}
+.xpf-ab { position: absolute; display: block; pointer-events: none; }
+.xpf-flash { position: absolute; inset: 0; background: #fff7d6; opacity: 0; pointer-events: none; }
+
+@keyframes xpf-gin {
+  0% { opacity: 0; transform: scale(0.2); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes xpf-rattle4 {
+  0%, 100% { transform: none; }
+  25% { transform: rotate(-5deg); }
+  50% { transform: rotate(4deg); }
+  75% { transform: rotate(-3deg); }
+}
+@keyframes xpf-shake4 {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(3px); }
+  75% { transform: translateX(-2px); }
+}
+@keyframes xpf-gone {
+  0%, 99% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes xpf-pop {
+  0% { opacity: 0; transform: translateY(-14px); }
+  1% { opacity: 1; }
+  50% { transform: translateY(4px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes xpf-flash4 {
+  0% { opacity: 0; }
+  15% { opacity: 0.9; }
+  35% { opacity: 0; }
+  55% { opacity: 0.4; }
+  100% { opacity: 0; }
+}
+@keyframes xpf-ring {
+  0% { opacity: 1; transform: scale(0.2); }
+  100% { opacity: 0; transform: scale(3); }
+}
+@keyframes xpf-rays4 {
+  0% { opacity: 0; transform: scale(0.3) rotate(-40deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes xpf-spark {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+  100% { opacity: 1; }
+}
+@keyframes xpf-rise200 {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 0.95; }
+  100% { transform: translateY(-200px); opacity: 0; }
+}
+@keyframes xpf-up30 {
+  0% { opacity: 0; transform: translateY(30px); }
+  100% { opacity: 1; transform: none; }
+}
+/* 1 LOCK */
+.xpf-l-glow { animation: xpf-gin 0.5s steps(5) 0.05s backwards; }
+.xpf-l-rat { transform-origin: 50% 100%; animation: xpf-rattle4 0.4s steps(4) 0.5s 1; }
+.xpf-l-closed { opacity: 0; animation: xpf-gone 0.9s steps(1) both; }
+.xpf-l-open { animation: xpf-pop 0.4s steps(5) 0.9s backwards; }
+.xpf-l-flash { animation: xpf-flash4 0.5s steps(1) 0.9s both; }
+.xpf-l-ring { opacity: 0; animation: xpf-ring 0.7s steps(7) 0.95s both; }
+.xpf-l-rays { animation: xpf-rays4 0.5s steps(5) 0.95s backwards; }
+.xpf-l-spark { animation: xpf-spark 0.4s steps(1) 1.1s 5 both; }
+/* 2 BOX */
+.xpf-b-shake { animation: xpf-shake4 0.15s steps(3) 0.6s 4; }
+.xpf-b-closed { opacity: 0; animation: xpf-gone 1.2s steps(1) both; }
+.xpf-b-open { animation: xpf-pop 0.4s steps(5) 1.2s backwards; }
+.xpf-b-flash { animation: xpf-flash4 0.6s steps(1) 1.2s both; }
+.xpf-b-rays { animation: xpf-rays4 0.6s steps(6) 1.25s backwards; }
+.xpf-b-bub { opacity: 0; animation: xpf-rise200 2s steps(10) both; }
+.xpf-b-hint { animation: xpf-up30 0.5s steps(5) 2s backwards; }
+.xpf-b-glow5 { animation: xpf-gin 0.4s steps(4) 0.1s backwards; }
+
+/* ── P04 最後の扉 ── */
+@keyframes xpf-shake3 {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-3px); }
+  50% { transform: translateX(3px); }
+  75% { transform: translateX(-2px); }
+}
+@keyframes xpf-rise120 {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 0.9; }
+  100% { transform: translateY(-120px); opacity: 0; }
+}
+@keyframes xpf-reveal {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes xpf-olf {
+  0% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes xpf-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes xpf-flashP {
+  0% { opacity: 0; }
+  15% { opacity: 0.85; }
+  35% { opacity: 0; }
+  55% { opacity: 0.35; }
+  100% { opacity: 0; }
+}
+@keyframes xpf-crack {
+  0% { opacity: 0.25; }
+  60% { opacity: 1; }
+  100% { opacity: 0.6; }
+}
+@keyframes xpf-type {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(-6px -6px -6px -6px); }
+}
+@keyframes xpf-sheen {
+  0% { transform: translateX(-40px); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translateX(380px); opacity: 0; }
+}
+@keyframes xpf-knock {
+  0%, 100% { transform: none; }
+  8% { transform: translateY(2px); }
+  16% { transform: none; }
+  41% { transform: translateY(2px); }
+  49% { transform: none; }
+  74% { transform: translateY(2px); }
+  82% { transform: none; }
+}
+@keyframes xpf-openL {
+  from { transform: none; }
+  to { transform: scaleX(0.14); }
+}
+@keyframes xpf-raysP {
+  0% { opacity: 0; transform: scale(0.3); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes xpf-inward {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 0.9; }
+  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+@keyframes xpf-up40 {
+  0% { opacity: 0; transform: translateY(40px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes xpf-flick {
+  0%, 100% { opacity: 1; }
+  20% { opacity: 0.2; }
+  40% { opacity: 1; }
+  60% { opacity: 0.3; }
+}
+@keyframes xpf-redf {
+  0%, 60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* 1 APPEAR の場面（400×560・ボードの座標）*/
+.xpf-a-stage {
+  position: relative;
+  height: 560px;
+  overflow: hidden;
+  background: #040b1a;
+  flex: none;
+}
+.xpf-a-stage .xpf-co { width: 400px; margin-left: -200px; }
+.xpf-head-abs { position: absolute; left: 12px; right: 12px; top: 12px; z-index: 5; }
+.xpf-sh {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40px;
+  background: linear-gradient(90deg, rgba(255, 240, 176, 0), rgba(255, 240, 176, 0.55), rgba(255, 240, 176, 0));
+  pointer-events: none;
+  opacity: 0;
+}
+.xpf-a-shake { position: absolute; inset: 0; animation: xpf-shake3 0.12s steps(3) 0s 6; }
+.xpf-a-bub { opacity: 0; animation: xpf-rise120 1.4s steps(10) both; }
+.xpf-a-out { opacity: 0; animation: xpf-reveal 1s steps(10) 0.8s backwards, xpf-olf 1.6s steps(8) 0.8s both; }
+.xpf-a-door { animation: xpf-appear 0.5s steps(5) 1.8s backwards; }
+.xpf-a-crack { opacity: 0.6; animation: xpf-crack 0.6s steps(6) 2.3s backwards; }
+.xpf-a-flash { animation: xpf-flashP 0.6s steps(1) 2.3s both; }
+.xpf-a-head { animation: xpf-appear 0.2s steps(2) 2.5s backwards; }
+.xpf-t1 { animation: xpf-type 0.5s steps(16) 2.6s backwards; }
+.xpf-t2 { animation: xpf-type 0.45s steps(15) 3.1s backwards; }
+.xpf-tj { animation: xpf-appear 0.3s steps(3) 3.6s backwards; }
+.xpf-tsh { animation: xpf-sheen 0.8s steps(10) 3.65s both; }
+/* 3 OPEN */
+.xpf-o-knock { animation: xpf-knock 0.9s steps(9) 0.1s 1; }
+.xpf-o-crack { opacity: 0.85; animation: xpf-crack 0.6s steps(6) 0.9s backwards; }
+.xp-door > svg.xpf-o-L { transform-origin: 0 0; transform: scaleX(0.14); animation: xpf-openL 0.8s steps(8) 1.5s backwards; }
+.xp-door > svg.xpf-o-R { transform-origin: 100% 0; transform: scaleX(0.14); animation: xpf-openL 0.8s steps(8) 1.5s backwards; }
+.xpf-o-rays {
+  position: absolute;
+  left: -108px;
+  top: -60px;
+  width: 360px;
+  height: 360px;
+  pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 236, 170, 0.32) 0deg 6deg, rgba(255, 236, 170, 0) 6deg 22deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0) 58%);
+  mask-image: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0) 58%);
+}
+.xpf-o-rays.is-go { animation: xpf-raysP 0.6s steps(6) 1.55s backwards; }
+.xpf-o-flash { animation: xpf-flashP 0.6s steps(1) 1.5s both; }
+.xpf-o-in {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid #d8faff;
+  background: rgba(159, 230, 242, 0.3);
+  pointer-events: none;
+  opacity: 0;
+  animation: xpf-inward 1.2s steps(8) both;
+}
+.xpf-o-head { animation: xpf-appear 0.2s steps(2) 2.3s backwards; }
+.xpf-o1 { animation: xpf-type 0.5s steps(16) 2.4s backwards; }
+.xpf-o2 { animation: xpf-type 0.45s steps(15) 2.9s backwards; }
+.xpf-oj { animation: xpf-appear 0.3s steps(3) 3.4s backwards; }
+.xpf-osh { animation: xpf-sheen 0.8s steps(10) 3.45s both; }
+.xpf-o-card { animation: xpf-up40 0.5s steps(5) 3.8s backwards; }
+/* 2 WORD まちがい */
+.xpf-w-shake { animation: xpf-shake3 0.12s steps(3) 0s 3; }
+.xpf-w-flick { animation: xpf-flick 0.6s steps(5) 0s 1; }
+.xpf-w-red {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 3px #ff5a6e;
+  pointer-events: none;
+  opacity: 0;
+  animation: xpf-redf 0.8s steps(4) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xpf-flashG, .xpf-rattle, .xpf-q, .xpf-flipin, .xpf-in,
+  .xpf-l-glow, .xpf-l-rat, .xpf-l-closed, .xpf-l-open, .xpf-l-flash, .xpf-l-ring, .xpf-l-rays, .xpf-l-spark,
+  .xpf-b-shake, .xpf-b-closed, .xpf-b-open, .xpf-b-flash, .xpf-b-rays, .xpf-b-bub, .xpf-b-hint, .xpf-b-glow5,
+  .xpf-a-shake, .xpf-a-bub, .xpf-a-out, .xpf-a-door, .xpf-a-crack, .xpf-a-flash, .xpf-a-head,
+  .xpf-t1, .xpf-t2, .xpf-tj, .xpf-tsh,
+  .xpf-o-knock, .xpf-o-crack, .xp-door > svg.xpf-o-L, .xp-door > svg.xpf-o-R, .xpf-o-rays.is-go, .xpf-o-flash, .xpf-o-in,
+  .xpf-o-head, .xpf-o1, .xpf-o2, .xpf-oj, .xpf-osh, .xpf-o-card,
+  .xpf-w-shake, .xpf-w-flick, .xpf-w-red {
+    animation: none;
+  }
+}

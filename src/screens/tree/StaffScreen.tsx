@@ -3,9 +3,10 @@
  * 選んだ日（JST）と前日の スコアの増加・挑戦回数・正答率、その日の終わりの総スコア、分野ごとのスコア・マスター度・正答率を本名つきで一覧にする。
  * 数字は Proxy の /tree/staff/overview（生徒は key で、氏名なし）、本名は GAS の treeNames から直接（Proxy を通さない）。
  */
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import type { StaffDay, StaffOverview, StaffStudent, StaffSubject, TreeManifest } from '../../lib/treeApi';
-import { fetchStaffNames, fetchStaffOverview, fetchTreeManifest, gradeLabel } from '../../lib/treeApi';
+import { fetchStaffNames, fetchStaffOverview, fetchTreeManifest, fetchXmasStaff, gradeLabel } from '../../lib/treeApi';
+import '../../styles/tree-xmas-staffband.css';
 import { TREE_SUBJECTS, TREE_SUBJECT_NAME, treeSubjectsFor, type TreeSubject } from '../../lib/treeSubject';
 import { Ico } from './TreeIcons';
 import { fmtScore, groupColor, rootClass } from './treeTheme';
@@ -13,6 +14,17 @@ import { fmtScore, groupColor, rootClass } from './treeTheme';
 interface Props {
   onBack: () => void;
 }
+
+/** クリスマスの先生用（ボード S01）は別チャンク（帯を押したときだけ読む・負荷と安全 §6）*/
+const XmasStaffScreen = lazy(() => import('./event/xmas/XmasStaff').then((m) => ({ default: m.XmasStaffScreen })));
+/** 帯に出す数（GET /tree/xmas/staff の一部・Proxy は予告〜12/25 だけ event を返す）*/
+interface XmasBandData {
+  event: { phase: 'soon' | 'open' | 'closed'; endAt: number; now: number } | null;
+  config?: { full: number };
+  tree?: { count: number };
+  today?: { plays: number; users: number };
+}
+const DAY_MS = 24 * 3600_000;
 
 type SortKey = 'gain' | 'recent' | 'score' | 'plays' | 'rate' | 'name';
 const SORTS: { key: SortKey; label: string }[] = [
@@ -92,6 +104,18 @@ export function StaffScreen({ onBack }: Props) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   /** 科目の manifest（null = 読み込み中・'error' = 読めなかった。「もう一度読み込む」で消して読み直す）*/
   const [manifests, setManifests] = useState<Record<string, TreeManifest | null | 'error'>>({});
+  /** クリスマスの帯（ボード S01「先生用進捗一覧の上にクリスマスの帯（期間中だけ）」）。読めなければ出さない */
+  const [xmas, setXmas] = useState<XmasBandData | null>(null);
+  const [xmasOpen, setXmasOpen] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetchXmasStaff()
+      .then((d) => alive && setXmas(d as unknown as XmasBandData))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [nonce]);
 
   useEffect(() => {
     let alive = true;
@@ -220,6 +244,12 @@ export function StaffScreen({ onBack }: Props) {
       </div>
 
       <div className="tr-rank-body st-body">
+        {xmas?.event && <XmasBand d={xmas} onOpen={() => setXmasOpen(true)} />}
+        {xmasOpen && (
+          <Suspense fallback={null}>
+            <XmasStaffScreen state={{ event: null, staff: true }} onClose={() => setXmasOpen(false)} />
+          </Suspense>
+        )}
         <div className="st-datebar">
           <button
             type="button"
@@ -494,5 +524,34 @@ function Detail({ row, manifests, onRetry }: { row: Row; manifests: Record<strin
         );
       })}
     </div>
+  );
+}
+
+/** 進捗一覧の上のクリスマスの帯（先生用アカウントだけ・予告〜12/25）。押すとクリスマスの先生用（途中経過・色・線）*/
+function XmasBand({ d, onOpen }: { d: XmasBandData; onOpen: () => void }) {
+  const ev = d.event!;
+  const full = d.config?.full ?? 400;
+  const count = d.tree?.count ?? 0;
+  const left = Math.ceil((ev.endAt - ev.now) / DAY_MS);
+  const sub =
+    ev.phase === 'soon'
+      ? '12/5 から · 色の割り当てを確かめる'
+      : ev.phase === 'closed'
+        ? `終わりました · ${count} / ${full}`
+        : `${count} / ${full} · 今日 ${d.today?.users ?? 0} 人 ${d.today?.plays ?? 0} 回 · あと ${left} 日`;
+  return (
+    <button type="button" className="xsb-band" onClick={onOpen} aria-label={`クリスマス LET THERE BE LIGHT の先生用を開く（${sub}）`}>
+      <span className="xsb-logo" aria-hidden="true">
+        <span className="xsb-arc xsb-be">LET THERE BE</span>
+        <span className="xsb-arc xsb-light">LIGHT</span>
+      </span>
+      <span className="xsb-text">
+        <span className="xsb-main">クリスマス · 途中経過・色・線</span>
+        <span className="xsb-sub">{sub}</span>
+      </span>
+      <span className="xsb-go" aria-hidden="true">
+        開く ›
+      </span>
+    </button>
   );
 }

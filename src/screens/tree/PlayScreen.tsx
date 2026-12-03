@@ -44,7 +44,7 @@
  *   （10 秒に 1 回まで・送れなくても止めない＝LINE のブラウザが落ちて端末の保存が消えても採点に入る・11-30 先生）。提出は /tree/xmas/submit。「あとで復習」は出さない
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AbyssPart, ArenaResult, BottleResult, FieldGroup, InviteResult, PlayQuestion, SeasonEventTestResult, SubmitResult, TreeSession, XmasBossResult, XmasResult, XmasSession } from '../../lib/treeApi';
+import type { AbyssPart, ArenaResult, BottleResult, FieldGroup, InviteResult, PartValue, PlayQuestion, SeasonEventTestResult, SubmitResult, TreeSession, XmasBossResult, XmasResult, XmasSession } from '../../lib/treeApi';
 /** 途中で終了した 1 回だけの挑戦（画面を離れた・中断・前回離れたまま開いた）*/
 interface EndState {
   reason: EndReason;
@@ -62,7 +62,7 @@ import { endAction, type EndReason } from '../../lib/playEnd';
 import { Ico } from './TreeIcons';
 import { ZoomImage } from './ZoomImage';
 import { PlayZoomScreen, type ZoomTab } from './PlayZoomScreen';
-import { AbyssAnswer, AbyssKeypad, emptyRaw, isFilled, toValue, type RawVal } from './AbyssAnswer';
+import { AbyssAnswer, AbyssKeypad, emptyRaw, isFilled, numericLabel, toValue, type RawVal } from './AbyssAnswer';
 import { ARENA_GOLD, CROWN_MONO, RETRO, T, alpha, fmtTime, groupColor, rootClass } from './treeTheme';
 
 interface Props {
@@ -84,6 +84,10 @@ interface Props {
   onXmasDone?: (result: XmasResult) => void;
   /** クリスマスのボス（session.boss・扉の奥の ABYSS の難問 1 問）の採点 */
   onBossDone?: (result: XmasBossResult) => void;
+  /** ボス: 提出の確認の箱（NO SECOND CHANCE）を開いたとき。音は xmas のチャンクにあるので XmasBoss が鳴らす */
+  onBossConfirm?: () => void;
+  /** クリスマス: 何回目か（ボード E03「マーク演習 · 化学 · 2 回目」）。無ければ出さない */
+  xmasRound?: number;
 }
 
 /** アリーナの途中経過（端末に残す）*/
@@ -155,6 +159,24 @@ const multiPick = (q: PlayQuestion) => {
 };
 const partsOf = (q: PlayQuestion): AbyssPart[] => (q.answer.kind === 'parts' ? q.answer.parts : []);
 
+/** ボスの答えの表示（ボード B01「ア 3 · イ 7 · ウ 5」）。提出の確認の箱と不正解の画面（XmasBoss）で使う */
+export function bossAnswerText(q: PlayQuestion | undefined, value: PartValue[]) {
+  const parts = q ? partsOf(q) : [];
+  return value
+    .map((v, i) => {
+      const p = parts[i];
+      const s = Array.isArray(v) ? v.join('・') : String(v).trim();
+      const m = /^(.*?)(?:e(-?\d+))?$/.exec(s)!;
+      const shown = !s ? '—' : p?.kind === 'numeric' ? numericLabel(p, { m: m[1]!, e: m[2] ?? '' }) : s;
+      return p?.label ? `${p.label} ${shown}` : shown;
+    })
+    .join(' · ');
+}
+/** ボスの番号（ボード B01「No.0412」）: 問題 ID から作る 4 桁（shortcut: 通し番号ではなく ID のハッシュ・候補 118 問なので重なることもある）*/
+const bossNoOf = (qid: string) => String([...qid].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 10000).padStart(4, '0');
+/** ボス出題の泡（ボード B01 の renderVals bubs(6, 11, 440, 160, 0, 4) の値: x・y・大きさ（px）・遅れ（秒））*/
+const BOSS_BUB: [number, number, number, number][] = [[119, 588, 7, 2.3], [201, 473, 4, 3.34], [139, 469, 4, 1.07], [158, 504, 7, 0.91], [94, 563, 4, 3.15], [300, 587, 4, 0.35]];
+
 /** 「あとで復習」のチェック（選択肢のボタンとは別の、小さなピル）*/
 function MarkToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
@@ -218,7 +240,7 @@ export function PlayScreen(props: Props) {
   return <PlayBody {...props} />;
 }
 
-function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onArenaDone, onEventTestDone, onBottleDone, onInviteDone, onXmasDone, onBossDone }: Props) {
+function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onArenaDone, onEventTestDone, onBottleDone, onInviteDone, onXmasDone, onBossDone, onBossConfirm, xmasRound }: Props) {
   const isArena = (session as { arena?: boolean }).arena === true;
   /** Message in a Bottle: 届いたボトル・ABYSS からの招待状（1 問・制限時間なし・離れたら即採点）*/
   const bottleId = (session as { bottleId?: string }).bottleId ?? null;
@@ -287,6 +309,8 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   const [numFocus, setNumFocus] = useState<{ qid: string; i: number } | null>(null);
   const [imgs, setImgs] = useState<ImgState>({});
   const [confirmExit, setConfirmExit] = useState(false);
+  /** ボス: 提出の確認の箱（ボード B01 の 2 QUESTION・playC）*/
+  const [bossAsk, setBossAsk] = useState(false);
   const [zoomPath, setZoomPath] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -799,9 +823,15 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       isArena
         ? 'CHAMPION ARENA › '
         : isXmas
-          ? `LET THERE BE LIGHT · ${subjectName} › `
+          ? (
+            // ボード E03「マーク演習 · 化学 · 2 回目」
+            <>
+              <span style={{ color: '#FFD86B' }}>マーク演習</span> · <span style={{ color: '#EAF6FF' }}>{subjectName}</span>
+              {xmasRound ? ` · ${xmasRound} 回目` : ''} ›{' '}
+            </>
+          )
         : isBoss
-          ? 'BEYOND THE DOOR › '
+          ? `BEYOND THE DOOR · ${subjectName} › `
         : isInvite
           ? 'INVITATION › '
         : isBottle
@@ -811,7 +841,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
           : isFieldTest
             ? '分野テスト › '
             : `${subjectName} › ${fieldName} › `,
-    [isArena, isInvite, isBoss, isBottle, evKind, isEventTest, isFieldTest, subjectName, fieldName],
+    [isArena, isXmas, xmasRound, isInvite, isBoss, isBottle, evKind, isEventTest, isFieldTest, subjectName, fieldName],
   );
 
   const renderImg = (path: string | null, alt: string, btn = true) => {
@@ -923,7 +953,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
     ? (picks[first.id] ?? []).filter(Boolean).map(circled).join('・') || '—'
     : '—';
   const isLast = idx + 1 >= units.length;
-  const playRoot = isArena ? 'tr-play is-arena' : isInvite ? 'tr-play is-abyss' : isXmas ? 'tr-play is-ev-xmas' : evKind ? `tr-play is-ev-${evKind}` : 'tr-play';
+  const playRoot = isArena ? 'tr-play is-arena' : isBoss ? 'tr-play is-abyss xb-play' : isInvite ? 'tr-play is-abyss' : isXmas ? 'tr-play is-ev-xmas' : evKind ? `tr-play is-ev-${evKind}` : 'tr-play';
 
   // ここから先で早く return する。hook（useState・useEffect など）は必ずこの行より上に書く（下に書くと終了画面に切り替わった時点で React が落ちる）
   if (ended) {
@@ -982,6 +1012,17 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
 
   return (
     <div className={rootClass(playRoot)}>
+      {isBoss && (
+        // ボード B01 の 2 QUESTION: 鐘に合わせて 3 回広がる光の輪・昇り続ける泡（後ろの飾り・CSS は tree-xmas-boss-play.css）
+        <span className="xbp-fx" aria-hidden="true">
+          {[0, 1.2, 2.4].map((d) => (
+            <span key={d} className="xbp-toll" style={{ animationDelay: `${d}s` }} />
+          ))}
+          {BOSS_BUB.map(([x, y, s, d], i) => (
+            <span key={i} className="xbp-bub" style={{ left: x, top: y, width: s, height: s, animationDelay: `${d}s` }} />
+          ))}
+        </span>
+      )}
       <div className="tr-bar">
         {/* 採点中（提出の応答待ち）は中断できない（2026-10-22 修正: 中断して別の挑戦を始めると、後から返った結果で出題中の画面が結果画面に置き換わっていた）*/}
         {/* 1 回だけの挑戦で問題がまだ画面に出ていなければ、確認なしでツリーへ（終了しない・2026-10-28）*/}
@@ -1030,7 +1071,10 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
           {isXmas ? (
             <small className={`xm-clock${xmasLeftMs <= 5 * 60_000 ? ' is-low' : ''}`}>残り {fmtTime(xmasLeftMs)}</small>
           ) : isMsg ? (
-            <small style={{ color: alpha(T.text, 0.45) }}>制限時間なし</small>
+            <>
+              <small style={{ color: alpha(T.text, 0.45) }}>制限時間なし</small>
+              {isBoss && bossQid && <small className="xbp-no">No.{bossNoOf(bossQid)}</small>}
+            </>
           ) : autoNext ? (
             <small style={{ color: alpha(T.text, 0.45) }}>時間切れで次へ</small>
           ) : isBackStage || isEventTest || isEvent ? (
@@ -1113,9 +1157,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
             {qs.map((q, i) => (
               <div key={q.id} className="tr-frame tr-member">
                 <div className="tr-member-head">
-                  <span>
-                    小問 {i + 1} / {qs.length}
-                  </span>
+                  <span>{isXmas ? `同じ大問 ${qs.length} 問のうち ${i + 1} 問目` : `小問 ${i + 1} / ${qs.length}`}</span>
                   <span className="tr-member-right">
                     <span style={{ color: 'var(--tr-sub)', fontWeight: 500 }}>
                       解答番号 <span className="tr-num">{boxLabel(q)}</span>
@@ -1224,10 +1266,61 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
             </>
           )
         )}
-        <button type="button" className="tr-cta" disabled={!allPicked || submitting} onClick={() => decide()}>
-          {submitting ? '採点中…' : isLast ? '決定して採点へ' : '決定'}
-        </button>
+        {isBoss && isLast ? (
+          // ボード B01: 「提出する（1 回だけ）」→ 確認の箱（NO SECOND CHANCE）→ 提出
+          <button
+            type="button"
+            className="tr-cta xbp-submit xm-px2 xm-dot"
+            disabled={!allPicked || submitting}
+            onClick={() => {
+              setBossAsk(true);
+              onBossConfirm?.();
+            }}
+          >
+            {submitting ? '採点中…' : '提出する（1 回だけ）'}
+          </button>
+        ) : (
+          <button type="button" className="tr-cta" disabled={!allPicked || submitting} onClick={() => decide()}>
+            {submitting ? '採点中…' : isLast ? '決定して採点へ' : '決定'}
+          </button>
+        )}
+        {isXmas && <div className="xbp-leave xm-dot">画面を離れると、その時点の解答で採点して終了</div>}
       </div>
+
+      {bossAsk && !submitting && (
+        <div className="xbp-ask" role="dialog" aria-label="提出の確認">
+          <div className="xbp-ask-box xm-px2">
+            <div className="xbp-ask-in xm-px2">
+              <span className="xm-arc xbp-ask-k">NO SECOND CHANCE</span>
+              <span className="xm-dot xbp-ask-t">
+                この答えで提出する？
+                <br />
+                やり直しはできない
+              </span>
+              <span className="xm-arc xbp-ask-v">
+                {qs
+                  .map((q) => bossAnswerText(q, q.answer.kind === 'parts' ? partsOf(q).map((p, i) => toValue(p, raws[q.id]?.[i])) : (picks[q.id] ?? []).filter(Boolean)))
+                  .join(' / ')}
+              </span>
+              <div className="xbp-ask-btns">
+                <button type="button" className="xm-px2 xm-dot" onClick={() => setBossAsk(false)}>
+                  戻る
+                </button>
+                <button
+                  type="button"
+                  className="xm-px2 xm-dot is-go"
+                  onClick={() => {
+                    setBossAsk(false);
+                    decide();
+                  }}
+                >
+                  提出
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {zoomPath && (
         <PlayZoomScreen

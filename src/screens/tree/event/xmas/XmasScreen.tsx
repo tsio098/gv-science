@@ -8,14 +8,33 @@
  * 予告（soon）は遊び方だけ（ノード・バナーから）。終わった後（closed・12/25 まで）は完成したツリー（解くボタンなし）
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { XmasState, XmasSubject } from '../../../../lib/treeApi';
+import type { XmasResult, XmasState, XmasSubject } from '../../../../lib/treeApi';
 import { evLeftText, evMd, useEvNow } from '../evTheme';
-import { XmasScene } from './XmasScene';
+import { XmasScene, type XmasSceneFx } from './XmasScene';
 import { XmasDecorate } from './XmasDecorate';
 import { bellTapSeq, xmasSfx } from './xmasSfx';
 import * as SEQ from './xmasSeqData';
-import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, decodeXmasTree, nextTicketText, slotXY, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
+import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, decodeColors, decodeXmasTree, nextTicketText, slotXY, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
 import '../../../../styles/tree-xmas.css';
+
+/** その状態になってから次にツリーを開いたとき 1 回（A04-3 星は fullAt・A04-2 箱は鍵のことばで開けた本人が謎の画面で立てる・A06-3 光の糸は本数）*/
+const STAR_SEEN_KEY = 'gvTree.xmasStarSeen';
+const BOX_SEEN_KEY = 'gvTree.xmasBoxSeen';
+const THREADS_SEEN_KEY = 'gvTree.xmasThreadsSeen';
+const lsGet = (k: string) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const lsSet = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* 保存できない端末は毎回出る */
+  }
+};
 
 interface Props {
   state: XmasState;
@@ -33,12 +52,14 @@ interface Props {
   overlay?: ReactNode;
   /** 最初から遊び方を開く（予告のノードから）*/
   rulesFirst?: boolean;
-  /** A02: 80% 以上の結果から「ツリーに飾る」で戻った（その灯りの seq）。終わったら onDecorated */
-  decorate?: { seq: number; gold: boolean } | null;
+  /** A02: 結果の「ツリーに飾る」で戻った（結果の light）。オーナメント・金は A02（はじめて・色違いは A06-4/5）・小さな光は A06-2。終わったら onDecorated */
+  decorate?: XmasResult['light'];
   onDecorated?: () => void;
+  /** A03 2 PEAL: 5 人そろって自分が鳴らした */
+  peal?: boolean;
 }
 
-export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, overlay, rulesFirst, decorate, onDecorated }: Props) {
+export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, overlay, rulesFirst, decorate, onDecorated, peal }: Props) {
   const now = useEvNow();
   const ev = state.event!;
   const cfg = state.config;
@@ -59,16 +80,34 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   const dock = useDock();
   // A02: 飾った枠（取り直した tree に入ってから）へ寄って約 3.6 秒。400 個を超えた光の泡・見つからないときは出さない
   const decoXY = useMemo(() => {
-    if (!decorate) return null;
+    if (!decorate || decorate.kind === 'small') return null;
     const l = decodeXmasTree(t?.tree ?? '', full).find((x) => x.seq === decorate.seq);
     return l && l.slot != null ? slotXY(l.slot) : null;
   }, [decorate, t?.tree, full]);
+  // A06-2: 小さな光（取り直した smalls の、その色の最後の 1 つ）
+  const smallIdx = useMemo(() => (decorate?.kind === 'small' ? decodeColors(t?.smalls ?? '').lastIndexOf(decorate.color) : -1), [decorate, t?.smalls]);
+  const [fx, setFx] = useState<XmasSceneFx | null>(null);
+  const fxTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(fxTimer.current), []);
   const [deco, setDeco] = useState<[number, number] | null>(null);
   const focus = useRef<[number, number] | null>(null);
   const doneDeco = useRef(onDecorated);
   doneDeco.current = onDecorated;
   useEffect(() => {
     if (!decorate) return;
+    if (decorate.kind === 'small') {
+      if (smallIdx < 0) {
+        const id = window.setTimeout(() => doneDeco.current?.(), 4000);
+        return () => window.clearTimeout(id);
+      }
+      setFx({ k: 'small', i: smallIdx });
+      xmasSfx(SEQ.fxSmall, 0);
+      const id = window.setTimeout(() => {
+        setFx(null);
+        doneDeco.current?.();
+      }, 2300);
+      return () => window.clearTimeout(id);
+    }
     if (!decoXY) {
       const id = window.setTimeout(() => doneDeco.current?.(), 4000); // 取り直しが来なければあきらめる
       return () => window.clearTimeout(id);
@@ -76,7 +115,10 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     focus.current = decoXY;
     setZoom(true);
     setDeco(decoXY);
-    xmasSfx(decorate.gold ? SEQ.decorateGold : SEQ.decorate, 0);
+    // はじめて・色違いは A06 の音（1 つ目の輪・きらめきが灯る 1.8 秒に合わせて 1.1 秒遅らせる）
+    if (decorate.first) xmasSfx(SEQ.fxFirst, 1.1);
+    else if (decorate.rare) xmasSfx(SEQ.fxRare, 1.1);
+    else xmasSfx(decorate.kind === 'gold' ? SEQ.decorateGold : SEQ.decorate, 0);
     const el = vp.current;
     if (el && zoom) window.setTimeout(() => scrollToFocus(el), 0);
     const id = window.setTimeout(() => {
@@ -85,7 +127,42 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     }, 3600);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [decorate, decoXY?.[0], decoXY?.[1]]);
+  }, [decorate, decoXY?.[0], decoXY?.[1], smallIdx]);
+
+  // 1 回だけの動き（飾る演出の後に 1 つずつ）: A04-3 星が灯る → A04-2 箱が開く → A06-3 光の糸がつながる
+  const threadN = Math.floor((t?.threads?.length ?? 0) / 4);
+  useEffect(() => {
+    if (fx || deco || decorate || !t) return;
+    let next: XmasSceneFx | null = null;
+    let ms = 0;
+    const starKey = String(t.fullAt ?? 1);
+    // 初めて開いた端末は今ある糸を見たことにする（全部がいっせいに伸びないように）
+    const seenRaw = lsGet(THREADS_SEEN_KEY);
+    if (seenRaw == null) lsSet(THREADS_SEEN_KEY, String(threadN));
+    const seenThreads = seenRaw == null ? threadN : Number(seenRaw) || 0;
+    if (t.star && lsGet(STAR_SEEN_KEY) !== starKey) {
+      lsSet(STAR_SEEN_KEY, starKey);
+      next = { k: 'star' };
+      ms = 6000;
+      xmasSfx(SEQ.starLit, 0);
+    } else if (state.box?.open && lsGet(BOX_SEEN_KEY) !== '1') {
+      lsSet(BOX_SEEN_KEY, '1');
+      next = { k: 'box' };
+      ms = 4600;
+      xmasSfx(SEQ.boxOpen, 0);
+    } else if (threadN !== seenThreads) {
+      lsSet(THREADS_SEEN_KEY, String(threadN));
+      if (threadN > seenThreads) {
+        next = { k: 'thread', from: seenThreads };
+        ms = 2000;
+        xmasSfx(SEQ.fxThread, 0);
+      }
+    }
+    if (!next) return;
+    setFx(next);
+    // 次の取り直しで effect が走り直しても止めない（タイマーは ref・閉じたときだけ消す）
+    fxTimer.current = window.setTimeout(() => setFx(null), ms);
+  }, [fx, deco, decorate, t, state.box?.open, threadN]);
   const skipDeco = () => {
     if (!deco) return;
     setDeco(null);
@@ -118,8 +195,10 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     focus.current = null;
   }
 
-  // 押した鐘は 1 分だけかすかに光る（本人の画面だけ・時間は出さない＝11-04 先生）
+  // 押した鐘は 1 分だけかすかに光る（本人の画面だけ・時間は出さない＝11-04 先生）・押すたびに 1.6 秒揺れる（A03）
+  const [taps, setTaps] = useState<number[]>(() => [0, 0, 0, 0, 0]);
   const bell = (i: number) => {
+    setTaps((a) => a.map((v, j) => (j === i ? v + 1 : v)));
     setPressed((s) => new Set(s).add(i));
     window.setTimeout(() => setPressed((s) => {
       const n = new Set(s);
@@ -157,14 +236,19 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
               group={glowMode === 'group' && me ? me.group : null}
               onBell={open && onBell ? bell : undefined}
               pressed={pressed}
+              taps={taps}
+              peal={peal}
               bellLetters={state.bells?.letters ?? null}
               onBox={onBox}
               boxOpen={!!state.box?.open}
+              boxHint={state.box?.hint ?? null}
               doorVisible={!!state.door?.visible}
+              doorOpened={!!state.door?.opened}
               onDoor={onDoor}
-              hideSeq={deco && decorate ? decorate.seq : null}
+              fx={fx}
+              hideSeq={deco && decorate ? (decorate.seq ?? null) : null}
             >
-              {deco && decorate && <XmasDecorate x={deco[0]} y={deco[1]} color={xmasColor(me?.color ?? 0)} gold={decorate.gold} />}
+              {deco && decorate && <XmasDecorate x={deco[0]} y={deco[1]} color={xmasColor(decorate.color ?? me?.color ?? 0)} gold={decorate.kind === 'gold'} first={!!decorate.first} rare={decorate.rare ?? null} />}
             </XmasScene>
           </div>
         </div>

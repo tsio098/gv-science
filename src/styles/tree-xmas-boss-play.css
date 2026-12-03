@@ -1,0 +1,185 @@
+/* ============================================================
+   クリスマス — 出題画面（PlayScreen）のボス（ボード B01 の 2 QUESTION）とマーク演習（E03）の足し分。
+   XmasBoss.tsx から読む（XmasFlow と同じ xmas のチャンク＝ふだんの出題画面の CSS を増やさない）。
+   値はボードのまま。透明から出す動きは transform だけにする（LIFF で凍っても箱が見える）
+   ============================================================ */
+
+/* 後ろの飾り（光の輪・泡）の上に、出題画面の中身を重ねる */
+.xb-play > .tr-bar,
+.xb-play > .tr-qarea,
+.xb-play > .tr-pad {
+  z-index: 1;
+}
+.xbp-fx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+/* 鐘に合わせて 3 回広がる光の輪（0・1.2・2.4 秒）*/
+.xbp-toll {
+  position: absolute;
+  left: calc(50% - 100px);
+  top: 120px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(159, 230, 242, 0.6), 0 0 24px rgba(85, 189, 206, 0.5);
+  opacity: 0;
+  animation: xbp-toll 1.2s steps(8) both;
+}
+@keyframes xbp-toll {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+/* 昇り続ける泡 */
+.xbp-bub {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid #d8faff;
+  background: rgba(159, 230, 242, 0.25);
+  opacity: 0;
+  animation: xbp-rise 4s steps(16) infinite;
+}
+@keyframes xbp-rise {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-260px);
+    opacity: 0;
+  }
+}
+
+/* 右上の番号 */
+.xbp-no {
+  font-family: 'DotGothic16', 'Hiragino Sans', sans-serif;
+  font-size: 12px;
+  color: #9fc3da;
+}
+
+/* 提出する（1 回だけ）*/
+.tr-cta.xbp-submit {
+  height: 50px;
+  border-radius: 0;
+  background: #ff5a6e;
+  color: #ffffff;
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 400;
+}
+.tr-cta.xbp-submit:disabled {
+  background: rgba(234, 246, 255, 0.16);
+  color: #9fc3da;
+}
+
+/* 確認の箱（NO SECOND CHANCE）*/
+.xbp-ask {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: rgba(1, 4, 12, 0.72);
+}
+.xbp-ask-box {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 190px;
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 2px;
+  background: #ff5a6e;
+  animation: xbp-up 0.3s steps(4) backwards;
+}
+.xbp-ask-in {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+  background: rgba(3, 10, 28, 0.92);
+  color: #eaf6ff;
+  animation: xbp-beat 0.8s steps(4) 3;
+}
+.xbp-ask-k {
+  font-size: 9px;
+  line-height: 1.6;
+  color: #ff8a98;
+}
+.xbp-ask-t {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.xbp-ask-v {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #eaf6ff;
+  overflow-wrap: anywhere;
+}
+.xbp-ask-btns {
+  display: flex;
+  gap: 8px;
+}
+.xbp-ask-btns button {
+  flex: 1;
+  height: 48px;
+  border: 0;
+  background: #3d74b8;
+  color: #eaf6ff;
+  font-size: 14px;
+  cursor: pointer;
+}
+.xbp-ask-btns button.is-go {
+  background: #ff5a6e;
+  color: #ffffff;
+}
+@keyframes xbp-up {
+  0% {
+    transform: translateY(30px);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes xbp-beat {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: scale(1.04);
+  }
+  20% {
+    transform: none;
+  }
+}
+
+/* マーク演習（E03）: 画面の下の一言 */
+.xbp-leave {
+  text-align: center;
+  font-size: 10px;
+  color: #6f93ab;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xbp-toll,
+  .xbp-bub,
+  .xbp-ask-box,
+  .xbp-ask-in {
+    animation: none;
+  }
+}

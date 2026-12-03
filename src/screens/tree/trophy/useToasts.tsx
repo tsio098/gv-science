@@ -9,6 +9,7 @@ import { xmasSfx, type XmasNote } from '../event/xmas/xmasSfx';
 import * as XT from '../event/xmas/xmasToastSeq';
 import { toastSpeed } from './labSpeed';
 import { ToastLayer } from './TrophyToast';
+import { XmasWinScene } from './XmasToast';
 import { mergeToasts, pickToast, toastMs, type ToastItem, type ToastPick } from './toastQueue';
 
 const OUT_MS = 320;
@@ -58,17 +59,34 @@ export function sfxFor(t: ToastItem): SfxName {
   }
 }
 
-/** クリスマスの通知の曲（ボード R02・B01 の T）。無ければ null → sfxFor の音 */
+/** 節目の数（キー xmas_ms:25）→ A06-1 の曲（先生が節目を変えても近い方の曲）*/
+const msSeq = (t: ToastItem): XmasNote[] | null => {
+  const m = /xmas_ms:(\d+)/.exec(t.xmas?.seenKey ?? t.key);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n <= 10 ? XT.toastMs10 : n <= 25 ? XT.toastMs25 : n <= 50 ? XT.toastMs50 : XT.toastMs80;
+};
+
+/** クリスマスの通知の曲（ボード R02・A06・B01 の T）。無ければ null → sfxFor の音 */
 export function xmasToastSeqFor(t: ToastItem): XmasNote[] | null {
   if (t.kind === 'xmasTrophy') return t.grade === 'F' ? XT.toastFirst : t.grade === 'Z' ? XT.toastOops : t.xmas?.stamp === 'SECRET' ? XT.toastSecret : XT.toastEvent;
-  if (t.kind === 'xmasNote') return t.xmas?.icon === 'ticket' ? XT.toastPresent : t.xmas?.icon === 'star' && t.xmas.stamp === '100%' ? XT.toastFull : t.xmas?.icon === 'boss' ? XT.bossNotice : null;
+  if (t.kind === 'xmasNote') {
+    const i = t.xmas?.icon;
+    return i === 'ticket' ? XT.toastPresent : i === 'star' && t.xmas?.stamp === '100%' ? XT.toastFull : i === 'boss' ? XT.bossNotice : i === 'thread' ? XT.toastThread : i === 'star' ? msSeq(t) : null;
+  }
   return null;
 }
 function playToastSfx(t: ToastItem, speed: number) {
   const x = xmasToastSeqFor(t);
-  if (x) xmasSfx(x, (SFX_DELAY.news ?? 0.62) / speed);
+  // A06 の節目・THREAD は譜面の頭から（THREAD の「カチッ」= 通知が入るコマ 0.32 秒 − ボードの 0.1 秒）。ほかは 0.62 秒（R02 TIMING）
+  const d = x === XT.toastThread ? 0.22 : x && msSeq(t) === x ? 0.05 : (SFX_DELAY.news ?? 0.62);
+  if (x) xmasSfx(x, d / speed);
   else playSfx(sfxFor(t), speed);
 }
+
+/** 当選の通知（PRESENT）→ A07-6 の当選の場面を出す。通知の曲（約 4.2 秒）が終わってから */
+const isXmasWin = (t: ToastItem) => t.kind === 'xmasNote' && t.xmas?.icon === 'ticket';
+const WIN_AFTER_MS = 4200;
 
 function useWideToast() {
   const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.innerWidth >= IPAD_MIN_W);
@@ -107,6 +125,19 @@ export function useToasts({
   const [cur, setCur] = useState<(ToastPick & { n: number }) | null>(null);
   const [out, setOut] = useState(false);
   const shown = useRef(new Set<string>());
+  const [win, setWin] = useState<ToastItem | null>(null);
+  const winTimer = useRef(0);
+  const startWin = useCallback((item: ToastItem) => {
+    window.clearTimeout(winTimer.current);
+    if (isXmasWin(item)) winTimer.current = window.setTimeout(() => setWin(item), WIN_AFTER_MS / toastSpeed());
+  }, []);
+  useEffect(() => () => window.clearTimeout(winTimer.current), []);
+  // 出題・演出が始まったら出さない（場面は消す）
+  useEffect(() => {
+    if (!paused) return;
+    window.clearTimeout(winTimer.current);
+    setWin(null);
+  }, [paused]);
   const seq = useRef(0);
   const wide = useWideToast();
   const cb = useRef({ onShown, onOpenTrophy, onOpenTickets, onOpenEvent, onOpenBottle, onOpenXmas });
@@ -128,7 +159,8 @@ export function useToasts({
     setCur({ ...pick, n: ++seq.current });
     cb.current.onShown?.(pick.consumed);
     playToastSfx(pick.item, toastSpeed());
-  }, [cur, paused, queue]);
+    startWin(pick.item);
+  }, [cur, paused, queue, startWin]);
 
   // 出題・演出・読み込みが始まったら今の通知を下げ、キューの先頭に戻す（見せないまま消さない・2026-10-19 レビューで修正）
   // 閉じる途中（タップ・スワイプ・表示時間切れで畳んでいる 320ms の間）の通知は戻さず、そのまま閉じ切る
@@ -176,7 +208,8 @@ export function useToasts({
     setOut(false);
     setCur({ item: { ...item, replay: true }, more: 0, peek: null, consumed: [], rest: [], n: ++seq.current });
     playToastSfx(item, toastSpeed());
-  }, []);
+    startWin(item);
+  }, [startWin]);
 
   const tap = useCallback(() => {
     if (!cur || out) return;
@@ -187,7 +220,11 @@ export function useToasts({
     if (cur.item.bottle) cb.current.onOpenBottle?.(cur.item.bottle.open);
     // 演出の確認の見本は open を外してある（タップで移動しない）
     else if (cur.item.kind === 'xmasNote') {
-      if (cur.item.xmas?.open !== undefined) cb.current.onOpenXmas?.(cur.item.xmas.open);
+      if (cur.item.xmas?.open !== undefined) {
+        // 通知からチケットへ移ったら当選の場面は出さない
+        window.clearTimeout(winTimer.current);
+        cb.current.onOpenXmas?.(cur.item.xmas.open);
+      }
     }
     else if (cur.item.kind === 'evClear' && cur.item.ev) cb.current.onOpenEvent?.(cur.item.ev.subject);
     else if (!cur.peek && cur.item.trophy) cb.current.onOpenTrophy?.(cur.item.trophy);
@@ -195,9 +232,22 @@ export function useToasts({
     close();
   }, [cur, out, close]);
 
-  const layer = cur && !paused ? (
+  const toast = cur && !paused ? (
     <ToastLayer key={cur.n} item={cur.item} more={cur.more} peek={cur.peek} wide={wide} out={out} onTap={tap} onSwipe={close} />
   ) : null;
+  const layer = win && !paused ? (
+    <>
+      <XmasWinScene
+        item={win}
+        onClose={(open) => {
+          setWin(null);
+          // 演出の確認の見本（open を外してある）は移動しない
+          if (open && win.xmas?.open === 'tickets') cb.current.onOpenXmas?.('tickets');
+        }}
+      />
+      {toast}
+    </>
+  ) : toast;
 
   return { layer, push, replay };
 }

@@ -61,6 +61,44 @@ export function PxOrnament({ color, size = 12, style }: { color: string; size?: 
   );
 }
 
+/** はじめての灯り（E12 3 FIRST LIGHT: 白金の 4×5 ドット・ふつうより 1 まわり大きい）。枠の左上（9×12 の電球）からの位置 */
+export const FIRST_C = '#FFF6DA';
+export function FirstShape({ filter }: { filter?: string }) {
+  return (
+    <svg viewBox="0 0 4 5" width="12" height="15" shapeRendering="crispEdges" aria-hidden="true" style={{ position: 'absolute', left: -1, top: -2, filter: `${filter ?? ''} drop-shadow(0 0 3px #FFE9A0)` }}>
+      <path fill="#D9C27A" d="M1 0h2v1H1z" />
+      <path fill={FIRST_C} d="M0 1h4v4H0z" />
+      <path fill="#FFFFFF" d="M0 1h1v1H0zM1 2h1v1H1z" />
+      <path fill="#E8C870" d="M3 3h1v2H3zM2 4h1v1H2z" />
+    </svg>
+  );
+}
+
+/** 色違い（E12 4 RARE: ヒトデ・クラゲ・貝の 3 種・色は飾った人の色）。形で見分ける（止まっても見える）*/
+export function RareShape({ rare, color, filter }: { rare: 's' | 'j' | 'c'; color: string; filter?: string }) {
+  const st = (left: number, top: number): CSSProperties => ({ position: 'absolute', left, top, filter });
+  if (rare === 's')
+    return (
+      <svg viewBox="0 0 5 5" width="15" height="15" shapeRendering="crispEdges" aria-hidden="true" style={st(-3, -1)}>
+        <path fill={color} d="M2 0h1v1H2zM1 1h3v1H1zM0 2h5v1H0zM1 3h1v1H1zM3 3h1v1H3zM0 4h1v1H0zM4 4h1v1H4z" />
+        <path fill="#FFFFFF" fillOpacity=".8" d="M2 1h1v1H2z" />
+      </svg>
+    );
+  if (rare === 'j')
+    return (
+      <svg viewBox="0 0 5 6" width="15" height="18" shapeRendering="crispEdges" aria-hidden="true" style={st(-3, -2)}>
+        <path fill={color} d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v1H4zM0 2h5v1H0zM0 3h1v1H0zM2 3h1v1H2zM4 3h1v1H4zM1 4h1v1H1zM3 4h1v1H3zM0 5h1v1H0zM2 5h1v1H2zM4 5h1v1H4z" />
+        <path fill="#FFFFFF" fillOpacity=".75" d="M1 1h3v1H1z" />
+      </svg>
+    );
+  return (
+    <svg viewBox="0 0 5 4" width="15" height="12" shapeRendering="crispEdges" aria-hidden="true" style={st(-3, 0)}>
+      <path fill={color} d="M1 0h3v1H1zM0 1h1v1H0zM2 1h2v1H2zM0 2h1v1H0zM2 2h2v1H2zM2 3h1v1H2z" />
+      <path fill="#FFFFFF" fillOpacity=".6" d="M1 1h1v1H1zM4 1h1v1H4zM1 2h1v1H1zM4 2h1v1H4z" />
+    </svg>
+  );
+}
+
 /** 鐘（7×8 ドット・E01 の「飾り」）*/
 export function PxBell({ size = 42, style }: { size?: number; style?: CSSProperties }) {
   return (

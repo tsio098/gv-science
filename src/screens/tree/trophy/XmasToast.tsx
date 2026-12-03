@@ -1,26 +1,32 @@
 /**
  * クリスマス「LET THERE BE LIGHT」の通知（ボード R02・E01 のトースト・A05・A06・B01・P02・L02）。
- *   xmasTrophy = クリスマスのトロフィー（EVENT TROPHY / SECRET TROPHY / FIRST CLEAR!! / OOPS...・+n PT・札 SECRET / 1ST / 79%）
+ *   xmasTrophy = クリスマスのトロフィー（EVENT TROPHY / FIRST CLEAR!! / OOPS...・+n PT・札 SECRET / 1ST / 79%）
  *   xmasNote   = 塾全体の出来事（MILESTONE・LET THERE BE LIGHT・BELLS・UNLOCK・A SIGN・BOSS CLEAR!・PRESENT・THANK YOU・LIVE・THREAD）
  * 枠は R02（4px のグラデの縁・左 50px のアイコン・上に小さな英字のクローム・本文 13px を文節で折り返す・下に点線）。
  * 骨組みと動き（光の線 → ブロックで描く → 閃光 → スタンプ・止まっても .is-done で最後の状態）はトロフィーの通知と同じクラス（tree-trophy.css）。
+ * R02 の 6 種（EVENT・SECRET・FIRST・OOPS・100%・PRESENT）は種類ごとの飾り（光の筋・泡・サンタ・粒・傾き・星とバー・箱）を xn-a で足す
+ * （tree-xmas-notice.css・基底の形 = 最後の形）。当選の場面（A07-6）は XmasWinScene。
  * xmas/ の部品（場面のデータ）を本体のチャンクに入れないよう、小さな絵はここに持つ
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { toastSpeed } from './labSpeed';
 import { toastWidth, type ToastItem } from './toastQueue';
 import { TrophyIcon, XMAS_TROPHY_IMG } from './TrophyIcon';
+import { XmasTicketArt, xmasVariant } from '../XmasTicketArt';
+import { xmasSfx } from '../event/xmas/xmasSfx';
+import { lotteryWin } from '../event/xmas/xmasToastSeq';
 import '../../../styles/tree-xmas-notice.css';
 
 const GOLD = 'linear-gradient(180deg,#FFFFFF 0%,#FFF7D6 30%,#FFD86B 52%,#B07A1E 52%,#F2B83A 74%,#FFF0B0 100%)';
-const RED = 'linear-gradient(180deg,#FFFFFF 0%,#FFE0E4 30%,#FF6B7D 52%,#9E1F33 52%,#D8394E 74%,#FFC2CB 100%)';
 const TIN = 'linear-gradient(180deg,#FFFFFF 0%,#E4E8D8 30%,#A9B09A 52%,#4C523F 52%,#6E7560 72%,#C7CDB5 100%)';
+const SANTA_IMG = '/tree/brand/ev/xmas/character.png';
+const STAR_IMG = '/tree/brand/ev/xmas/topper_star.png';
 
 /** 9×9 の星 */
-function Star({ size = 30 }: { size?: number }) {
+function Star({ size = 30, c = '#FFD86B' }: { size?: number; c?: string }) {
   return (
     <svg viewBox="0 0 9 9" width={size} height={size} shapeRendering="crispEdges" aria-hidden="true">
-      <path fill="#FFD86B" d="M4 0h1v2H4zM4 7h1v2H4zM0 4h2v1H0zM7 4h2v1H7zM3 2h3v5H3zM2 3h5v3H2z" />
+      <path fill={c} d="M4 0h1v2H4zM4 7h1v2H4zM0 4h2v1H0zM7 4h2v1H7zM3 2h3v5H3zM2 3h5v3H2z" />
       <path fill="#FFFFFF" d="M4 3h1v3H4zM3 4h3v1H3z" />
     </svg>
   );
@@ -35,7 +41,7 @@ function Bell() {
     </svg>
   );
 }
-/** 10×10 のプレゼントの箱（箱・贈り物・チケット）*/
+/** 10×10 のプレゼントの箱（箱・贈り物）*/
 function Present({ c = '#FF3B53' }: { c?: string }) {
   return (
     <svg viewBox="0 0 10 10" width="30" height="30" shapeRendering="crispEdges" aria-hidden="true">
@@ -55,26 +61,29 @@ function Door() {
     </svg>
   );
 }
-/** 光の糸（点線と 2 つの灯り）*/
+/** 光の糸（A06-8・12×4 を 40×13）: 点線が伸びて真ん中の白い点が灯る */
 function Thread() {
   return (
-    <svg viewBox="0 0 12 6" width="36" height="18" shapeRendering="crispEdges" aria-hidden="true">
-      <path fill="#9FE6F2" d="M0 2h2v2H0zM10 2h2v2H10z" />
-      <path fill="#FFF3C4" d="M3 3h1v1H3zM5 2h1v1H5zM7 3h1v1H7zM9 2h1v1H9z" />
+    <svg viewBox="0 0 12 4" width="40" height="13" shapeRendering="crispEdges" aria-hidden="true" style={{ overflow: 'visible' }}>
+      <path fill="#54A6A7" d="M0 1h2v2H0z" />
+      <path fill="#AA99B9" d="M10 1h2v2H10z" />
+      <path className="xn-a xn-tgrow" fill="#FFF3C4" d="M2 2h1v1H2zM4 2h1v1H4zM7 2h1v1H7zM9 2h1v1H9z" />
+      <path className="xn-a xn-tpop" fill="#FFFFFF" d="M5 1h2v2H5z" />
     </svg>
   );
 }
+/** サンタ（58×54・左向きの絵を右向きに）*/
+const SantaImg = ({ w = 58, h = 54 }: { w?: number; h?: number }) => <img className="xn-santa-img" src={SANTA_IMG} alt="" width={w} height={h} />;
 
 const ICON: Record<string, () => JSX.Element> = {
   star: () => <Star />,
   bell: () => <Bell />,
   box: () => <Present c="#3D74B8" />,
   gift: () => <Present />,
-  ticket: () => <Present />,
   door: () => <Door />,
   boss: () => <Star size={26} />,
   thread: () => <Thread />,
-  live: () => <Star />,
+  live: () => <SantaImg w={46} h={43} />,
 };
 
 /** 「|」で区切った文節（塊の間でだけ折り返す）*/
@@ -90,11 +99,40 @@ function Phr({ text }: { text: string }) {
   );
 }
 
+/** R02 の 6 種 */
+type Fx = 'ev' | 'se' | 'fi' | 'oo' | 'li' | 'pr';
+const fxOf = (t: ToastItem): Fx | null => {
+  if (t.kind === 'xmasTrophy') return t.grade === 'F' ? 'fi' : t.grade === 'Z' ? 'oo' : t.xmas?.stamp === 'SECRET' ? 'se' : 'ev';
+  if (t.kind === 'xmasNote') return t.xmas?.icon === 'ticket' ? 'pr' : t.xmas?.icon === 'star' && t.xmas.stamp === '100%' ? 'li' : null;
+  return null;
+};
+/** 種類ごとの色（ボード R02 の値のまま）。beam = 光の線の上の位置と影・timer = 残り時間の点線の 2 色と長さ */
+const FX: Record<Fx, { frame: string; body: string; glow: string; beamTop: number; beamBg: string; beamSh: string; well: string; sheen: string | null; flash: string; timer: [string, string, string]; sub: string; pt: string }> = {
+  ev: { frame: 'linear-gradient(120deg,#55BDCE 0%,#9FE6F2 35%,#FFD86B 70%,#F2B83A 100%)', body: 'linear-gradient(180deg,#0B2A4C,#040B1A)', glow: '0 0 12px rgba(85,189,206,.5)', beamTop: 32, beamBg: '#FFFFFF', beamSh: '0 0 8px #55BDCE,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,216,107,.4),#040B1A 72%)', sheen: 'rgba(216,250,255,.8)', flash: '#D8FAFF', timer: ['#55BDCE', '#FFD86B', '4.5s steps(9)'], sub: '#C4DDEC', pt: '#FFD86B' },
+  se: { frame: 'linear-gradient(120deg,#F57AAF 0%,#B441F1 35%,#55BDCE 70%,#FFD86B 100%)', body: 'linear-gradient(180deg,#1A1846,#040B1A)', glow: '0 0 12px rgba(245,122,175,.5)', beamTop: 36, beamBg: '#FFFFFF', beamSh: '0 0 8px #F57AAF,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(245,122,175,.38),#040B1A 72%)', sheen: 'rgba(255,214,236,.75)', flash: '#FFE6F2', timer: ['#F57AAF', '#55BDCE', '6s steps(12)'], sub: '#C4DDEC', pt: '#FFD86B' },
+  fi: { frame: 'linear-gradient(90deg,#FFD86B 0 14px,#FF5A6E 14px calc(100% - 14px),#FFD86B calc(100% - 14px))', body: 'linear-gradient(180deg,#3A0A18,#14040A)', glow: '0 0 14px rgba(255,90,110,.5)', beamTop: 32, beamBg: '#FFFFFF', beamSh: '0 0 8px #FF5A6E,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,90,110,.4),#14040A 72%)', sheen: 'rgba(255,240,176,.8)', flash: '#FFF0D6', timer: ['#FF5A6E', '#FFD86B', '7s steps(14)'], sub: '#FFD6DC', pt: '#FFD86B' },
+  oo: { frame: 'linear-gradient(120deg,#C7CDB5 0%,#A9B09A 40%,#6E7560 100%)', body: 'linear-gradient(180deg,#1E2420,#0A0D0B)', glow: '0 0 10px rgba(169,176,154,.35)', beamTop: 32, beamBg: '#E4E8D8', beamSh: '0 0 6px #A9B09A', well: 'radial-gradient(circle,rgba(169,176,154,.3),#0A0D0B 72%)', sheen: null, flash: '#C7CDB5', timer: ['#A9B09A', '#6E7560', '4.5s steps(9)'], sub: '#C7CDB5', pt: '#A9B09A' },
+  li: { frame: 'linear-gradient(120deg,#FFF0B0 0%,#FFD86B 35%,#9FE6F2 70%,#55BDCE 100%)', body: 'linear-gradient(180deg,#0B2A4C,#040B1A)', glow: '0 0 16px rgba(255,216,107,.55)', beamTop: 38, beamBg: '#FFFFFF', beamSh: '0 0 8px #FFD86B,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,236,170,.5),#040B1A 72%)', sheen: 'rgba(255,240,176,.85)', flash: '#FFF7D6', timer: ['#FFD86B', '#9FE6F2', '7s steps(14)'], sub: '#FFF0B0', pt: '#FFFFFF' },
+  pr: { frame: 'linear-gradient(120deg,#FFD86B 0%,#FFF0B0 30%,#F57AAF 65%,#55BDCE 100%)', body: 'linear-gradient(180deg,#0B2A4C,#040B1A)', glow: '0 0 12px rgba(255,216,107,.45)', beamTop: 36, beamBg: '#FFFFFF', beamSh: '0 0 8px #FFD86B,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,216,107,.42),#040B1A 72%)', sheen: 'rgba(255,240,176,.8)', flash: '#FFF7D6', timer: ['#FFD86B', '#F57AAF', '7s steps(14)'], sub: '#C4DDEC', pt: '#FFFFFF' },
+};
+/** 泡 [left, top, 小さい, 遅れ秒]（R02 の座標・通知の左上から）。右側の泡は通知の幅 w から */
+const BUBS: Record<Fx, (w: number) => [number, number, boolean, number][]> = {
+  ev: () => [[26, 16, false, 1.02], [40, 12, true, 1.18], [52, 18, false, 1.34]],
+  se: (w) => [[w, 20, false, 0.8], [w + 30, 14, true, 0.95], [w + 16, 24, false, 1.1], [26, 16, true, 1.7]],
+  fi: () => [[22, 16, false, 1.3], [36, 10, true, 1.42], [50, 18, false, 1.55], [30, 22, true, 1.7]],
+  oo: () => [[46, 14, false, 1.5]],
+  li: () => [[24, 14, false, 2.25], [38, 10, true, 2.4], [52, 16, false, 2.55]],
+  pr: () => [],
+};
+/** PRESENT の金のきらめき [left, top, 遅れ秒] */
+const SPARKS: [number, number, number][] = [[14, 8, 1.7], [58, 12, 1.82], [10, 52, 1.76], [62, 56, 1.9]];
+
 export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { item: ToastItem; more?: number; wide: boolean; out?: boolean; onTap: () => void }) {
   const w = toastWidth(item, wide);
   const slotRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLButtonElement>(null);
   const [done, setDone] = useState(false);
+  const fx = fxOf(item);
   useLayoutEffect(() => {
     const sp = toastSpeed();
     if (sp === 1) return;
@@ -104,82 +142,228 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
       /* 古い端末は通常の速さ */
     }
   }, [out]);
-  // 入場の保険（トロフィーの通知と同じ）: 1.5 秒で描き終わっていなければ最後の状態に・3.6 秒でも
+  // 入場の保険（トロフィーの通知と同じ）: 1.5 秒で描き終わっていなければ最後の状態に・3.6 秒でも（PRESENT は 12/26 の札が 3.62 秒なので 4.1 秒）
   useEffect(() => {
     const sp = toastSpeed();
     const check = window.setTimeout(() => {
       const el = ref.current;
       if (el && /100%/.test(getComputedStyle(el).clipPath || '')) setDone(true);
     }, 1500 / sp);
-    const t = window.setTimeout(() => setDone(true), 3600 / sp);
+    const t = window.setTimeout(() => setDone(true), (fx === 'pr' ? 4100 : 3600) / sp);
     return () => {
       window.clearTimeout(check);
       window.clearTimeout(t);
     };
-  }, []);
+  }, [fx]);
 
   const x = item.xmas;
   const trophy = item.kind === 'xmasTrophy';
-  const oops = trophy && item.grade === 'Z';
-  const first = trophy && item.grade === 'F';
-  const tone = oops ? 'tin' : first || x?.icon === 'ticket' || x?.icon === 'gift' ? 'red' : x?.icon === 'thread' || x?.icon === 'live' || x?.stamp === 'SECRET' ? 'sea' : 'gold';
-  const frame =
-    tone === 'tin'
-      ? 'linear-gradient(120deg,#E4E8D8 0%,#A9B09A 40%,#6E7560 70%,#4C523F 100%)'
-      : tone === 'red'
-        ? 'linear-gradient(120deg,#FFD86B 0%,#FF6B7D 40%,#D8394E 70%,#7A1424 100%)'
-        : 'linear-gradient(120deg,#55BDCE 0%,#9FE6F2 35%,#FFD86B 70%,#F2B83A 100%)';
-  const chrome = tone === 'tin' ? TIN : tone === 'red' ? RED : GOLD;
-  const glowC = tone === 'tin' ? 'rgba(169,176,154,.3)' : tone === 'red' ? 'rgba(255,107,125,.45)' : 'rgba(85,189,206,.5)';
+  const oops = fx === 'oo';
+  // R02 の 6 種以外（A05・A06・E01 の出来事）: 赤 = 贈り物・ライブ（ボード A05・A06-10）・水色 = 光の糸・ほかは金
+  const tone = x?.icon === 'gift' || x?.icon === 'live' ? 'red' : x?.icon === 'thread' ? 'sea' : 'gold';
+  const f = fx ? FX[fx] : null;
+  const frame = f
+    ? f.frame
+    : tone === 'red'
+      ? 'linear-gradient(120deg,#FF3B53 0%,#FF8A98 35%,#FFD86B 70%,#F2B83A 100%)'
+      : 'linear-gradient(120deg,#55BDCE 0%,#9FE6F2 35%,#FFD86B 70%,#F2B83A 100%)';
+  const glow = f ? f.glow : tone === 'red' ? '0 0 12px rgba(255,59,83,.45)' : '0 0 12px rgba(85,189,206,.5)';
+  const timer = f ? f.timer : ['#55BDCE', '#FFD86B', ''];
   const tap = item.xmas?.open === 'tickets' ? 'タップでチケット' : trophy ? 'タップで詳細' : 'タップでツリー';
   const aria = `${item.head}。${item.main.replace(/\|/g, '')}。${item.sub ?? ''}。${tap}`;
-  const Icon = x && x.icon !== 'trophy' ? ICON[x.icon] : null;
+  const Icon = x && x.icon !== 'trophy' && x.icon !== 'ticket' ? ICON[x.icon] : null;
+  const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
+
+  // アイコン（R02 の 6 種は中の絵が動く・ほかは枠ごと落ちる）
+  const icon =
+    fx === 'li' ? (
+      <>
+        <span className="xn-a xn-rays" aria-hidden="true" />
+        <img className="xn-a xn-star" src={STAR_IMG} alt="" width={37} height={39} />
+      </>
+    ) : fx === 'pr' ? (
+      <span className="tt-pop xn-box" style={delay(1.22)}>
+        <svg viewBox="0 0 12 7" width="36" height="21" shapeRendering="crispEdges" aria-hidden="true" style={{ position: 'absolute', left: 3, top: 15 }}>
+          <path fill="#06121A" d="M0 0h12v7H0z" />
+          <path fill="#FF5A6E" d="M1 0h10v6H1z" />
+          <path fill="#FFB0BC" d="M1 0h1v5H1z" />
+          <path fill="#B3203E" d="M1 5h10v1H1z" />
+          <path fill="#FFD86B" d="M5 0h2v6H5z" />
+        </svg>
+        <svg className="xn-a xn-lid" viewBox="0 0 14 6" width="42" height="18" shapeRendering="crispEdges" aria-hidden="true">
+          <path fill="#FFD86B" d="M3 0h3v2H3zM8 0h3v2H8z" />
+          <path fill="#06121A" d="M4 1h1v1H4zM9 1h1v1H9z" />
+          <path fill="#06121A" d="M0 2h14v4H0z" />
+          <path fill="#FF5A6E" d="M1 3h12v2H1z" />
+          <path fill="#FFD6DC" d="M1 3h12v1H1z" />
+          <path fill="#FFD86B" d="M6 2h2v3H6z" />
+        </svg>
+      </span>
+    ) : fx === 'oo' ? (
+      <span className="xn-a xn-tilt">
+        <TrophyIcon grade="Z" size={34} />
+      </span>
+    ) : fx ? (
+      <span className="tt-pop" style={fx === 'se' ? delay(1.3) : undefined}>
+        {item.grade === 'E' ? (
+          <img src={XMAS_TROPHY_IMG} alt="" width={44} height={40} style={{ display: 'block', imageRendering: 'pixelated', objectFit: 'contain' }} />
+        ) : (
+          <TrophyIcon grade={item.grade ?? 'B'} size={34} />
+        )}
+      </span>
+    ) : x?.icon === 'star' && /xmas_ms:/.test(x.seenKey ?? item.key) ? (
+      // 節目の星は水色（A06-1）
+      <Star c="#9FE6F2" />
+    ) : Icon ? (
+      <Icon />
+    ) : (
+      <Star />
+    );
 
   return (
     <div ref={slotRef} className={`tt-slot ev-tslot xn-slot${done ? ' is-done' : ''}${out ? ' is-out' : ''}`} style={{ width: w + 14 }}>
-      <span className="tt-beamline tt-beam" aria-hidden="true" style={{ top: 31, width: w, boxShadow: '0 0 8px #9FE6F2,0 0 2px #FFFFFF' }} />
-      <button ref={ref} type="button" className="tt-toast tt-in is-ev" style={{ width: w, filter: `drop-shadow(4px 4px 0 #02101E) drop-shadow(0 0 12px ${glowC})` }} aria-label={aria} onClick={onTap}>
-        <span className="tt-frame tt-px" style={{ background: frame, padding: 4 }}>
-          <span className="tt-body tt-px" style={{ background: 'linear-gradient(180deg,#0B2A4C,#040B1A)', padding: '8px 10px 11px 8px', gap: 10 }}>
-            <span className="tt-well tt-px2 tt-pop xn-well" style={{ width: 50, height: 50, background: 'radial-gradient(circle,rgba(255,216,107,.4),#040B1A 72%)' }}>
-              {Icon ? (
-                <Icon />
-              ) : item.grade === 'E' ? (
-                <img src={XMAS_TROPHY_IMG} alt="" width={44} height={40} style={{ display: 'block', imageRendering: 'pixelated', objectFit: 'contain' }} />
-              ) : (
-                <TrophyIcon grade={item.grade ?? 'B'} size={34} style={oops ? { transform: 'rotate(-14deg)' } : undefined} />
-              )}
+      <span className="tt-beamline tt-beam" aria-hidden="true" style={{ top: f ? f.beamTop : 31, width: w, background: f?.beamBg, boxShadow: f ? f.beamSh : '0 0 8px #9FE6F2,0 0 2px #FFFFFF' }} />
+      <button ref={ref} type="button" className="tt-toast tt-in is-ev" style={{ width: w, filter: `drop-shadow(4px 4px 0 #02101E) drop-shadow(${glow})` }} aria-label={aria} onClick={onTap}>
+        <span className={`tt-frame tt-px${fx === 'fi' ? ' xn-a xn-shake' : ''}`} style={{ background: frame, padding: 4 }}>
+          <span className="tt-body tt-px" style={{ background: f ? f.body : 'linear-gradient(180deg,#0B2A4C,#040B1A)', padding: '8px 10px 11px 8px', gap: 10 }}>
+            <span className={`tt-well tt-px2 xn-well${fx ? '' : ' tt-pop'}`} style={{ width: 50, height: 50, background: f ? f.well : 'radial-gradient(circle,rgba(255,216,107,.4),#040B1A 72%)' }}>
+              {icon}
             </span>
             <span className="tt-text" style={{ gap: 5 }}>
-              <span className="tt-arc tt-chrome tt-head" style={{ backgroundImage: chrome, fontSize: 7, lineHeight: 1 }}>
+              <span className="tt-arc tt-chrome tt-head" style={{ backgroundImage: oops ? TIN : GOLD, fontSize: fx === 'pr' ? 8 : 7, lineHeight: 1 }}>
                 {item.head}
               </span>
-              <span className="tt-dot xn-main">
-                <Phr text={item.main} />
-              </span>
-              <span className="tt-row">
-                {item.sub && <span className="tt-dot xn-sub">{item.sub}</span>}
+              {fx === 'se' ? (
+                // 隠し: 名前は「???」のまま → サンタのランタンで照らされて打ち出す（R02-2）
+                <span className="xn-snamebox">
+                  <span className="tt-dot xn-main xn-a xn-sname">
+                    <Phr text={item.main} />
+                  </span>
+                  <span className="tt-arc xn-a xn-sq" aria-hidden="true">
+                    ???
+                  </span>
+                </span>
+              ) : (
+                <span className={`tt-dot xn-main${fx ? ' xn-a xn-name' : ''}`}>
+                  <Phr text={item.main} />
+                </span>
+              )}
+              <span className={`tt-row${fx ? ' xn-a xn-name' : ''}`}>
+                {item.sub && (
+                  <span className="tt-dot xn-sub" style={f ? { color: f.sub } : undefined}>
+                    {item.sub}
+                  </span>
+                )}
                 {more > 0 && <span className="tt-arc tt-more">ほか {more} 件</span>}
                 {item.pt != null ? (
-                  <span className="tt-arc tt-pt">+{item.pt}PT</span>
+                  <span className="tt-arc tt-pt" style={f ? { color: f.pt } : undefined}>
+                    +{item.pt}PT
+                  </span>
                 ) : item.xmas?.open !== undefined ? (
                   <span className="tt-arc tt-pt">TAP ▶</span>
                 ) : null}
               </span>
+              {fx === 'li' && (
+                // 8 段のバーがメロディの 8 音で満ちる（R02-5）
+                <span className="xn-lbar" aria-hidden="true">
+                  <span className="xn-a xn-lbar-in" />
+                </span>
+              )}
             </span>
             <span className="tt-scan" />
-            <span className="tt-flashbox tt-flash" />
+            {f?.sheen && <span className="xn-a xn-sheen" aria-hidden="true" style={{ width: fx === 'li' ? 40 : 34, background: `linear-gradient(90deg,rgba(0,0,0,0),${f.sheen},rgba(0,0,0,0))` }} />}
+            <span className="tt-flashbox tt-flash" style={f ? { background: f.flash } : undefined} />
             <span className="tt-timerbox">
-              <span className="tt-timer ev-timer" style={{ background: 'repeating-linear-gradient(90deg,#55BDCE 0 8px,rgba(0,0,0,0) 8px 10px,#FFD86B 10px 18px,rgba(0,0,0,0) 18px 20px)' }} />
+              <span
+                className="tt-timer ev-timer"
+                style={{
+                  background: `repeating-linear-gradient(90deg,${timer[0]} 0 8px,rgba(0,0,0,0) 8px 10px,${timer[1]} 10px 18px,rgba(0,0,0,0) 18px 20px)`,
+                  animation: timer[2] ? `ttTimer ${timer[2]} .7s both` : undefined,
+                }}
+              />
             </span>
           </span>
         </span>
+        {fx === 'fi' && <span className="tt-burst xn-burst" aria-hidden="true" />}
+        {fx === 'se' && (
+          <>
+            <span className="xn-a xn-lbeam" aria-hidden="true" style={{ width: w - 60 }} />
+            <span className="xn-santa xn-a xn-sdown" aria-hidden="true" style={{ left: w - 8 }}>
+              <span className="xn-a xn-sglow" />
+              <SantaImg />
+            </span>
+          </>
+        )}
+        {fx === 'pr' && (
+          <>
+            {SPARKS.map(([l, t, d], i) => (
+              <span key={i} className="xn-a xn-spark" aria-hidden="true" style={{ left: l, top: t, ...delay(d) }} />
+            ))}
+            <span className="xn-santa xn-a xn-swalk" aria-hidden="true" style={{ left: w - 8 }}>
+              <span className="xn-a xn-sglow" style={delay(1.22)} />
+              <span className="xn-a xn-sbob">
+                <SantaImg />
+              </span>
+            </span>
+          </>
+        )}
+        {fx &&
+          BUBS[fx](w).map(([l, t, s, d], i) => (
+            <span key={i} className={`xn-a xn-bub${s ? ' is-s' : ''}${fx === 'oo' ? ' is-slow' : ''}`} aria-hidden="true" style={{ left: l, top: t, ...delay(d) }} />
+          ))}
         {x?.stamp && (
-          <span className={`tt-stamp1 tt-arc tt-stamp xn-stamp is-${tone}`} aria-hidden="true">
+          <span className={`tt-stamp1 tt-arc tt-stamp xn-stamp is-${fx ?? tone}`} aria-hidden="true">
             {x.stamp}
           </span>
         )}
       </button>
+    </div>
+  );
+}
+
+const TICKET_NAME = ['', '星', 'ベル', 'ヒイラギ', 'キャンドル', '靴下', 'トナカイ', '雪だるま', 'プレゼントの箱', 'サンタの錨'];
+
+/**
+ * 当選の場面（ボード A07-6・L02-1）: PRESENT の通知の曲のあと、暗くした上にチケットが下から回りながら上がり、光がひと筋走る・サンタが歩いて来る。
+ * 「チケットを見る」でチケット画面・外をタップで閉じる。2 秒で最後の形に（LIFF で凍っても見える）
+ */
+export function XmasWinScene({ item, onClose }: { item: ToastItem; onClose: (open: boolean) => void }) {
+  const [done, setDone] = useState(false);
+  const v = xmasVariant((item as ToastItem & { xmasVariant?: number | null }).xmasVariant);
+  useEffect(() => {
+    xmasSfx(lotteryWin, 0.05);
+    const t = window.setTimeout(() => setDone(true), 2000 / toastSpeed());
+    return () => window.clearTimeout(t);
+  }, []);
+  return (
+    <div className={`xn-win${done ? ' is-done' : ''}`} role="dialog" aria-label="サンタさんからのプレゼント（チケットが当たった）" onClick={() => onClose(false)}>
+      <div className="xn-win-col">
+        <span className="xn-win-scale">
+          <span className="xn-a xn-tup">
+            <span className="xn-tkt">
+              <span className="xn-tkt-in">
+                <span className="tt-arc xn-tkt-no">No.{v}</span>
+                <XmasTicketArt variant={v} size={54} className="xn-tkt-art" />
+                <span className="xn-tkt-name">{TICKET_NAME[v]}</span>
+                <span className="xn-a xn-tsweep" aria-hidden="true" />
+              </span>
+            </span>
+          </span>
+        </span>
+        <button
+          type="button"
+          className="xn-win-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose(true);
+          }}
+        >
+          チケットを見る
+        </button>
+      </div>
+      <span className="xn-a xn-wwalk" aria-hidden="true">
+        <SantaImg w={116} h={108} />
+      </span>
     </div>
   );
 }

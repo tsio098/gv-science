@@ -1,0 +1,36 @@
+/* クリスマスの結果画面（ボード E04・E13・P01・E09）。keyframes・秒数・steps() はボードの <style> のまま（名前だけ xmr- を付けた）。
+   止まっても最後の形が見える: 待ち時間の backwards 以外は基底状態＝最後の形。泡・輪だけは消えて終わる（飾り）*/
+@keyframes xmr-drawIn { from { clip-path: inset(0 100% 0 0); transform: translateX(-16px); } to { clip-path: inset(-30px -30px -30px -30px); transform: none; } }
+@keyframes xmr-stamp { 0% { transform: scale(2.6); opacity: 0; } 30% { opacity: 1; } 60% { transform: scale(0.9); } 100% { transform: none; opacity: 1; } }
+@keyframes xmr-bloom { 0% { transform: scale(0); opacity: 0; } 40% { transform: scale(1.8); opacity: 1; } 100% { transform: none; } }
+@keyframes xmr-ring { 0% { opacity: 1; transform: scale(0.2); } 100% { opacity: 0; transform: scale(2.6); } }
+@keyframes xmr-spark { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes xmr-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes xmr-slant { 0% { transform: rotate(-8deg) scale(2.2); opacity: 0; } 40% { transform: rotate(-8deg) scale(0.92); opacity: 1; } 100% { transform: rotate(-8deg); opacity: 1; } }
+@keyframes xmr-float { 0% { transform: translate(58px, 62px) scale(0.3); opacity: 0; } 15% { opacity: 1; } 45% { transform: translate(34px, 24px) scale(0.6); opacity: 1; } 75% { transform: translate(10px, 4px) scale(0.9); } 100% { transform: none; opacity: 1; } }
+@keyframes xmr-tilt { 0% { transform: translateY(-40px) rotate(0); } 35% { transform: translateY(0) rotate(0); } 55% { transform: rotate(-26deg); } 75% { transform: rotate(-8deg); } 100% { transform: rotate(-14deg); } }
+@keyframes xmr-bub { 0% { transform: translateY(0) scale(0.5); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(-70px) scale(1); opacity: 0; } }
+@keyframes xmr-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes xmr-wob { 0%, 100% { transform: none; } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+
+.xmr-in { animation: xmr-drawIn 0.3s steps(8) 0.05s backwards; }
+.xmr-in2 { animation: xmr-drawIn 0.3s steps(8) 0.45s backwards; }
+.xmr-in3 { animation: xmr-drawIn 0.3s steps(8) 0.6s backwards; }
+/* 数え上げ（0〜0.7 秒・JS）のあとに押す。数え上げ中も見えるよう backwards なし */
+.xmr-pct { display: inline-block; animation: xmr-stamp 0.4s steps(6) 0.75s; }
+.xmr-txt { animation: xmr-fade 0.2s steps(2) 1.1s backwards; }
+/* 以下の遅れはサンタの時刻 t（OOPS は 1.1 秒おそい）から JS が animation-delay で入れる */
+.xmr-glow { animation: xmr-bloom 0.5s steps(5) backwards; }
+.xmr-ring2 { position: absolute; left: 17px; top: 3px; width: 48px; height: 48px; border-radius: 50%; box-shadow: 0 0 0 3px #fff3c4, 0 0 18px #fff3c4; opacity: 0; pointer-events: none; animation: xmr-ring 0.7s steps(7) both; }
+.xmr-spark { position: absolute; width: 4px; height: 4px; background: #fff5c8; box-shadow: 0 0 6px #ffd86b; animation: xmr-spark 0.4s steps(1) 6 both; }
+.xmr-float { transform-origin: 41px 27px; animation: xmr-float 0.8s steps(8) backwards; }
+.xmr-tilt { position: absolute; overflow: visible; transform: rotate(-14deg); animation: xmr-tilt 1s steps(10) 0.9s backwards; }
+.xmr-bub { position: absolute; box-sizing: border-box; border: 1px solid #d8faff; background: rgba(159, 230, 242, 0.25); opacity: 0; animation: xmr-bub 1.2s steps(8) both; }
+.xmr-tag { position: absolute; padding: 5px 8px; color: #02101e; transform: rotate(-8deg); animation: xmr-slant 0.45s steps(6) backwards; }
+.xmr-bar { transform-origin: left; animation: xmr-grow 0.4s steps(4) 1.5s backwards; }
+.xmr-wob { display: block; animation: xmr-wob 0.6s steps(4) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .xmr-in, .xmr-in2, .xmr-in3, .xmr-pct, .xmr-txt, .xmr-glow, .xmr-ring2, .xmr-spark, .xmr-float,
+  .xmr-tilt, .xmr-bub, .xmr-tag, .xmr-bar, .xmr-wob { animation: none !important; }
+}

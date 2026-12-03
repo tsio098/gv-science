@@ -298,7 +298,8 @@ export function xmasTrophyToast(t: Pick<TrophyGet, 'subject' | 'id' | 'grade' | 
   const secret = XMAS_SECRET.has(t.id);
   return {
     key: `trophy:${t.subject}:${t.id}`, kind: 'xmasTrophy', grade: t.grade,
-    head: f ? 'FIRST CLEAR!!' : z ? 'OOPS...' : secret ? 'SECRET TROPHY' : 'EVENT TROPHY',
+    // 隠しも見出しは EVENT TROPHY（ボード R02-2・隠しと分かるのは SECRET の札とサンタ）
+    head: f ? 'FIRST CLEAR!!' : z ? 'OOPS...' : 'EVENT TROPHY',
     main: t.name, sub: t.desc || undefined, pt: t.pt,
     trophy: { subject: t.subject, id: t.id },
     xmas: { icon: 'trophy', stamp: f ? '1ST' : z ? '79%' : secret ? 'SECRET' : undefined },
@@ -314,11 +315,12 @@ export function xmasNoticeToast(n: XmasNoticeItem): ToastItem | null {
   });
   switch (n.type) {
     case 'milestone':
-      return base('star', 'MILESTONE', `みんなの灯りが|${n.n} 個に|なった`, '塾のツリー · みんな');
+      return base('star', 'MILESTONE', `みんなの灯りが|\u00a0${n.n} 個に|なった`, 'みんなの灯りで');
     case 'full':
       return base('star', 'LET THERE BE LIGHT', '400 個そろって、|頂上に星が灯った', '100% · みんな', null, '100%');
     case 'tower':
-      return base('star', 'TOWER FULL', '塔が|いっぱいに|なった', '251 個目からは岩壁のひもに灯る · みんな', null, '250');
+      // 文はボード E01（塔の 250 枠が埋まった・数は届かないので 250）
+      return base('star', 'TOWER FULL', '塔がいっぱいに。|ここからは|岩壁のひもに灯る', '250 個の灯りで · みんな', null, '250');
     case 'bells':
       return base('bell', 'BELLS', '鐘が|鳴った', '5 人そろった · みんな');
     case 'box':
@@ -329,12 +331,14 @@ export function xmasNoticeToast(n: XmasNoticeItem): ToastItem | null {
       return base('boss', 'BOSS CLEAR!', `${xmasWho(n.by)} が|扉の奥の難問を解いた`, 'チケット抽選 +1 枚 · ⑨ サンタの錨', null, '+1');
     case 'lottery':
       return n.won
-        ? base('ticket', 'PRESENT', 'サンタさんから|プレゼントが届いた', `チケット抽選 · ${xmasMd(n.won.usableFrom)} のみ`, 'tickets', xmasMd(n.won.usableFrom))
+        ? // 小さい行はボード L02（抽選の日 = 使える日の前の日）・札は使える日（R02）・variant は当選の演出（A07）のチケットの絵
+          Object.assign(base('ticket', 'PRESENT', 'サンタさんから|プレゼントが届いた', `チケット抽選 · ${xmasMd(n.won.usableFrom - 86400_000)}`, 'tickets', xmasMd(n.won.usableFrom)), { xmasVariant: n.won.variant })
         : base('star', 'THANK YOU', '抽選が|終わりました', `当たったのは ${n.winners} 人`);
     case 'live_missed':
-      return base('live', 'LIVE', 'ゆうべ 23 時、|サンタが来た');
+      return base('live', 'LIVE', 'ゆうべ 23 時、|サンタが来た', n.seen != null ? `${n.seen} 人が見た` : undefined);
     case 'thread':
-      return base('thread', 'THREAD', '光の糸が|つながった', '友達を誘う');
+      // A06-8: 誘った側は相手が「初めて挑戦した」・誘われた側は相手が誘ってくれた人（古い Proxy は who が無い）
+      return base('thread', 'THREAD', '光の糸が|つながった', n.who ? `${who(n.who)} · ${n.side === 'invited' ? '誘ってくれた人' : '初めて挑戦した'}` : '友達を誘う');
     case 'gift':
       return base('gift', 'PRESENT', 'だれかから|プレゼントの箱が|届いた', 'シークレットサンタ', 'gift');
     default:

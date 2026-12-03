@@ -6,7 +6,11 @@
  * Message in a Bottle（mode 'bottle'・ボード Nodes・2026-10-25）: 同じ場所に同じ大きさ。状態は SOON / NEW（0 pt）/ 未読の本数（オレンジ）/
  *   {pt}PT（下から 8 段で満ちる・100 pt で満タン）/ ???（シアン・50 pt で招待状が未開封）/ CLEAR ★。ノード名は BottleLogo・下に「{pt} pt · あと n 日」
  */
+import { useRef, useState } from 'react';
 import type { SeasonEventState } from '../../../lib/treeApi';
+import { reducedMotion } from '../trophy/sfx';
+import { xmasSfx } from './xmas/xmasSfx';
+import { nodeTap } from './xmas/xmasToastSeq';
 import { EV_ASSET, evColor, evLeftText, evMd, evPct, useEvNow } from './evTheme';
 import { PxLock } from './EvParts';
 import { BottleLogo, PxBottle } from './BottleParts';
@@ -211,9 +215,23 @@ function XmasNode({ state, st, x, y, onOpen }: Props & { st: EventNodeState }) {
   const label = soon ? `${evMd(ev.startAt)} から` : done ? '完成' : evLeftText(ev.endAt, now);
   const aria = soon ? `LET THERE BE LIGHT（${evMd(ev.startAt)} から）の遊び方を開く` : `LET THERE BE LIGHT（${done ? '完成したツリー' : `${st === 'todo' ? '今日まだ挑戦していません・' : ''}${evLeftText(ev.endAt, now)}`}）を開く`;
   const rays = 'repeating-conic-gradient(from 0deg,rgba(255,226,140,.25) 0deg 10deg,rgba(255,226,140,0) 10deg 30deg)';
+  // A07-8: 押すとへこんで戻り（0.3 秒）、ツリーの「ピッ」→ 開く。続けて押しても 1 回だけ
+  const [press, setPress] = useState(0);
+  const opening = useRef(false);
+  const tap = () => {
+    if (opening.current) return;
+    xmasSfx(nodeTap);
+    if (reducedMotion()) return onOpen();
+    opening.current = true;
+    setPress((n) => n + 1);
+    window.setTimeout(() => {
+      opening.current = false;
+      onOpen();
+    }, 300);
+  };
   return (
-    <button type="button" className="ev-node nd is-xmas" aria-label={aria} style={{ left: x, top: y }} onClick={onOpen}>
-      <span className="ev-xm-node" style={{ background: soon ? 'rgba(234,246,255,.35)' : done ? '#FFF3C4' : '#FFD86B', filter: soon ? undefined : 'drop-shadow(0 0 8px rgba(255,216,107,.45))' }}>
+    <button type="button" className="ev-node nd is-xmas" aria-label={aria} style={{ left: x, top: y }} onClick={tap}>
+      <span key={press} className={`ev-xm-node${press ? ' is-press' : ''}`} style={{ background: soon ? 'rgba(234,246,255,.35)' : done ? '#FFF3C4' : '#FFD86B', filter: soon ? undefined : 'drop-shadow(0 0 8px rgba(255,216,107,.45))' }}>
         <span className="ev-xm-face" style={{ background: done ? '#12305A' : '#0B1D3A' }}>
           {!soon && <span className="ev-xm-rays" aria-hidden="true" style={{ background: done ? 'repeating-conic-gradient(from 0deg,rgba(255,236,170,.4) 0deg 10deg,rgba(255,236,170,0) 10deg 30deg)' : rays }} />}
           {done ? (

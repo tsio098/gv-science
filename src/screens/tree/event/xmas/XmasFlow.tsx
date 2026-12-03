@@ -17,7 +17,7 @@ import { BELLS_RING, xmasSfx } from './xmasSfx';
 import { XmasScreen } from './XmasScreen';
 import { XmasBoxScreen, XmasDoorScreen, puzzleEntry } from './XmasPuzzles';
 import { XmasBossScreen, bossEntry } from './XmasBoss';
-import { XmasGiftScreen, XmasInviteScreen, socialEntry } from './XmasSocial';
+import { XmasGiftScreen, XmasInviteScreen, XmasThankYou, XmasWelcome, socialEntry } from './XmasSocial';
 import { XmasCeremonyScreen, XmasLiveScreen, XmasRecapScreen, ceremonyEntry } from './XmasCeremony';
 import { XmasStaffScreen, staffEntry } from './XmasStaff';
 import type { XmasSub, XmasSubProps } from './xmasTypes';
@@ -45,6 +45,15 @@ const ERR: Record<string, string> = {
   EVENT_NOT_READY: 'イベントの準備中です。少し待ってから開いてください。',
 };
 
+const WELCOME_SEEN_KEY = 'gvTree.xmasWelcomeSeen';
+const welcomeSeen = () => {
+  try {
+    return localStorage.getItem(WELCOME_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjectName, onReport }: Props) {
   const [state, setState] = useState<XmasState | null>(null);
   const [loadErr, setLoadErr] = useState(false);
@@ -53,7 +62,10 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
   const [busy, setBusy] = useState(false);
   const [reported, setReported] = useState<Record<string, 'sent' | 'already'>>({});
   // A02: 80% 以上の結果から「ツリーに飾る」で戻ったら、ツリーでサンタが飾りに来る
-  const [decorate, setDecorate] = useState<{ seq: number; gold: boolean } | null>(null);
+  // 小さな光は A06-2（塔の下から浮かぶ）
+  const [decorate, setDecorate] = useState<XmasResultData['light']>(null);
+  // A03 2 PEAL: 5 人そろって自分が鳴らした（鐘の動き・光の泡 約 8 秒）
+  const [peal, setPeal] = useState(false);
   const alive = useRef(true);
   // StrictMode（開発）は付けて外して付け直す → 付けたときに true に戻す
   useEffect(() => {
@@ -79,9 +91,22 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
 
   // 12/24 の点灯式（その日にはじめて開いたとき 1 回だけ・Proxy の ceremony）・12/23 23:00〜24:00 のライブは、ツリーを開いたら自動で出す
   const autoOpened = useRef(false);
+  // E08 WELCOME: 誘われた子が挑戦する前に開いたとき 1 回（端末に印）
+  const [welcome, setWelcome] = useState(false);
+  const closeWelcome = () => {
+    try {
+      localStorage.setItem(WELCOME_SEEN_KEY, '1');
+    } catch {
+      /* 保存できない端末は毎回出る */
+    }
+    setWelcome(false);
+  };
   useEffect(() => {
     if (!state || autoOpened.current || stage.kind !== 'tree') return;
-    if (state.ceremony || (state.reveal && state.reveal.length > 0)) {
+    if (state.me?.invitedBy && !state.me.tried && state.event?.phase === 'open' && !welcomeSeen()) {
+      autoOpened.current = true;
+      setWelcome(true);
+    } else if (state.ceremony || (state.reveal && state.reveal.length > 0)) {
       autoOpened.current = true;
       setStage({ kind: 'sub', sub: 'ceremony' });
     } else if (state.live?.now) {
@@ -116,7 +141,11 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     ringXmasBell(i)
       .then((r) => {
         // 鳴ったあとは誰が押しても rung:true → 鳴らした本人（ringer）にだけ 5 秒の音。いなかった人はトーストだけ（11-04 先生）
-        if (r.ringer) xmasSfx(BELLS_RING, 0);
+        if (r.ringer) {
+          xmasSfx(BELLS_RING, 0);
+          setPeal(true);
+          window.setTimeout(() => alive.current && setPeal(false), 8200);
+        }
         if (r.rung) void reload();
       })
       .catch(() => {});
@@ -160,8 +189,12 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
 
   if (stage.kind === 'play') {
     const subj = stage.session.subject;
+    // E03「· n 回目」: その科目の今日の何回目か（state は始める前の値・続きからなら数え済み）
+    const p = state.plays?.find((x) => x.subject === subj);
+    const round = p ? p.today + (stage.session.resumed || p.pending ? 0 : 1) : undefined;
     return (
       <PlayScreen
+        xmasRound={round}
         session={stage.session}
         subjectName={XMAS_SUBJECT_JA[subj] ?? subjectName(subj)}
         fieldName="LET THERE BE LIGHT"
@@ -187,7 +220,7 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
         full={state.config?.full ?? 400}
         onTree={() => {
           const l = stage.result.light;
-          setDecorate(l && l.seq != null && !l.bubble && (l.kind === 'orn' || l.kind === 'gold') ? { seq: l.seq, gold: l.kind === 'gold' } : null);
+          setDecorate(l && (l.kind === 'small' || (l.seq != null && !l.bubble)) ? l : null);
           toTree();
         }}
         onAgain={left ? () => void play() : undefined}
@@ -197,6 +230,8 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
           return r;
         }}
         reported={reported}
+        locks={state.locks}
+        onGift={stage.result.gift ? () => open('gift') : undefined}
       />
     );
   }
@@ -218,7 +253,20 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     return <S {...sp} />;
   }
 
+  if (welcome) {
+    return (
+      <XmasWelcome
+        state={state}
+        onPlay={() => {
+          closeWelcome();
+          void play();
+        }}
+        onClose={closeWelcome}
+      />
+    );
+  }
   const entries = [puzzleEntry, bossEntry, socialEntry, ceremonyEntry, staffEntry].map((f, i) => <span key={i} style={{ display: 'contents' }}>{f({ state, open })}</span>);
+  entries.push(<XmasThankYou key="thanks" state={state} />);
   return (
     <XmasScreen
       state={state}
@@ -233,6 +281,7 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
       rulesFirst={initialSub == null && state.event.phase === 'soon'}
       decorate={decorate}
       onDecorated={() => setDecorate(null)}
+      peal={peal}
     />
   );
 }

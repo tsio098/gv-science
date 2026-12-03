@@ -324,7 +324,8 @@ function XmasBanner({ event, onOpen, buttonProps }: { event: TreeHomeEvent; onOp
     ) : after && x?.lottery.won ? (
       <>
         <span className="tb-xm-chip tb-xm-arc" style={{ background: '#FF3B53', color: '#1A0004' }}>PRESENT</span>
-        <span className="tb-xm-dot" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>12/26 のみ使用可能</span>
+        {/* H01 HOW: 12/26 はチケットを持っている人だけ 4a「今日だけ使える」*/}
+        <span className="tb-xm-dot" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{day === '2026-12-26' ? '今日だけ使える' : '12/26 のみ使用可能'}</span>
       </>
     ) : after ? (
       <>

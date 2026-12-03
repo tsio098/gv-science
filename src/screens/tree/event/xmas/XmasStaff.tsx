@@ -4,6 +4,7 @@
  *   色の割り当て（50 色 = 5 系統 × 10・2 人を押すと入れ替え・人 → 空いた色で移す）＝ POST /tree/xmas/staff/swap
  *   線の調整（先生が直せる線 6 つ・いつでも）＝ POST /tree/xmas/staff/config
  * 数字は GET /tree/xmas/staff（Proxy 30 秒メモ）。本名は先生のブラウザが GAS treeNames から直接（Proxy を通さない・StaffScreen と同じ）。
+ * 入口は E01 の下の「先生用」と、先生用進捗一覧（StaffScreen）の上の帯（予告〜12/25・12-04）
  * nameKey = SHA-256('gv-tree-name|' + userId) の先頭 16 桁（Proxy src/tree.js nameKey と同じ）
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -39,6 +40,8 @@ interface XmasStaffData {
   bySubject: { subject: string; kind: string; n: number; rare: number; first: number }[];
   today: { plays: number; users: number };
   gifts: { got: number; sent: number };
+  /** 鐘を今日押した人（先生を除く・12-04。古い Proxy は無い）*/
+  bellsToday?: number;
   users: StaffUser[];
 }
 
@@ -48,6 +51,12 @@ const JST = 9 * 3600_000;
 const hm = (ms: number) => {
   const d = new Date(ms + JST);
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+};
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+/** 見出しの時刻（ボード S01「12/15（火）18:40」）*/
+const hmw = (ms: number) => {
+  const d = new Date(ms + JST);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WEEK[d.getUTCDay()]}）${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 };
 /** 「12/23 23:00」→ JST の時刻（年はイベントの年）。読めなければ null */
 function parseHm(s: string, year: number): number | null {
@@ -73,7 +82,8 @@ export const staffEntry: XmasEntry = ({ state, open }) =>
 
 type Tab = 'all' | 'color' | 'line';
 
-export function XmasStaffScreen({ state, onClose }: XmasSubProps) {
+/** 先生用進捗一覧の帯からも開くので、使うのは state.staff と onClose だけ */
+export function XmasStaffScreen({ state, onClose }: Pick<XmasSubProps, 'state' | 'onClose'>) {
   const now = useEvNow();
   const [data, setData] = useState<XmasStaffData | null>(null);
   const [err, setErr] = useState(false);
@@ -135,7 +145,7 @@ export function XmasStaffScreen({ state, onClose }: XmasSubProps) {
               </span>
             </span>
             <span className="xm-dot" style={{ fontSize: 15 }}>
-              先生用{data?.event ? ` · ${hm(now)} · ${evLeftText(data.event.endAt, now)}` : ''}
+              先生用{data?.event ? ` · ${hmw(now)}${now < data.event.endAt ? ` · ${evLeftText(data.event.endAt, now)}` : ''}` : ''}
             </span>
             <div role="tablist" style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
               {(['all', 'color', 'line'] as Tab[]).map((t) => (
@@ -254,8 +264,7 @@ function Progress({ d }: { d: XmasStaffData }) {
         })}
       </div>
       <div className="xs-stack">
-        {row('鐘（謎 1）', p.bells != null ? `鳴った ${hm(p.bells)}` : 'まだ')}
-        {row('箱（謎 2）', p.box != null ? `開いた ${hm(p.box)}` : 'まだ')}
+        {row('鐘（謎 1）', p.bells != null ? `鳴った ${hm(p.bells)}` : `まだ${d.bellsToday != null ? ` · 今日押した ${d.bellsToday} 人` : ''}`)}
         {row('文字（謎 3）', `見えている ${letters} 人`)}
         {row('最後の扉', p.bells == null || p.box == null ? 'まだ現れていない' : p.door != null ? `開いた ${doorN} 人 · 最初 ${hm(p.door)}` : '現れた · まだ開いていない')}
         {row('ボス', p.boss != null ? `クリア ${hm(p.boss)}` : bossTried ? `挑戦 ${bossTried} 人` : '—')}
@@ -417,8 +426,9 @@ function Lines({ d, onSaved }: { d: XmasStaffData; onSaved: () => void }) {
   return (
     <div className="xm-box xs-card">
       <span className="xm-arc xs-h" style={{ color: '#FFD86B' }}>
-        LINES
+        LINES · 12/14
       </span>
+      <span className="xm-dot" style={{ fontSize: 12, lineHeight: 1.6, color: '#C4DDEC' }}>見込みとずれていたら直す。保存すると全員の画面に次に開いたとき反映</span>
       <div className="xs-stack" style={{ gap: 8 }}>
         {field('100% の個数', ['full', '100% の個数'])}
         {field('オーナメント · 金（%）', ['orn', 'オーナメント'], ['gold', '金'])}
@@ -427,6 +437,7 @@ function Lines({ d, onSaved }: { d: XmasStaffData; onSaved: () => void }) {
         {field('節目', ['ms', '節目', 130])}
         {field('ライブの時刻', ['live', 'ライブの時刻', 130])}
       </div>
+      <span className="xm-dot xs-sub">チケットの段（30% で 1 人〜100% で 8 人）は 100% の個数に合わせて動く</span>
       {msg && <span className="xm-msg xm-dot">{msg}</span>}
       <button type="button" className="xm-cta xm-px2" style={{ marginTop: 'auto' }} disabled={busy} onClick={() => void save()}>
         <span className="xm-px2" style={{ height: 48 }}>

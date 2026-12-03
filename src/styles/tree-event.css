@@ -1173,3 +1173,18 @@ div.ev-node {
   font-size: 6px;
   color: #1a0004;
 }
+/* A07-8: 「!」は 0.8 秒で小さく跳ね続ける（止まっても見える）・押すとへこんで戻る */
+@keyframes evXmBounce { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
+@keyframes evXmPress { 0%, 100% { transform: none } 40% { transform: scale(0.86) } 70% { transform: scale(1.08) } }
+.ev-xm-bang {
+  animation: evXmBounce 0.8s steps(2) infinite;
+}
+.ev-xm-node.is-press {
+  animation: evXmPress 0.3s steps(3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ev-xm-bang,
+  .ev-xm-node.is-press {
+    animation: none;
+  }
+}

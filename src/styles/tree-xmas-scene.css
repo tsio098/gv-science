@@ -1,0 +1,101 @@
+/*
+ * クリスマスの場面の動き（XmasScene・XmasDecorate）。値はボードのまま:
+ *   A04 2 BOX（.b-*）・3 STAR（.s-*）／A03 鐘（.sw・.pon）／A06 2 小さな光・3 光の糸・4 はじめて・5 色違い／A07 5 仲間の色／E12 小さな光・光の糸
+ * どれも止まったら最後の形（基底の状態）が見える。opacity 0 から始まる飾りは基底が opacity 0（消える飾り）
+ */
+
+/* ── 共通の keyframes ── */
+@keyframes xsc-gin { 0% { opacity: 0; transform: scale(0.2); } 100% { opacity: 1; transform: none; } }
+@keyframes xsc-flash { 0% { opacity: 0; } 15% { opacity: 0.9; } 35% { opacity: 0; } 55% { opacity: 0.4; } 100% { opacity: 0; } }
+@keyframes xsc-rays { 0% { opacity: 0; transform: scale(0.3) rotate(-40deg); } 100% { opacity: 1; transform: none; } }
+@keyframes xsc-spin { to { transform: rotate(360deg); } }
+@keyframes xsc-rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 0.95; } 100% { transform: translateY(-200px); opacity: 0; } }
+@keyframes xsc-rise3 { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 0.95; } 100% { transform: translateY(-300px); opacity: 0; } }
+
+/* ── E01・A04 頂上の星の光の筋（星が灯った後はずっとゆっくり回る）── */
+.xsc-raysw { position: absolute; pointer-events: none; }
+.xsc-raysbg {
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(from 4deg, rgba(255, 236, 170, 0.34) 0deg 6deg, rgba(255, 236, 170, 0) 6deg 20deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0) 60%);
+  mask-image: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0) 60%);
+}
+.xsc-spin { animation: xsc-spin 30s linear infinite; }
+
+/* ── A04 3 STAR ── */
+@keyframes xsc-wave { 0% { transform: scale(1); } 30% { transform: scale(1.9); } 100% { transform: scale(1); } }
+@keyframes xsc-star { 0% { transform: scale(0); opacity: 0; } 50% { transform: scale(1.35); opacity: 1; } 75% { transform: scale(0.92); } 100% { transform: none; opacity: 1; } }
+@keyframes xsc-fall { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(140px); opacity: 0; } }
+.xsc-wave { animation: xsc-wave 0.4s steps(4) both; }
+.xsc-s-glow { position: absolute; pointer-events: none; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 250, 210, 0.95) 0, rgba(255, 236, 170, 0.4) 30%, rgba(255, 236, 170, 0) 66%); animation: xsc-gin 0.9s steps(9) 1.4s backwards; }
+.xsc-flash { position: absolute; left: 0; top: 0; width: 1074px; height: 1704px; pointer-events: none; background: #fff7d6; opacity: 0; }
+.xsc-s-flash { animation: xsc-flash 0.6s steps(1) 2.4s both; }
+.xsc-s-star { animation: xsc-star 0.5s steps(6) 2.4s backwards; }
+.xsc-s-rays { animation: xsc-rays 0.7s steps(7) 2.45s backwards; }
+.xsc-s-fall { position: absolute; pointer-events: none; width: 4px; height: 4px; background: #fff5c8; box-shadow: 0 0 6px #ffd86b; opacity: 0; animation: xsc-fall 1.4s steps(10) both; }
+.xsc-s-bub { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid #d8faff; background: rgba(159, 230, 242, 0.25); box-shadow: 0 0 6px rgba(159, 230, 242, 0.8); opacity: 0; animation: xsc-rise 2.2s steps(11) both; }
+
+/* ── A04 2 BOX（場面の箱の所に・ボードの枠の左上 = 場面 114, 1255）── */
+@keyframes xsc-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
+@keyframes xsc-gone { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes xsc-pop { 0% { opacity: 0; transform: translateY(-14px); } 1% { opacity: 1; } 50% { transform: translateY(4px); } 100% { opacity: 1; transform: none; } }
+@keyframes xsc-up { 0% { opacity: 0; transform: translateY(30px); } 100% { opacity: 1; transform: none; } }
+.xsc-stage { position: absolute; pointer-events: none; }
+.xsc-stage span, .xsc-stage img, .xsc-stage div { position: absolute; }
+.xsc-b-rays { left: 40px; top: 20px; width: 340px; height: 340px; background: repeating-conic-gradient(from 0deg, rgba(255, 236, 170, 0.4) 0deg 8deg, rgba(255, 236, 170, 0) 8deg 26deg); -webkit-mask-image: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0) 60%); mask-image: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0) 60%); animation: xsc-rays 0.6s steps(6) 1.25s backwards; }
+.xsc-b-shake { left: 66px; top: 150px; width: 280px; height: 194px; animation: xsc-shake 0.15s steps(3) 0.6s 4; }
+.xsc-b-closed { left: 0; bottom: 0; width: 258px; height: 194px; opacity: 0; animation: xsc-gone 1.2s steps(1) both; }
+.xsc-b-open { left: 0; bottom: 0; width: 280px; height: 194px; animation: xsc-pop 0.4s steps(5) 1.2s backwards; }
+.xsc-b-glow5 { left: 212px; top: 104px; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 240, 160, 0.9) 0, rgba(255, 216, 107, 0) 66%); animation: xsc-gin 0.4s steps(4) 0.1s backwards; }
+.xsc-b-bub { box-sizing: border-box; border: 1px solid #d8faff; background: rgba(255, 240, 176, 0.3); box-shadow: 0 0 8px rgba(255, 236, 170, 0.9); opacity: 0; animation: xsc-rise 2s steps(10) both; }
+.xsc-b-flash { animation: xsc-flash 0.6s steps(1) 1.2s both; }
+.xsc-b-hint { left: 20px; right: 20px; bottom: 16px; padding: 2px; background: #ffd86b; animation: xsc-up 0.5s steps(5) 2s backwards; }
+.xsc-stage .xsc-b-hint > div { position: relative; padding: 10px 12px; background: rgba(3, 10, 28, 0.95); font-size: 13px; line-height: 1.5; color: #eaf6ff; }
+
+/* ── A03 鐘: タップで 1.6 秒揺れる・口に光の輪／5 人そろった（鳴らした本人）: 上から → 下から → 全部 ── */
+@keyframes xsc-swing { 0%, 100% { transform: rotate(0); } 8% { transform: rotate(16deg); } 18% { transform: rotate(-12deg); } 28% { transform: rotate(8deg); } 38% { transform: rotate(-4deg); } 48% { transform: rotate(0); } }
+@keyframes xsc-bring { 0% { opacity: 1; transform: scale(0.3); } 100% { opacity: 0; transform: scale(2.4); } }
+@keyframes xsc-flare { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+.xsc-bellbody { position: absolute; left: 1px; top: 0; width: 42px; height: 48px; }
+.xsc-bp { position: absolute; inset: 0; transform-origin: 21px 0; }
+.xsc-sw { animation: xsc-swing 1.6s steps(16); }
+.xsc-sw-r { position: absolute; left: 1px; top: 24px; width: 42px; height: 42px; border-radius: 50%; box-shadow: 0 0 0 2px #fff0a0, 0 0 10px #fff0a0; opacity: 0; pointer-events: none; animation: xsc-bring 0.7s steps(7) both; }
+.xm-bell.is-pressed .xsc-bellbody svg { filter: drop-shadow(0 0 8px rgba(255, 236, 170, 0.95)); }
+.xsc-peal .xsc-p1, .xsc-peal .xsc-p2 { animation: xsc-swing 1.2s steps(12) both; }
+.xsc-peal .xsc-p3 { animation: xsc-swing 1.8s steps(18) 3.5s both; }
+.xsc-pf { position: absolute; left: -23px; top: -20px; width: 90px; height: 90px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255, 250, 200, 0.95) 0, rgba(255, 216, 107, 0.4) 40%, rgba(255, 216, 107, 0) 68%); opacity: 0; animation: xsc-flare 1.4s steps(7) 3.5s both; }
+.xsc-pb { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid #d8faff; background: rgba(159, 230, 242, 0.3); box-shadow: 0 0 8px rgba(159, 230, 242, 0.9); opacity: 0; animation: xsc-rise3 3.2s steps(16) both; }
+
+/* ── E12 小さな光・A06 2 小さな光が浮かぶ・3 光の糸がつながる ── */
+@keyframes xsc-srise { 0% { transform: translateY(240px); opacity: 0; } 25% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes xsc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes xsc-popd { 0% { transform: scale(0); } 60% { transform: scale(1.8); } 100% { transform: none; } }
+@keyframes xsc-ring6 { 0% { opacity: 1; transform: scale(0.2); } 100% { opacity: 0; transform: scale(2.8); } }
+@keyframes xsc-in { from { opacity: 0; } to { opacity: 1; } }
+.xsc-small { position: absolute; width: 12px; height: 12px; }
+.xsc-small > svg { display: block; }
+/* A06 の枠は場面 0.5 倍の見た目 → 2 倍にして場面に置く（中の値はボードのまま）*/
+.xsc-x2 { position: absolute; width: 0; height: 0; transform: scale(2); transform-origin: 0 0; pointer-events: none; }
+.xsc-x2 > span { position: absolute; }
+.xsc-srise { animation: xsc-srise 1.4s steps(10) 0.1s backwards; }
+.xsc-grow { animation: xsc-grow 0.8s steps(8) 0.3s backwards; }
+.xsc-pop { transform-box: fill-box; transform-origin: center; animation: xsc-popd 0.35s steps(4) 1.1s backwards; }
+.xsc-ring6 { border-radius: 50%; opacity: 0; animation: xsc-ring6 0.7s steps(7) both; }
+.xsc-in { animation: xsc-in 0.3s steps(3) backwards; }
+
+/* ── A06 4 はじめての灯り・5 色違い（A02 の飾る演出の最後）── */
+@keyframes xsc-stamp { 0% { transform: scale(2.6); opacity: 0; } 30% { opacity: 1; } 60% { transform: scale(0.9); } 100% { transform: none; opacity: 1; } }
+@keyframes xsc-burst { 0% { transform: translateX(0); opacity: 1; } 100% { transform: translateX(30px); opacity: 0; } }
+.xsc-stamp { animation: xsc-stamp 0.45s steps(6) backwards; }
+.xsc-burst { opacity: 0; animation: xsc-burst 0.7s steps(7) both; }
+
+/* ── A07 5 仲間の色を光らせる（自分の分も同じ）: 光る灯りが 3 回ふくらむ・ほかは薄く ── */
+@keyframes xsc-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.5); } }
+@keyframes xsc-dim { from { opacity: 1; } to { opacity: 0.22; } }
+.xsc-pulse { animation: xsc-pulse 0.5s steps(3) 0.6s 3; }
+.xsc-dim { animation: xsc-dim 0.6s steps(4) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  [class*='xsc-'] { animation: none !important; }
+}

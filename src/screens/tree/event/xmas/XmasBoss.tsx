@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { XmasBossResult, XmasBossSession } from '../../../../lib/treeApi';
 import { TreeApiError, startXmasBoss } from '../../../../lib/treeApi';
-import { PlayScreen } from '../../PlayScreen';
+import { PlayScreen, bossAnswerText } from '../../PlayScreen';
 import { WrongList } from '../../ResultScreen';
 import { trophyToast } from '../../trophy/toastItems';
 import { rootClass } from '../../treeTheme';
@@ -19,6 +19,8 @@ import { xmasSfx } from './xmasSfx';
 import * as SEQ from './xmasSeqData';
 import '../../../../styles/tree-xmas.css';
 import '../../../../styles/tree-xmas-boss.css';
+// 出題画面のボス（確認の箱・光の輪・泡）とマーク演習（E03）の足し分。xmas のチャンクだけで読む
+import '../../../../styles/tree-xmas-boss-play.css';
 
 const ERR: Record<string, string> = {
   BOSS_LOCKED: '扉を開けた人だけが挑めます。',
@@ -109,6 +111,7 @@ export function XmasBossScreen({ state, me, reload, onClose, pushToasts, setSolv
           onClose();
         }}
         onDone={() => {}}
+        onBossConfirm={() => xmasSfx(SEQ.bossConfirm, 0)}
         onBossDone={(result) => {
           setSolving(false);
           xmasSfx(result.correct ? SEQ.bossCorrect : SEQ.bossWrong, 0);
@@ -211,6 +214,16 @@ function BossResult({ session, result, onClose, onReport }: { session: XmasBossS
       {shot && session && mine.length > 0 ? (
         <div className={`xb-shots ${rootClass()}`}>
           <WrongList results={result.results} session={session} layer={layer} onReport={(qid, m, label, img) => onReport(session.sessionId, qid, m, label, img)} />
+        </div>
+      ) : session && result.results.length > 0 ? (
+        // ボード B01 の 4 WRONG: 自分の答えだけ（解答は出さない）
+        <div className="xm-box xb-card is-low">
+          <div className="xm-dot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, fontSize: 13 }}>
+            <span style={{ color: '#9FC3DA', flex: 'none' }}>あなた</span>
+            <span className="xm-arc" style={{ fontSize: 10, lineHeight: 1.6, textAlign: 'right', overflowWrap: 'anywhere' }}>
+              {result.results.map((r) => bossAnswerText(session.questions[r.qid], r.value)).join(' / ')}
+            </span>
+          </div>
         </div>
       ) : (
         <div className="xm-box xb-card is-low">

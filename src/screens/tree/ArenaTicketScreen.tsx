@@ -19,6 +19,8 @@ import { rootClass } from './treeTheme';
 import { EV_ASSET } from './event/evTheme';
 import { EvDayTag } from './event/EvParts';
 import { XMAS_TICKET_AC, XmasTicketArt, XmasTicketLogo, xmasVariant } from './XmasTicketArt';
+import { xmasSfx } from './event/xmas/xmasSfx';
+import { ticketUse } from './event/xmas/xmasToastSeq';
 import '../../styles/tree-xmas-notice.css';
 import '../../styles/tree-ticket.css';
 import '../../styles/tree-event.css';
@@ -26,6 +28,8 @@ import '../../styles/tree-event.css';
 const BRAND = '/tree/brand/';
 /** 半券をこれ以上引いて離したら切り取る（半券の幅に対する割合）*/
 const CUT_RATIO = 0.6;
+/** クリスマスのチケットの 2 つ目の差し色（ボード K01 の ac2・「TREE 34% · LIGHT x2」の行）*/
+const XMAS_AC2: Record<number, string> = { 1: '#9FE6F2', 2: '#9FE6F2', 3: '#FFB3BD', 4: '#FFE9A0', 5: '#CFF4FA', 6: '#FF8A98', 7: '#FFE9A0', 8: '#3FD46A', 9: '#FFE9A0' };
 
 interface Props {
   tickets: TreeTicket[];
@@ -205,11 +209,16 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
   const evAsset = ev && !xm ? EV_ASSET(ticket.eventKind ?? 'halloween') : null;
   const who = `${gradeLabel(ticket.grade)} · ${ticket.nickname}`;
 
+  // クリスマスのチケットだけ、半券が飛ぶときに紙を裂く「ビリッ」・はんこの「ドン」・鐘（ボード A07-7）
+  const flySfx = () => {
+    if (xm) xmasSfx(ticketUse, 0.05);
+  };
   const cut = async () => {
     setPhase('sending');
     try {
       // 先生用のテストはサーバに送らない（通信の間を少しだけ再現）
       const r = demo ? await new Promise<{ usedAt: number }>((ok) => window.setTimeout(() => ok({ usedAt: Date.now() }), 250)) : await redeemTreeTicket(ticket.kind, ticket.id, ticket.sig);
+      flySfx();
       setPhase('fly');
       window.setTimeout(() => {
         setPhase('used');
@@ -218,6 +227,7 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
     } catch (e) {
       const code = e instanceof TreeApiError ? e.code : '';
       if (code === 'TICKET_USED') {
+        flySfx();
         setPhase('fly');
         window.setTimeout(() => {
           setPhase('used');
@@ -312,7 +322,12 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
               </div>
               {!used && premium && wide && <div className="tk-bonus">BONUS TICKET</div>}
               <div className="tk-title">{title}</div>
-              {xm && xv === 9 && <div className="tk-evline">BOSS CLEAR</div>}
+              {xm && (xv === 9 || ticket.xmas) && (
+                // K01: 塾のツリーの完成度とその子の灯りの数（⑨ は BOSS CLEAR を前に）。数が無い（古い Proxy）ときは ⑨ の BOSS CLEAR だけ
+                <div className="tk-evline" style={{ color: XMAS_AC2[xv] }}>
+                  {[xv === 9 ? 'BOSS CLEAR' : '', ticket.xmas ? `TREE ${ticket.xmas.tree}%` : '', ticket.xmas && xv !== 9 ? `LIGHT x${ticket.xmas.lights}` : ''].filter(Boolean).join(' · ')}
+                </div>
+              )}
               {ev && !xm && <div className="tk-evline">MASTER 100% · TEST {Math.round((ticket.testRate ?? 0) * 100)}%</div>}
               {lv30 && !used && <Pips n={lv50 ? 50 : 30} />}
               <div className="tk-who">{who}</div>
