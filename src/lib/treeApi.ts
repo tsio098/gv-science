@@ -1613,12 +1613,12 @@ export interface XmasResult {
   /** 自分の小さな光の数（増えた後・E13「小さな光（あなた）2→3」・12-04 追加）*/
   smalls?: number;
   trophies: TrophyGet[];
-  level50?: TreeTicket | null;
+  level50?: Level50Got | null;
 }
 /** 左上のトーストにする出来事（GET /tree/events の xmas）*/
 export type XmasNoticeItem =
   | { key: string; type: 'milestone'; n: number; count: number; full: number }
-  | { key: string; type: 'bells' | 'box' | 'door' | 'full' | 'tower' }
+  | { key: string; type: 'bells' | 'box' | 'door' | 'full' | 'tower'; /** full: 満点の個数（12-05 追加・古い Proxy は無い）*/ full?: number }
   /** seen = 見た人数（12-04 追加）*/
   | { key: string; type: 'live_missed'; seen?: number }
   /** 光の糸（A06-8）: who = 相手・side = 自分が誘った側か誘われた側か（12-04 追加・古い Proxy は無い）*/

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TreeMe, XmasResult as XmasResultData, XmasSession, XmasState } from '../../../../lib/treeApi';
 import { TreeApiError, fetchXmas, ringXmasBell, startXmas } from '../../../../lib/treeApi';
 import { PlayScreen } from '../../PlayScreen';
-import { trophyToast } from '../../trophy/toastItems';
+import { level50Toast, trophyToast } from '../../trophy/toastItems';
 import type { ToastItem } from '../../trophy/toastQueue';
 import { rootClass } from '../../treeTheme';
 import { XMAS_SUBJECT_JA } from './XmasParts';
@@ -280,7 +280,10 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
         onExit={toTree}
         onDone={() => {}}
         onXmasDone={(result) => {
-          pushToasts((result.trophies ?? []).map((t) => trophyToast(t, subjectName(t.subject))));
+          pushToasts([
+            ...(result.trophies ?? []).map((t) => trophyToast(t, subjectName(t.subject))),
+            ...(result.level50 ? [level50Toast(result.level50, subjectName(result.level50.subject))] : []),
+          ]);
           const id = stage.session.sessionId;
           setStage((s) => (s.kind === 'play' && s.session.sessionId === id ? { kind: 'result', session: s.session, result } : s));
           void reload();
