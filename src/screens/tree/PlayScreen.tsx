@@ -363,15 +363,20 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
     return [...new Set([...leads, ...list.map((q) => q?.img.body)].filter((p): p is string => !!p))];
   };
 
-  // 画像は最初に全部取りにいく（今の単位から順に）
+  // 画像は最初に全部取りにいく（今の単位から順に・同時 4 本まで。模試は約 47 枚で、一度に取ると遅い回線で今の問題の画像が遅れ 40 分の時計だけ進む・12-04）
   useEffect(() => {
     let alive = true;
-    const all = units.flatMap((_, i) => unitPaths(i));
-    for (const path of [...new Set(all)]) {
-      treeImage(path)
-        .then((url) => alive && setImgs((s) => ({ ...s, [path]: url })))
-        .catch(() => alive && setImgs((s) => ({ ...s, [path]: 'error' })));
-    }
+    const all = [...new Set(units.flatMap((_, i) => unitPaths((i + idx) % units.length)))];
+    let next = 0;
+    const worker = async () => {
+      while (alive && next < all.length) {
+        const path = all[next++]!;
+        await treeImage(path)
+          .then((url) => alive && setImgs((s) => ({ ...s, [path]: url })))
+          .catch(() => alive && setImgs((s) => ({ ...s, [path]: 'error' })));
+      }
+    };
+    for (let i = 0; i < 4; i++) void worker();
     return () => {
       alive = false;
     };
@@ -720,6 +725,8 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   /** timeUp = 制限時間を過ぎた（イベントのテスト）。答えていない欄があってもそのまま進む */
   const decide = (timeUp = false) => {
     if ((!allPicked && !timeUp) || submitting || endedRef.current) return;
+    // クリスマス: 40 分を過ぎた決定は受けない（スリープ復帰直後など 250ms の時計より先に押せた・次の時計で時間切れの採点へ・12-04 Codex）
+    if (xmasInfo && Date.now() >= xmasInfo.endsAt) return;
     // 同じ問題で 2 回進めない（決定の 2 度押し・時間切れと決定が同じ瞬間。前は 2 回目で時間が 0 に上書きされていた）。
     // 最後の問題は提出の失敗後に押し直せるよう止めない（2 回送らないのは submit 側で止める）
     if (decidedIdx.current === idx && idx + 1 < units.length) return;

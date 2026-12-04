@@ -322,7 +322,8 @@ function bearer(): string | null {
   return getTreeSessionToken();
 }
 
-async function rawFetch(path: string, init: RequestInit = {}, auth = true): Promise<Response> {
+/** read = 本文の読み取り（30 秒のタイムアウトを本文まで効かせる。前はヘッダーで解除され、本文が止まると提出・画像が待ち続けた・12-04 Codex）*/
+async function rawFetch<T = Response>(path: string, init: RequestInit = {}, auth = true, read: (r: Response) => Promise<T> = async (r) => r as T): Promise<T> {
   const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
   if (auth) {
     const t = bearer();
@@ -332,7 +333,9 @@ async function rawFetch(path: string, init: RequestInit = {}, auth = true): Prom
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), FETCH_TIMEOUT_MS);
   try {
-    return await fetch(BASE + path, { ...init, headers, credentials: 'omit', signal: ac.signal });
+    const v = await read(await fetch(BASE + path, { ...init, headers, credentials: 'omit', signal: ac.signal }));
+    if (ac.signal.aborted) throw new Error('TIMEOUT'); // read が中断を握りつぶしても（json().catch）タイムアウトにする
+    return v;
   } catch (e) {
     if (ac.signal.aborted) throw new Error('TIMEOUT');
     throw e;
@@ -342,8 +345,7 @@ async function rawFetch(path: string, init: RequestInit = {}, auth = true): Prom
 }
 
 async function call<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
-  const res = await rawFetch(path, init, auth);
-  const data = (await res.json().catch(() => null)) as ({ error?: string; retryAfter?: number } & T) | null;
+  const [res, data] = await rawFetch(path, init, auth, async (r) => [r, (await r.json().catch(() => null)) as ({ error?: string; retryAfter?: number } & T) | null] as const);
   if (!res.ok || !data || data.error) {
     const code = (data && data.error) || `HTTP ${res.status}`;
     throw new TreeApiError(code, res.status, data?.retryAfter, data as Record<string, unknown> | null);
@@ -1190,9 +1192,11 @@ export function treeImage(path: string): Promise<string> {
     return p;
   }
   const job = withRetry(async () => {
-    const res = await rawFetch(path);
-    if (!res.ok) throw new TreeApiError(`HTTP ${res.status}`, res.status);
-    return URL.createObjectURL(await res.blob());
+    const blob = await rawFetch(path, {}, true, async (res) => {
+      if (!res.ok) throw new TreeApiError(`HTTP ${res.status}`, res.status);
+      return res.blob();
+    });
+    return URL.createObjectURL(blob);
   }, { retries: 2, shouldRetry: retryable });
   p = job;
   job.catch(() => {
@@ -1586,7 +1590,7 @@ export interface XmasState {
 export interface XmasSession extends TreeSession {
   resumed: boolean;
   ended: boolean;
-  xmas: { setNo: number; limitMs: number; endsAt: number; saved: number };
+  xmas: { setNo: number; limitMs: number; endsAt: number; saved: number; now?: number };
 }
 export type XmasJudgeKind = 'gold' | 'orn' | 'small' | 'none';
 export interface XmasResult {
@@ -1655,7 +1659,12 @@ export async function fetchXmas(): Promise<XmasState> {
   }
 }
 /** 科目は Proxy が自動で決める（{} を送る）。subject を渡すとその科目（先生の確認用）*/
-export const startXmas = (subject?: XmasSubject) => post<XmasSession>(`/tree/xmas/start${xq()}`, subject ? { subject } : {});
+// endsAt を端末の時計に直す（残り時間は endsAt − 端末の Date.now()。端末の時計がずれていても 40 分にする・now の無い古い Proxy はそのまま・12-04）
+export const startXmas = (subject?: XmasSubject) =>
+  post<XmasSession>(`/tree/xmas/start${xq()}`, subject ? { subject } : {}).then((s) => {
+    if (s.xmas?.now) s.xmas.endsAt += Date.now() - s.xmas.now;
+    return s;
+  });
 /** 決定済みの解答を丸ごと途中保存（送れなくても止めない）*/
 export const saveXmasProgress = (sessionId: string, answers: { qid: string; value: PartValue[]; timeMs: number }[]) =>
   call<{ ok: boolean; saved?: number }>(`/tree/xmas/progress${xq()}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, answers }) });
