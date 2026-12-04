@@ -77,6 +77,16 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   const [rules, setRules] = useState(!!rulesFirst || ev.phase === 'soon');
   const [pressed, setPressed] = useState<Set<number>>(() => new Set());
   const vp = useRef<HTMLDivElement>(null);
+  // 場面の下の余白 = 下のパネルの高さ＋下の 12px（場面の下端がちょうどパネルの上に来る・固定 208px だと画像の切れ目の先までスクロールできた 12-04 先生）
+  const panel = useRef<HTMLDivElement>(null);
+  const [panelH, setPanelH] = useState(196);
+  useEffect(() => {
+    const el = panel.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setPanelH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const dock = useDock();
   // A02: 飾った枠（取り直した tree に入ってから）へ寄って約 3.6 秒。400 個を超えた光の泡・見つからないときは出さない
   const decoXY = useMemo(() => {
@@ -225,7 +235,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   return (
     <div className={`xm-root${dock ? ' is-dock' : ''}`}>
       <div ref={vp} className={`xm-vp${zoom ? ' is-zoom' : ''}`} role="region" aria-label="塾のツリー（スクロールで動かせる）" onPointerDown={deco ? skipDeco : undefined}>
-        <div style={{ position: 'relative', width: zoom ? 1074 : '100%', height: zoom ? 1960 : Math.round(1704 * scale) + 208, overflow: 'hidden' }}>
+        <div style={{ position: 'relative', width: zoom ? 1074 : '100%', height: Math.round(1704 * scale) + (dock ? 0 : panelH + 12), overflow: 'hidden' }}>
           <div className="xm-scene" style={{ left, transform: zoom ? 'none' : `scale(${scale})` }}>
             <XmasScene
               tree={t?.tree ?? ''}
@@ -285,7 +295,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
         <PxZoom zoomed={zoom} />
       </button>
 
-      <div className="xm-box xm-panel">
+      <div ref={panel} className="xm-box xm-panel">
         <div className="xm-row" style={{ alignItems: 'flex-end' }}>
           <span className="xm-arc xm-chrome xm-gold" style={{ fontSize: 22, lineHeight: 1 }}>
             {pct}%
