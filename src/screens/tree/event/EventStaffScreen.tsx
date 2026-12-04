@@ -7,14 +7,17 @@
  * 獲得日時 = テストの提出日時（チケットは合格の提出と同じ batch で出る）。
  * 2026-10-30 先生「11/1 からイベントの状況を Message in a Bottle のものに」→ Proxy が mode 'bottle' を返したら BottleStaffView
  *   （科目に関係なく 1 人 1 行なので科目の切り替えは出さない）。
+ * 2026-12-04 先生「クリスマスの先生用ページをイベント状況のところへ」→ /tree/xmas/staff が event を返す間（予告〜12/25）は XmasStaffScreen（進捗一覧の帯と同じ画面）。
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import type { BottleEventStaff, BottleStaffRow, SeasonEventStaff, SeasonEventStaffRow } from '../../../lib/treeApi';
-import { fetchSeasonEventStaff, fetchStaffNames, gradeLabel } from '../../../lib/treeApi';
+import { fetchSeasonEventStaff, fetchStaffNames, fetchXmasStaff, gradeLabel } from '../../../lib/treeApi';
 import { TREE_SUBJECTS, TREE_SUBJECT_NAME, type TreeSubject } from '../../../lib/treeSubject';
 import { Ico } from '../TreeIcons';
 import { rootClass } from '../treeTheme';
 import { evPeriod, evTicketDays } from './evTheme';
+
+const XmasStaffScreen = lazy(() => import('./xmas/XmasStaff').then((m) => ({ default: m.XmasStaffScreen })));
 
 interface Props {
   /** 最初に開く科目（イベント画面の科目）*/
@@ -64,6 +67,16 @@ export function EventStaffScreen({ subject: initial, onBack }: Props) {
   const [names, setNames] = useState<Record<string, string> | null>(null);
   const [nameErr, setNameErr] = useState(false);
   const [sort, setSort] = useState<SortKey>('mastery');
+  const [xmas, setXmas] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetchXmasStaff()
+      .then((d) => alive && setXmas(!!(d as { event?: unknown }).event))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   /** 科目を切り替える。本名と「本名を読み込めませんでした」は前の科目のものなので戻す（2026-10-22 修正: 切り替えても残っていた）*/
   const pickSubject = (s: TreeSubject) => {
     if (s === subject) return;
@@ -136,6 +149,13 @@ export function EventStaffScreen({ subject: initial, onBack }: Props) {
 
   const ev = data?.event ?? null;
   const ticketDays = ev ? evTicketDays(ev.ticketFrom, ev.ticketUntil) : null;
+
+  if (xmas)
+    return (
+      <Suspense fallback={null}>
+        <XmasStaffScreen state={{ event: null, staff: true }} onClose={onBack} />
+      </Suspense>
+    );
 
   return (
     <div className={rootClass('tr-rank st-root')}>

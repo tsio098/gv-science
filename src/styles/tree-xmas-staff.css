@@ -68,7 +68,8 @@
 }
 .xs-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* スマホは 2 列（5 列だと名前が「カ…」「(…」に切れた・2026-12-04 先生）*/
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 3px;
 }
 .xs-color {
@@ -127,6 +128,11 @@
 }
 .xs-num:focus {
   outline: 2px solid #ffd86b;
+}
+@media (min-width: 600px) {
+  .xs-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 @media (min-width: 900px) {
   .xs-kvs {
