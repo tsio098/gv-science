@@ -2,17 +2,16 @@
  * クリスマス — 先生用（ボード S01・vault 実装手順_クリスマス §12-3 S01・§14-1）。先生用アカウントだけ（state.staff）。
  *   途中経過（オーナメント・金・色違い・はじめて・小さな光・参加・今日の挑戦・チケット・科目ごと・錠前・鐘・文字・扉・ボス・光の糸・サンタ・節目）
  *   色の割り当て（50 色 = 5 系統 × 10・2 人を押すと入れ替え・人 → 空いた色で移す）＝ POST /tree/xmas/staff/swap
- *   線の調整（先生が直せる線 6 つ・いつでも）＝ POST /tree/xmas/staff/config
  * 数字は GET /tree/xmas/staff（Proxy 30 秒メモ）。本名は先生のブラウザが GAS treeNames から直接（Proxy を通さない・StaffScreen と同じ）。
- * 入口は E01 の下の「先生用」と、先生用進捗一覧（StaffScreen）の上の帯（予告〜12/25・12-04）
+ * 入口は「イベントの状況（先生用）」（EventStaffScreen）だけ。線の設定を変える画面は 12-05 先生の指示で外した（Proxy の /tree/xmas/staff/config は残っている）
  * nameKey = SHA-256('gv-tree-name|' + userId) の先頭 16 桁（Proxy src/tree.js nameKey と同じ）
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { XmasConfig, XmasLockState, XmasStaffPlay, XmasSubject } from '../../../../lib/treeApi';
-import { TreeApiError, XMAS_SUBJECTS, fetchStaffNames, fetchStaffOverview, fetchXmasStaff, fetchXmasStaffPlays, gradeLabel, saveXmasStaffConfig, swapXmasColors } from '../../../../lib/treeApi';
+import { TreeApiError, XMAS_SUBJECTS, fetchStaffNames, fetchStaffOverview, fetchXmasStaff, fetchXmasStaffPlays, gradeLabel, swapXmasColors } from '../../../../lib/treeApi';
 import { evLeftText, useEvNow } from '../evTheme';
 import { PxBack, XMAS_SUBJECT_JA, xmasColor } from './XmasParts';
-import type { XmasEntry, XmasSubProps } from './xmasTypes';
+import type { XmasSubProps } from './xmasTypes';
 import '../../../../styles/tree-xmas.css';
 import '../../../../styles/tree-xmas-staff.css';
 
@@ -58,31 +57,14 @@ const hmw = (ms: number) => {
   const d = new Date(ms + JST);
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WEEK[d.getUTCDay()]}）${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 };
-/** 「12/23 23:00」→ JST の時刻（年はイベントの年）。読めなければ null */
-function parseHm(s: string, year: number): number | null {
-  const m = s.trim().match(/^(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})$/);
-  if (!m) return null;
-  const t = Date.UTC(year, Number(m[1]) - 1, Number(m[2]), Number(m[3]), Number(m[4])) - JST;
-  return Number.isFinite(t) ? t : null;
-}
 async function nameKeyOf(userId: string) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('gv-tree-name|' + userId));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 }
 
-/** E01 の下のボックスに足す入口（先生用アカウントだけ）*/
-export const staffEntry: XmasEntry = ({ state, open }) =>
-  state.staff ? (
-    <button type="button" className="xm-btn2 xm-px2" onClick={() => open('staff')} style={{ width: '100%' }}>
-      <span className="xm-dot" style={{ fontSize: 13 }}>
-        先生用
-      </span>
-    </button>
-  ) : null;
+type Tab = 'all' | 'stu' | 'color';
 
-type Tab = 'all' | 'stu' | 'color' | 'line';
-
-/** 先生用進捗一覧の帯からも開くので、使うのは state.staff と onClose だけ */
+/** イベントの状況（EventStaffScreen）から開く。使うのは state.staff と onClose だけ */
 export function XmasStaffScreen({ state, onClose }: Pick<XmasSubProps, 'state' | 'onClose'>) {
   const now = useEvNow();
   const [data, setData] = useState<XmasStaffData | null>(null);
@@ -147,17 +129,18 @@ export function XmasStaffScreen({ state, onClose }: Pick<XmasSubProps, 'state' |
             <span className="xm-dot" style={{ fontSize: 15 }}>
               先生用{data?.event ? ` · ${hmw(now)}${now < data.event.endAt ? ` · ${evLeftText(data.event.endAt, now)}` : ''}` : ''}
             </span>
-            <div role="tablist" style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-              {(['all', 'stu', 'color', 'line'] as Tab[]).map((t) => (
+            <div role="tablist" className="xs-tabs">
+              {(['all', 'stu', 'color'] as Tab[]).map((t) => (
                 <button key={t} type="button" role="tab" aria-selected={tab === t} className={`xs-tab xm-px2 xm-dot${tab === t ? ' is-on' : ''}`} onClick={() => setTab(t)}>
-                  {{ all: 'ぜんぶ', stu: '生徒', color: '色', line: '線' }[t]}
+                  {{ all: 'ぜんぶ', stu: '生徒', color: '色' }[t]}
                 </button>
               ))}
             </div>
           </div>
-          {!data ? (
+          {!data || !data.event ? (
             <div className="xm-dot" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
-              <span>{err ? '読み込めませんでした。' : '読み込み中…'}</span>
+              {/* 期間外の Proxy は { event: null } だけを返す（config・tree が無い）→ 中身を描かない（12-05 Codex）*/}
+              <span>{err ? '読み込めませんでした。' : data ? 'クリスマスの期間は終わりました。' : '読み込み中…'}</span>
               {err && (
                 <button type="button" className="xm-btn2 xm-px2" onClick={() => setNonce((n) => n + 1)}>
                   もう一度読み込む
@@ -172,8 +155,7 @@ export function XmasStaffScreen({ state, onClose }: Pick<XmasSubProps, 'state' |
               ) : (
                 <div className={`xs-cols is-${tab}`}>
                   {tab === 'all' && <Progress d={data} />}
-                  {tab !== 'line' && <Colors d={data} names={names} onChanged={() => setNonce((n) => n + 1)} />}
-                  {tab !== 'color' && <Lines d={data} onSaved={() => setNonce((n) => n + 1)} />}
+                  <Colors d={data} names={names} onChanged={() => setNonce((n) => n + 1)} />
                 </div>
               )}
             </>
@@ -360,96 +342,6 @@ function Colors({ d, names, onChanged }: { d: XmasStaffData; names: Record<strin
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-function Lines({ d, onSaved }: { d: XmasStaffData; onSaved: () => void }) {
-  const c = d.config;
-  const year = new Date((d.event?.now ?? Date.now()) + JST).getUTCFullYear();
-  const pc = (v: number) => String(Math.round(v * 100));
-  const [f, setF] = useState(() => ({
-    full: String(c.full),
-    orn: pc(c.orn),
-    gold: pc(c.gold),
-    small: pc(c.small),
-    lockA: String(c.lockNeed?.chemistry ?? 5),
-    lockB: String(c.lockNeed?.['chemistry-basic'] ?? 3),
-    ms: (c.milestones ?? []).join(','),
-    live: hm(c.liveFrom),
-  }));
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const save = async () => {
-    const n = (s: string) => (s.trim() === '' ? NaN : Number(s));
-    const liveFrom = parseHm(f.live, year);
-    const ms = f.ms.split(/[,、\s]+/).filter(Boolean).map(Number);
-    const vals = [n(f.full), n(f.orn), n(f.gold), n(f.small), n(f.lockA), n(f.lockB)];
-    if (vals.some((v) => !Number.isFinite(v)) || ms.some((v) => !Number.isFinite(v)) || liveFrom == null) {
-      setMsg('数字と「12/23 23:00」の形で入れてください。');
-      return;
-    }
-    const [full, orn, gold, small, lockA, lockB] = vals as [number, number, number, number, number, number];
-    if (!(small <= orn && orn <= gold)) {
-      setMsg('小さな光 ≦ オーナメント ≦ 金 にしてください。');
-      return;
-    }
-    setBusy(true);
-    setMsg(null);
-    try {
-      await saveXmasStaffConfig({
-        full,
-        orn: orn / 100,
-        gold: gold / 100,
-        small: small / 100,
-        lockNeed: { chemistry: lockA, biology: lockA, 'chemistry-basic': lockB, 'biology-basic': lockB, 'earth-basic': lockB },
-        milestones: ms,
-        // ライブの長さは今のまま（1 時間）
-        liveFrom,
-        liveUntil: liveFrom + (c.liveUntil - c.liveFrom),
-      });
-      setMsg('保存しました。');
-      onSaved();
-    } catch {
-      setMsg('保存できませんでした。値を確かめてください。');
-    } finally {
-      setBusy(false);
-    }
-  };
-  const field = (label: string, ...inputs: [keyof typeof f, string, number?][]) => (
-    <div className="xm-dot xs-lab">
-      <span>{label}</span>
-      <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-        {inputs.map(([k, aria, w]) => (
-          <input key={k} className="xs-num xm-px2" type="text" inputMode={k === 'ms' || k === 'live' ? 'text' : 'numeric'} aria-label={aria} value={f[k]} onChange={set(k)} style={w ? { width: w } : undefined} />
-        ))}
-      </span>
-    </div>
-  );
-  return (
-    <div className="xm-box xs-card">
-      <span className="xm-arc xs-h" style={{ color: '#FFD86B' }}>
-        LINES · 12/14
-      </span>
-      <span className="xm-dot" style={{ fontSize: 12, lineHeight: 1.6, color: '#C4DDEC' }}>見込みとずれていたら直す。保存すると全員の画面に次に開いたとき反映</span>
-      <div className="xs-stack" style={{ gap: 8 }}>
-        {field('100% の個数', ['full', '100% の個数'])}
-        {field('オーナメント · 金（%）', ['orn', 'オーナメント'], ['gold', '金'])}
-        {field('小さな光（%）', ['small', '小さな光'])}
-        {field('錠前の金 化生 · 基礎', ['lockA', '化学・生物'], ['lockB', '基礎'])}
-        {field('節目', ['ms', '節目', 130])}
-        {field('ライブの時刻', ['live', 'ライブの時刻', 130])}
-      </div>
-      <span className="xm-dot xs-sub">チケットの段（30% で 1 人〜100% で 8 人）は 100% の個数に合わせて動く</span>
-      {msg && <span className="xm-msg xm-dot">{msg}</span>}
-      <button type="button" className="xm-cta xm-px2" style={{ marginTop: 'auto' }} disabled={busy} onClick={() => void save()}>
-        <span className="xm-px2" style={{ height: 48 }}>
-          <span className="xm-dot" style={{ fontSize: 15 }}>
-            {busy ? '保存しています…' : '保存する'}
-          </span>
-        </span>
-      </button>
     </div>
   );
 }

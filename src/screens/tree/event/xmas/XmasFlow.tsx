@@ -1,7 +1,7 @@
 /**
  * クリスマス「LET THERE BE LIGHT」の画面の切り替え（TreeRoot から別チャンクで開く・vault 実装手順_クリスマス §14-4）。
  *   ツリー（E01）→「マーク演習を解く」（POST /tree/xmas/start {}・科目は自動）→ 出題（PlayScreen の xmas・40 分）→ 結果（E04・E13）→ ツリー
- *   謎・ボス・贈り物・誘う・ふりかえり・点灯式・ライブ・先生用は各ファイルの画面（XmasSub）
+ *   謎・ボス・贈り物・誘う・ふりかえり・点灯式・ライブは各ファイルの画面（XmasSub）。先生用はイベントの状況（EventStaffScreen）から
  * 状態は GET /tree/xmas の 1 回（ポーリングしない＝負荷と安全 §5）。開いたとき・画面から戻ったとき・提出の後に取り直す
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -19,7 +19,6 @@ import { XmasBoxScreen, XmasDoorScreen, puzzleEntry } from './XmasPuzzles';
 import { XmasBossScreen, bossEntry } from './XmasBoss';
 import { XmasGiftScreen, XmasInviteScreen, XmasThankYou, XmasWelcome, socialEntry } from './XmasSocial';
 import { XmasCeremonyScreen, XmasLiveScreen, XmasRecapScreen, ceremonyEntry } from './XmasCeremony';
-import { XmasStaffScreen, staffEntry } from './XmasStaff';
 import type { XmasSub, XmasSubProps } from './xmasTypes';
 import '../../../../styles/tree-xmas.css';
 
@@ -328,7 +327,6 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
       recap: XmasRecapScreen,
       ceremony: XmasCeremonyScreen,
       live: XmasLiveScreen,
-      staff: XmasStaffScreen,
     }[stage.sub];
     // 各画面は hooks を使うので要素として描く（関数として呼ばない）
     return <S {...sp} />;
@@ -346,7 +344,7 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
       />
     );
   }
-  const entries = [puzzleEntry, bossEntry, socialEntry, ceremonyEntry, staffEntry].map((f, i) => <span key={i} style={{ display: 'contents' }}>{f({ state, open })}</span>);
+  const entries = [puzzleEntry, bossEntry, socialEntry, ceremonyEntry].map((f, i) => <span key={i} style={{ display: 'contents' }}>{f({ state, open })}</span>);
   entries.push(<XmasThankYou key="thanks" state={state} />);
   return (
     <XmasScreen

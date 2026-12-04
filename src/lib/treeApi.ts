@@ -1707,6 +1707,4 @@ export interface XmasStaffPlay {
   fields: { field: string; name: string; correct: number; total: number }[];
 }
 export const fetchXmasStaffPlays = (user: string) => get<{ plays: XmasStaffPlay[] }>(`/tree/xmas/staff/plays${xq()}&user=${encodeURIComponent(user)}`);
-export const saveXmasStaffConfig = (patch: Partial<Pick<XmasConfig, 'full' | 'orn' | 'gold' | 'small' | 'lockNeed' | 'milestones' | 'liveFrom' | 'liveUntil'>>) =>
-  post<{ config: XmasConfig }>(`/tree/xmas/staff/config${xq()}`, patch);
 export const swapXmasColors = (body: { a: string; b: string } | { a: string; color: number }) => post<{ ok: boolean }>(`/tree/xmas/staff/swap${xq()}`, body);

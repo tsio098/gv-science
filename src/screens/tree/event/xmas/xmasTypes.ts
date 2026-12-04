@@ -3,10 +3,10 @@ import type { TreeMe, XmasState } from '../../../../lib/treeApi';
 import type { ToastItem } from '../../trophy/toastQueue';
 
 /**
- * クリスマスの各機能（謎・ボス・贈り物・誘う・点灯式・ふりかえり・ライブ・先生用）の画面が受け取るもの（XmasFlow が渡す）。
+ * クリスマスの各機能（謎・ボス・贈り物・誘う・点灯式・ふりかえり・ライブ）の画面が受け取るもの（XmasFlow が渡す）。
  * 各機能は自分のファイルだけで完結させ、XmasFlow には「パネルの入口」と「開いた画面」を返す
  */
-export type XmasSub = 'box' | 'door' | 'boss' | 'gift' | 'invite' | 'recap' | 'ceremony' | 'live' | 'staff';
+export type XmasSub = 'box' | 'door' | 'boss' | 'gift' | 'invite' | 'recap' | 'ceremony' | 'live';
 
 export interface XmasSubProps {
   state: XmasState;

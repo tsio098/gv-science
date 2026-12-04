@@ -2,12 +2,21 @@
 .xs-body {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 16px 16px 32px;
+  /* LIFF は viewport-fit=cover → ノッチ・ホームバーの分を足す */
+  padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(32px + env(safe-area-inset-bottom, 0px))
+    calc(16px + env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
+/* タブ: スマホは見出しの下に横いっぱい・600px からは右寄せ */
+.xs-tabs {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
 .xs-tab {
+  flex: 1;
   height: 44px;
   padding: 0 16px;
   background: rgba(234, 246, 255, 0.1);
@@ -76,7 +85,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  height: 36px;
+  min-height: 36px;
   padding: 0 5px;
   background: rgba(234, 246, 255, 0.05);
   color: #dcebf6;
@@ -108,26 +117,6 @@
 .xs-n {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.xs-lab {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-}
-.xs-num {
-  width: 56px;
-  height: 40px;
-  box-sizing: border-box;
-  padding: 0 8px;
-  border: 0;
-  background: rgba(234, 246, 255, 0.1);
-  color: #eaf6ff;
-  font-family: 'Press Start 2P', 'DotGothic16', monospace;
-  font-size: 10px;
-}
-.xs-num:focus {
-  outline: 2px solid #ffd86b;
 }
 /* 生徒ごとの演習（タブ「生徒」）*/
 .xs-stu {
@@ -174,7 +163,24 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* スマホの色の一覧は本名を省略せず折り返す（同じ書き出しの名前を取り違えない・12-05 Codex）*/
+@media (max-width: 599px) {
+  .xs-color {
+    padding: 4px 5px;
+    white-space: normal;
+  }
+  .xs-color .xs-n {
+    overflow-wrap: anywhere;
+  }
+}
 @media (min-width: 600px) {
+  .xs-tabs {
+    width: auto;
+    margin-left: auto;
+  }
+  .xs-tab {
+    flex: none;
+  }
   .xs-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
@@ -184,6 +190,6 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .xs-cols.is-all {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }
 }

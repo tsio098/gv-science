@@ -76,7 +76,8 @@ export function EventStaffScreen({ subject: initial, onBack }: Props) {
     return () => {
       alive = false;
     };
-  }, []);
+    // 入口はここだけなので、最初の照会が失敗しても「再読み込み」でクリスマスに切り替えられるように（12-05 Codex）
+  }, [nonce]);
   /** 科目を切り替える。本名と「本名を読み込めませんでした」は前の科目のものなので戻す（2026-10-22 修正: 切り替えても残っていた）*/
   const pickSubject = (s: TreeSubject) => {
     if (s === subject) return;
