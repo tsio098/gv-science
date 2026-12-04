@@ -129,6 +129,51 @@
 .xs-num:focus {
   outline: 2px solid #ffd86b;
 }
+/* 生徒ごとの演習（タブ「生徒」）*/
+.xs-stu {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 12px;
+  background: none;
+  border: 0;
+  color: #eaf6ff;
+  font-size: 14px;
+  text-align: left;
+  width: 100%;
+}
+.xs-play {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: rgba(234, 246, 255, 0.05);
+  font-size: 13px;
+}
+.xs-play-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.xs-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px 16px;
+  font-size: 12px;
+}
+.xs-field {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  min-width: 0;
+}
+@media (min-width: 600px) {
+  .xs-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (min-width: 600px) {
   .xs-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));

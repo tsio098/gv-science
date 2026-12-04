@@ -1680,6 +1680,21 @@ export const setXmasDeco = (deco: string | null) => post<{ deco: string | null }
 export const fetchXmasRecap = () => get<{ recap: XmasRecap | null }>(`/tree/xmas/recap${xq()}`);
 export const markXmasSeen = (body: { ceremony?: true; reveal?: string[] }) => post<{ ok: boolean }>(`/tree/xmas/seen${xq()}`, body);
 export const fetchXmasStaff = () => get<Record<string, unknown>>(`/tree/xmas/staff${xq()}`);
+/** 先生用 1 人の演習ごと（GET /tree/xmas/staff/plays・Proxy handleXmasStaffPlays・2026-12-04）。ms = 提出 − 開始（途中で閉じて再開した分も入る）*/
+export interface XmasStaffPlay {
+  subject: string;
+  setNo: number;
+  startedAt: number;
+  at: number;
+  ms: number;
+  score: number;
+  max: number;
+  correct: number;
+  total: number;
+  judge: string | null;
+  fields: { field: string; name: string; correct: number; total: number }[];
+}
+export const fetchXmasStaffPlays = (user: string) => get<{ plays: XmasStaffPlay[] }>(`/tree/xmas/staff/plays${xq()}&user=${encodeURIComponent(user)}`);
 export const saveXmasStaffConfig = (patch: Partial<Pick<XmasConfig, 'full' | 'orn' | 'gold' | 'small' | 'lockNeed' | 'milestones' | 'liveFrom' | 'liveUntil'>>) =>
   post<{ config: XmasConfig }>(`/tree/xmas/staff/config${xq()}`, patch);
 export const swapXmasColors = (body: { a: string; b: string } | { a: string; color: number }) => post<{ ok: boolean }>(`/tree/xmas/staff/swap${xq()}`, body);

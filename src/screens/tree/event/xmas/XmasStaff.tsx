@@ -8,8 +8,8 @@
  * nameKey = SHA-256('gv-tree-name|' + userId) の先頭 16 桁（Proxy src/tree.js nameKey と同じ）
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { XmasConfig, XmasLockState, XmasSubject } from '../../../../lib/treeApi';
-import { TreeApiError, XMAS_SUBJECTS, fetchStaffNames, fetchStaffOverview, fetchXmasStaff, gradeLabel, saveXmasStaffConfig, swapXmasColors } from '../../../../lib/treeApi';
+import type { XmasConfig, XmasLockState, XmasStaffPlay, XmasSubject } from '../../../../lib/treeApi';
+import { TreeApiError, XMAS_SUBJECTS, fetchStaffNames, fetchStaffOverview, fetchXmasStaff, fetchXmasStaffPlays, gradeLabel, saveXmasStaffConfig, swapXmasColors } from '../../../../lib/treeApi';
 import { evLeftText, useEvNow } from '../evTheme';
 import { PxBack, XMAS_SUBJECT_JA, xmasColor } from './XmasParts';
 import type { XmasEntry, XmasSubProps } from './xmasTypes';
@@ -80,7 +80,7 @@ export const staffEntry: XmasEntry = ({ state, open }) =>
     </button>
   ) : null;
 
-type Tab = 'all' | 'color' | 'line';
+type Tab = 'all' | 'stu' | 'color' | 'line';
 
 /** 先生用進捗一覧の帯からも開くので、使うのは state.staff と onClose だけ */
 export function XmasStaffScreen({ state, onClose }: Pick<XmasSubProps, 'state' | 'onClose'>) {
@@ -148,9 +148,9 @@ export function XmasStaffScreen({ state, onClose }: Pick<XmasSubProps, 'state' |
               先生用{data?.event ? ` · ${hmw(now)}${now < data.event.endAt ? ` · ${evLeftText(data.event.endAt, now)}` : ''}` : ''}
             </span>
             <div role="tablist" style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-              {(['all', 'color', 'line'] as Tab[]).map((t) => (
+              {(['all', 'stu', 'color', 'line'] as Tab[]).map((t) => (
                 <button key={t} type="button" role="tab" aria-selected={tab === t} className={`xs-tab xm-px2 xm-dot${tab === t ? ' is-on' : ''}`} onClick={() => setTab(t)}>
-                  {{ all: 'ぜんぶ', color: '色', line: '線' }[t]}
+                  {{ all: 'ぜんぶ', stu: '生徒', color: '色', line: '線' }[t]}
                 </button>
               ))}
             </div>
@@ -167,11 +167,15 @@ export function XmasStaffScreen({ state, onClose }: Pick<XmasSubProps, 'state' |
           ) : (
             <>
               {tab === 'all' && <Summary d={data} />}
-              <div className={`xs-cols is-${tab}`}>
-                {tab === 'all' && <Progress d={data} />}
-                {tab !== 'line' && <Colors d={data} names={names} onChanged={() => setNonce((n) => n + 1)} />}
-                {tab !== 'color' && <Lines d={data} onSaved={() => setNonce((n) => n + 1)} />}
-              </div>
+              {tab === 'stu' ? (
+                <Students d={data} names={names} />
+              ) : (
+                <div className={`xs-cols is-${tab}`}>
+                  {tab === 'all' && <Progress d={data} />}
+                  {tab !== 'line' && <Colors d={data} names={names} onChanged={() => setNonce((n) => n + 1)} />}
+                  {tab !== 'color' && <Lines d={data} onSaved={() => setNonce((n) => n + 1)} />}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -446,6 +450,106 @@ function Lines({ d, onSaved }: { d: XmasStaffData; onSaved: () => void }) {
           </span>
         </span>
       </button>
+    </div>
+  );
+}
+
+const JUDGE_JA: Record<string, string> = { gold: '金', orn: 'オーナメント', small: '小さな光', none: '—' };
+const GRADE_ORDER = ['H3', '既卒', 'H2', 'H1', 'J3', 'J2', 'J1'];
+const gradeRank = (g: string) => {
+  const i = GRADE_ORDER.indexOf(g);
+  return i < 0 ? 99 : i;
+};
+/** かかった時間「32分10秒」（40 分を超えるのは途中で閉じて再開したとき）*/
+const dur = (ms: number) => `${Math.floor(ms / 60000)}分${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}秒`;
+const pct = (c: number, t: number) => (t ? Math.round((c / t) * 100) : 0);
+const rateColor = (p: number) => (p < 50 ? '#FF8A98' : p >= 80 ? '#9FE6F2' : '#DCEBF6');
+
+/** 生徒ごとの演習（2026-12-04 先生「各生徒の演習ごとの得点と分野の正答率、かかった時間」）。押した生徒だけ取る（Proxy の CPU のため 1 人分ずつ）*/
+function Students({ d, names }: { d: XmasStaffData; names: Record<string, string> }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [plays, setPlays] = useState<Record<string, XmasStaffPlay[] | 'err'>>({});
+  const list = useMemo(
+    () =>
+      d.users
+        .filter((u) => u.tried > 0)
+        .sort((a, b) => gradeRank(a.grade) - gradeRank(b.grade) || (names[a.userId] ?? a.nickname).localeCompare(names[b.userId] ?? b.nickname, 'ja')),
+    [d.users, names]
+  );
+  const toggle = (id: string) => {
+    setOpen((o) => (o === id ? null : id));
+    const had = plays[id];
+    if (had && had !== 'err') return;
+    if (had === 'err') setPlays(({ [id]: _, ...m }) => m);
+    fetchXmasStaffPlays(id)
+      .then((r) => setPlays((m) => ({ ...m, [id]: r.plays })))
+      .catch(() => setPlays((m) => ({ ...m, [id]: 'err' })));
+  };
+  if (!list.length) return <span className="xm-dot xs-sub">まだ演習をした生徒はいません。</span>;
+  return (
+    <div className="xs-stack" style={{ gap: 6 }}>
+      {list.map((u) => {
+        const p = plays[u.userId];
+        const isOpen = open === u.userId;
+        return (
+          <div key={u.userId} className="xm-box" style={{ display: 'flex', flexDirection: 'column' }}>
+            <button type="button" className="xs-stu xm-dot" aria-expanded={isOpen} onClick={() => toggle(u.userId)}>
+              <span className="xs-g" style={{ fontSize: 11, width: 32, flex: 'none' }}>
+                {gradeLabel(u.grade)}
+              </span>
+              <span className="xs-n" style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }}>
+                {names[u.userId] ?? u.nickname}
+              </span>
+              <span className="xs-sub">{u.tried} 回</span>
+              <span aria-hidden="true" className="xs-sub">
+                {isOpen ? '▲' : '▼'}
+              </span>
+            </button>
+            {isOpen && (
+              <div className="xs-stack" style={{ gap: 8, padding: '0 10px 12px' }}>
+                {!p ? (
+                  <span className="xm-dot xs-sub">読み込み中…</span>
+                ) : p === 'err' ? (
+                  <span className="xm-dot xs-sub">読み込めませんでした。名前を押し直すと読み直します。</span>
+                ) : !p.length ? (
+                  <span className="xm-dot xs-sub">提出した演習はありません。</span>
+                ) : (
+                  [...p].reverse().map((x) => (
+                    <div key={`${x.subject}-${x.setNo}`} className="xs-play xm-dot">
+                      <div className="xs-play-head">
+                        <span>
+                          {XMAS_SUBJECT_JA[x.subject] ?? x.subject} #{x.setNo}
+                        </span>
+                        <span className="xs-sub">{hm(x.at)}</span>
+                        <span style={{ marginLeft: 'auto', color: x.judge === 'gold' ? '#FFD86B' : x.judge === 'orn' ? '#9FE6F2' : '#DCEBF6' }}>
+                          {x.score} / {x.max} 点 · {JUDGE_JA[x.judge ?? 'none'] ?? x.judge}
+                        </span>
+                      </div>
+                      <div className="xs-sub">
+                        正解 {x.correct} / {x.total} 問 · {dur(x.ms)}
+                      </div>
+                      <div className="xs-fields">
+                        {[...x.fields]
+                          .sort((a, b) => pct(a.correct, a.total) - pct(b.correct, b.total))
+                          .map((f) => (
+                            <span key={f.field} className="xs-field">
+                              <span className="xs-n" style={{ whiteSpace: 'nowrap' }}>
+                                {f.name}
+                              </span>
+                              <span style={{ color: rateColor(pct(f.correct, f.total)), flex: 'none' }}>
+                                {f.correct}/{f.total}（{pct(f.correct, f.total)}%）
+                              </span>
+                            </span>
+                          ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
