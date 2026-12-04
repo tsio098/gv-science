@@ -167,6 +167,15 @@
   width: 1074px;
   height: 1704px;
 }
+/* スマホ E01: 箱を押すためにパネルの上まで送れる海底の下端を、下の余白の色へ溶かす（切れ目が見えてダサい 12-05 先生・Codex）。箱の当たりは下端の 105px 手前まで */
+.xm-root:not(.is-dock) .xm-vp .xm-scene::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 72px;
+  background: linear-gradient(to bottom, rgba(4, 11, 26, 0), #040b1a);
+  pointer-events: none;
+}
 .xm-orn {
   position: absolute;
   width: 9px;
