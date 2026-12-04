@@ -175,6 +175,15 @@
   width: 1074px;
   height: 768px;
 }
+/* 続きの画像が読めなかったときだけ: 場面の下 72px を背景色へ溶かす（箱の当たりは下端の 105px 手前まで）*/
+.xm-root:not(.is-dock) .xm-scene.is-noext::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 72px;
+  background: linear-gradient(to bottom, rgba(4, 11, 26, 0), #040b1a);
+  pointer-events: none;
+}
 .xm-orn {
   position: absolute;
   width: 9px;

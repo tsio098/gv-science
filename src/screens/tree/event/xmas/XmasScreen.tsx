@@ -74,6 +74,8 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   const glow = glowMode === 'mine';
   const glowCtx = useMemo(() => ({ glow: glowMode, setGlow: setGlowMode }), [glowMode]);
   const [zoom, setZoom] = useState(false);
+  // 海底の続きの画像が読めなかったら、場面の下端を背景色へ溶かす（切れ目を出さない保険・12-05 Codex）
+  const [extFail, setExtFail] = useState(false);
   const [rules, setRules] = useState(!!rulesFirst || ev.phase === 'soon');
   const [pressed, setPressed] = useState<Set<number>>(() => new Set());
   const vp = useRef<HTMLDivElement>(null);
@@ -241,8 +243,8 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     <div className={`xm-root${dock ? ' is-dock' : ''}`}>
       <div ref={vp} className={`xm-vp${zoom ? ' is-zoom' : ''}`} role="region" aria-label="塾のツリー（スクロールで動かせる）" onPointerDown={deco ? skipDeco : undefined}>
         <div style={{ position: 'relative', width: zoom ? 1074 : '100%', height: Math.round(1704 * scale) + (dock ? 0 : panelH + 12), overflow: 'hidden' }}>
-          <div className="xm-scene" style={{ left, transform: zoom ? 'none' : `scale(${scale})` }}>
-            {!dock && <img className="xm-bg-ext xm-pix" src={`${XMAS_ASSET}scene_ext@6x.png`} alt="" draggable={false} />}
+          <div className={`xm-scene${extFail ? ' is-noext' : ''}`} style={{ left, transform: zoom ? 'none' : `scale(${scale})` }}>
+            {!dock && !extFail && <img className="xm-bg-ext xm-pix" src={`${XMAS_ASSET}scene_ext@6x.png`} alt="" draggable={false} onError={() => setExtFail(true)} />}
             <XmasScene
               tree={t?.tree ?? ''}
               smalls={t?.smalls ?? ''}
