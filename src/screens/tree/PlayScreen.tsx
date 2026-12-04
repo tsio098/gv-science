@@ -39,7 +39,7 @@
  * - Message in a Bottle（2026-10-25・ボード B06）: 届いたボトル（session.bottleId）と ABYSS からの招待状（session.invite）は 1 問・制限時間なし・
  *   アリーナと同じく画面を離れたら即採点（中断も採点）。1 問だけなので、決定していなくても選んだ（入力した）答えで採点する。
  *   提出は /tree/bottle/submit・/tree/bottle/invite/submit。ボトルは羊皮紙の色（is-ev-bottle）・招待状は ABYSS の色。「あとで復習」は出さない
- * - クリスマスの共テ模試（2026-12-05〜・session.xmas）: 全体 40 分（Proxy の endsAt まで・問題ごとの時間で次へ進めない）・アリーナと同じく
+ * - クリスマスの共テ模試（2026-12-05〜・session.xmas）: 全体 40 分（1 問目が画面に出てから・Proxy の endsAt まで・問題ごとの時間で次へ進めない）・アリーナと同じく
  *   画面を離れたら終了（離れている間は問題を隠す）・時間切れは決定した問題だけで採点。決定するたびに決定済みの解答を Proxy にも途中保存する
  *   （10 秒に 1 回まで・送れなくても止めない＝LINE のブラウザが落ちて端末の保存が消えても採点に入る・11-30 先生）。提出は /tree/xmas/submit。「あとで復習」は出さない
  */
@@ -254,6 +254,11 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   /** クリスマスの共テ模試（全体 40 分・1 回だけ）*/
   const xmasInfo = (session as Partial<XmasSession>).xmas ?? null;
   const isXmas = !!xmasInfo;
+  /**
+   * 40 分の終わり（端末の時計）。Proxy は 1 問目が画面に出た時刻から数える（12-04 先生）→ 出る前の endsAt は仮（開始 + 5 分 + 40 分）で、
+   * 1 問目が出た瞬間に「端末の今 + 40 分」へ縮める。残りの表示は 40:00 を超えない＝出るまで 40:00 のまま
+   */
+  const [xmasEndsAt, setXmasEndsAt] = useState(() => xmasInfo?.endsAt ?? 0);
   /** 季節イベント: 挑戦（5 問・ふつうの提出）とテスト（20 問・1 回だけ）*/
   const evKind = (session as { event?: { kind?: string } }).event?.kind ?? null;
   const isEventTest = (session as { eventTest?: boolean }).eventTest === true;
@@ -404,6 +409,8 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       shownRef.current = true;
       setShown(true);
       void markPlayShown(session.sessionId);
+      // 40 分はここから（Proxy の shown_at は届いた時刻＝これより少し後なので、端末の締め切りは Proxy より遅れない・応答が届かなくてもよい）
+      if (xmasInfo) setXmasEndsAt((e) => Math.min(e, Date.now() + xmasInfo.limitMs));
     }
     const r = resumeAt.current;
     resumeAt.current = null;
@@ -433,7 +440,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   const arenaLimitMs = isArena ? units.reduce((s, u) => s + u.limitSec * 1000, 0) + ARENA_EXTRA_MS : 0;
   const decidedMs = () => Object.values(times.current).reduce((s, v) => s + (Number(v) || 0), 0);
   // クリスマス: 全体 40 分の残り（Proxy の endsAt まで・端末の時計）。now（performance）と一緒に 250ms ごとに描き直る
-  const xmasLeftMs = xmasInfo ? Math.max(0, xmasInfo.endsAt - Date.now()) : 0;
+  const xmasLeftMs = xmasInfo ? Math.max(0, Math.min(xmasInfo.limitMs, xmasEndsAt - Date.now())) : 0;
   const arenaUsedMs = isArena ? decidedMs() + (decidedIdx.current === idx ? 0 : elapsed) : 0;
   const filledQ = (q: PlayQuestion) =>
     q.answer.kind === 'parts'
@@ -726,7 +733,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   const decide = (timeUp = false) => {
     if ((!allPicked && !timeUp) || submitting || endedRef.current) return;
     // クリスマス: 40 分を過ぎた決定は受けない（スリープ復帰直後など 250ms の時計より先に押せた・次の時計で時間切れの採点へ・12-04 Codex）
-    if (xmasInfo && Date.now() >= xmasInfo.endsAt) return;
+    if (xmasInfo && Date.now() >= xmasEndsAt) return;
     // 同じ問題で 2 回進めない（決定の 2 度押し・時間切れと決定が同じ瞬間。前は 2 回目で時間が 0 に上書きされていた）。
     // 最後の問題は提出の失敗後に押し直せるよう止めない（2 回送らないのは submit 側で止める）
     if (decidedIdx.current === idx && idx + 1 < units.length) return;
