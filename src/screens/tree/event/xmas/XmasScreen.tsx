@@ -14,7 +14,7 @@ import { XmasScene, type XmasSceneFx } from './XmasScene';
 import { XmasDecorate } from './XmasDecorate';
 import { bellTapSeq, xmasSfx } from './xmasSfx';
 import * as SEQ from './xmasSeqData';
-import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, decodeColors, decodeThreads, decodeXmasTree, nextTicketText, slotXY, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
+import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_ASSET, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, decodeColors, decodeThreads, decodeXmasTree, nextTicketText, slotXY, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
 import '../../../../styles/tree-xmas.css';
 
 /** その状態になってから次にツリーを開いたとき 1 回（A04-3 星は fullAt・A04-2 箱は鍵のことばで開けた本人が謎の画面で立てる・A06-3 光の糸は本数）*/
@@ -242,6 +242,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
       <div ref={vp} className={`xm-vp${zoom ? ' is-zoom' : ''}`} role="region" aria-label="塾のツリー（スクロールで動かせる）" onPointerDown={deco ? skipDeco : undefined}>
         <div style={{ position: 'relative', width: zoom ? 1074 : '100%', height: Math.round(1704 * scale) + (dock ? 0 : panelH + 12), overflow: 'hidden' }}>
           <div className="xm-scene" style={{ left, transform: zoom ? 'none' : `scale(${scale})` }}>
+            {!dock && <img className="xm-bg-ext xm-pix" src={`${XMAS_ASSET}scene_ext@6x.png`} alt="" draggable={false} />}
             <XmasScene
               tree={t?.tree ?? ''}
               smalls={t?.smalls ?? ''}

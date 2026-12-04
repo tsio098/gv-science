@@ -167,14 +167,13 @@
   width: 1074px;
   height: 1704px;
 }
-/* スマホ E01: 箱を押すためにパネルの上まで送れる海底の下端を、下の余白の色へ溶かす（切れ目が見えてダサい 12-05 先生・Codex）。箱の当たりは下端の 105px 手前まで */
-.xm-root:not(.is-dock) .xm-vp .xm-scene::after {
-  content: '';
+/* スマホ E01: 箱を押すためにパネルの上まで送れる余白に、海底の続き（Codex 生成・下端は #040b1a）を敷く（切れ目が見えてダサい 12-05 先生）*/
+.xm-scene > img.xm-bg-ext {
   position: absolute;
-  inset: auto 0 0;
-  height: 72px;
-  background: linear-gradient(to bottom, rgba(4, 11, 26, 0), #040b1a);
-  pointer-events: none;
+  left: 0;
+  top: 1704px;
+  width: 1074px;
+  height: 768px;
 }
 .xm-orn {
   position: absolute;
