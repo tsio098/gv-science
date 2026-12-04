@@ -126,9 +126,31 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     const t = window.setTimeout(() => void reload().then((st) => { if (!st) t2 = window.setTimeout(() => void reload(), 15_000); }), Math.max(0, soonLeft) + 1000 + Math.random() * 3000);
     return () => { window.clearTimeout(t); window.clearTimeout(t2); };
   }, [soonLeft, reload]);
+  // 開催中に開いたまま区切り（毎日 0:00＝回数の回復・12/23 23:00＝ライブ）をまたいだら取り直す。
+  // ライブは GET で「見た」印と x_live が付く（LIFF だけでライブに入ると付かなかった・12-04 Codex）。1〜21 秒ずらす（負荷と安全 §5）
+  // 解答中は取り直さない（「n 回目」が変わる・提出で取り直す）。隠れている間は戻ったときの取り直しに任せる。失敗したら 15 秒後にもう 1 回
+  const openNow = state?.event?.phase === 'open' ? state.event.now : null;
+  const liveFrom = state?.live?.from ?? null;
+  const stageKind = useRef(stage.kind);
+  stageKind.current = stage.kind;
+  useEffect(() => {
+    if (openNow == null) return;
+    const JST = 9 * 3600_000, DAY = 86400_000;
+    const nextDay = (Math.floor((openNow + JST) / DAY) + 1) * DAY - JST;
+    const at = liveFrom != null && liveFrom > openNow ? Math.min(nextDay, liveFrom) : nextDay;
+    let t2: number | undefined;
+    let off = false;
+    const go = (retry: boolean) => {
+      if (off || stageKind.current === 'play' || document.visibilityState !== 'visible') return;
+      void reload().then((st) => { if (!st && retry && !off) t2 = window.setTimeout(() => go(false), 15_000); });
+    };
+    const t = window.setTimeout(() => go(true), at - openNow + 1000 + Math.random() * 20_000);
+    return () => { off = true; window.clearTimeout(t); window.clearTimeout(t2); };
+  }, [openNow, liveFrom, reload]);
 
   // 12/24 の点灯式（その日にはじめて開いたとき 1 回だけ・Proxy の ceremony）・12/23 23:00〜24:00 のライブは、ツリーを開いたら自動で出す
-  const autoOpened = useRef(false);
+  // 種類ごとに 1 回（23:00 のライブや歓迎を出した後でも、開いたまま 12/24 0:00 を迎えたら点灯式が出る・12-04 Codex）
+  const autoOpened = useRef(new Set<'welcome' | 'ceremony' | 'live'>());
   // E08 WELCOME: 誘われた子が挑戦する前に開いたとき 1 回（端末に印）
   const [welcome, setWelcome] = useState(false);
   const closeWelcome = () => {
@@ -140,18 +162,19 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     setWelcome(false);
   };
   useEffect(() => {
-    if (!state || autoOpened.current || stage.kind !== 'tree') return;
-    if (state.me?.invitedBy && !state.me.tried && state.event?.phase === 'open' && !welcomeSeen()) {
-      autoOpened.current = true;
+    if (!state || welcome || stage.kind !== 'tree') return;
+    const done = autoOpened.current;
+    if (!done.has('welcome') && state.me?.invitedBy && !state.me.tried && state.event?.phase === 'open' && !welcomeSeen()) {
+      done.add('welcome');
       setWelcome(true);
-    } else if (state.ceremony || (state.reveal && state.reveal.length > 0)) {
-      autoOpened.current = true;
+    } else if (!done.has('ceremony') && (state.ceremony || (state.reveal && state.reveal.length > 0))) {
+      done.add('ceremony');
       setStage({ kind: 'sub', sub: 'ceremony' });
-    } else if (state.live?.now) {
-      autoOpened.current = true;
+    } else if (!done.has('live') && state.live?.now) {
+      done.add('live');
       setStage({ kind: 'sub', sub: 'live' });
     }
-  }, [state, stage.kind]);
+  }, [state, stage.kind, welcome]);
 
   const solving = stage.kind === 'play';
   useEffect(() => {
