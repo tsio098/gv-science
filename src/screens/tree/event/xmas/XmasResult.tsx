@@ -61,7 +61,8 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
   const l = result.light;
   const pct = Math.floor(result.summary.rate * 100 + 1e-9);
   const band: Band =
-    l && (l.kind === 'orn' || l.kind === 'gold') && l.rare ? 'rare' : l && l.first ? 'first' : j.kind === 'gold' ? 'gold' : j.kind === 'orn' ? 'orn' : j.oops ? 'oops' : j.kind === 'small' ? 'small' : 'low';
+    // はじめての灯りが先（ツリー・飾る演出もはじめての形で描く。色違いが同時に出ても FIRST と ×2 に揃える・12-05 Codex 点検）
+    l && l.first ? 'first' : l && (l.kind === 'orn' || l.kind === 'gold') && l.rare ? 'rare' : j.kind === 'gold' ? 'gold' : j.kind === 'orn' ? 'orn' : j.oops ? 'oops' : j.kind === 'small' ? 'small' : 'low';
   const my = l ? xmasColor(l.color) : '#9FC3DA';
   // 得点（100 点満点に換算＝得点率×100・12-04 先生「判定も得点で」）
   const need = Math.max(0, 80 - pct);

@@ -1559,6 +1559,8 @@ export interface XmasState {
     smalls: number;
     /** 自分の灯りの通し番号（tree の何番目か・1 始まり）*/
     mine: number[];
+    /** 自分の小さな光の番号（smalls の何番目か・0 始まり・12-05 から。前の分は入っていない）*/
+    mineSmalls?: number[];
     tried: number;
     bests: Record<string, number>;
     firstLight: boolean;
@@ -1601,7 +1603,8 @@ export interface XmasResult {
   summary: { correct: number; total: number; score?: number; max?: number; rate: number; elapsedMs: number };
   judge: { kind: XmasJudgeKind; oops: boolean; rate: number; recorded: boolean };
   /** 飾った灯り（seq = 飾った順・1 始まり / bubble = 400 個を超えた分＝光の泡）・小さな光は kind 'small' */
-  light: { seq?: number; kind: 'orn' | 'gold' | 'small'; first?: boolean; rare?: 's' | 'j' | 'c' | null; bubble?: boolean; color: number } | null;
+  /** small = 小さな光の番号（smalls の何番目か・12-05 から）*/
+  light: { seq?: number; small?: number; kind: 'orn' | 'gold' | 'small'; first?: boolean; rare?: 's' | 'j' | 'c' | null; bubble?: boolean; color: number } | null;
   best: { before: number; after: number } | null;
   riddle: { subject: string; text: string } | null;
   gift: boolean;
@@ -1651,7 +1654,7 @@ export interface XmasBossResult {
 const xq = () => `?${C2}${evQ()}`;
 export async function fetchXmas(): Promise<XmasState> {
   try {
-    return await get<XmasState>(`/tree/xmas${xq()}`);
+    return await get<XmasState>(`/tree/xmas${xq()}&th=2`); // th=2: 光の糸の '~' の形を読める（12-05）
   } catch (e) {
     // D1 の表がまだ無い（EVENT_NOT_READY）・古い Proxy（404）→ イベントなし。ほかの 503 は読み込みエラー（再読み込みボタン・12-04 Codex）
     if (e instanceof TreeApiError && (e.status === 404 || e.code === 'EVENT_NOT_READY')) return { event: null };

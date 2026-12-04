@@ -14,7 +14,7 @@ import { XmasScene, type XmasSceneFx } from './XmasScene';
 import { XmasDecorate } from './XmasDecorate';
 import { bellTapSeq, xmasSfx } from './xmasSfx';
 import * as SEQ from './xmasSeqData';
-import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, decodeColors, decodeXmasTree, nextTicketText, slotXY, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
+import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, decodeColors, decodeThreads, decodeXmasTree, nextTicketText, slotXY, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
 import '../../../../styles/tree-xmas.css';
 
 /** その状態になってから次にツリーを開いたとき 1 回（A04-3 星は fullAt・A04-2 箱は鍵のことばで開けた本人が謎の画面で立てる・A06-3 光の糸は本数）*/
@@ -95,7 +95,12 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     return l && l.slot != null ? slotXY(l.slot) : null;
   }, [decorate, t?.tree, full]);
   // A06-2: 小さな光（取り直した smalls の、その色の最後の 1 つ）
-  const smallIdx = useMemo(() => (decorate?.kind === 'small' ? decodeColors(t?.smalls ?? '').lastIndexOf(decorate.color) : -1), [decorate, t?.smalls]);
+  // 番号（light.small）が取り直した smalls に入ってから。番号の無い前の応答は色の最後の 1 つ（同じ色の別の子のこともある）
+  const smallIdx = useMemo(() => {
+    if (decorate?.kind !== 'small') return -1;
+    const cols = decodeColors(t?.smalls ?? '');
+    return decorate.small != null ? (decorate.small < cols.length ? decorate.small : -1) : cols.lastIndexOf(decorate.color);
+  }, [decorate, t?.smalls]);
   const [fx, setFx] = useState<XmasSceneFx | null>(null);
   const fxTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(fxTimer.current), []);
@@ -140,7 +145,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   }, [decorate, decoXY?.[0], decoXY?.[1], smallIdx]);
 
   // 1 回だけの動き（飾る演出の後に 1 つずつ）: A04-3 星が灯る → A04-2 箱が開く → A06-3 光の糸がつながる
-  const threadN = Math.floor((t?.threads?.length ?? 0) / 4);
+  const threadN = useMemo(() => decodeThreads(t?.threads ?? '').length, [t?.threads]); // '~' 7 文字と前の 4 文字が混ざる
   useEffect(() => {
     if (fx || deco || decorate || !t) return;
     let next: XmasSceneFx | null = null;
@@ -244,6 +249,8 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
               full={full}
               star={!!t?.star}
               mine={me?.mine ?? []}
+              mineSmalls={me?.mineSmalls}
+              mySmalls={me?.smalls ?? 0}
               myColor={me ? me.color : null}
               glow={glowMode != null}
               group={glowMode === 'group' && me ? me.group : null}

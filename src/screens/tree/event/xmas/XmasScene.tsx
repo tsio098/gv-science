@@ -8,7 +8,7 @@
 import { memo, useEffect, useState, type ReactNode } from 'react';
 import { GARLAND_D, SCENE_H, SCENE_W } from './sceneData';
 import { XmasDoorArt } from './XmasPuzzles';
-import { BOX_RECT, DOOR_RECT, FIRST_C, FirstShape, PxBell, RareShape, XMAS_ASSET, XMAS_GOLD, bellXY, bubbleXY, decodeColors, decodeThreads, decodeXmasTree, slotXY, smallXY, xmasColor } from './XmasParts';
+import { BOX_RECT, DOOR_RECT, FIRST_C, FirstShape, PxBell, RareShape, XMAS_ASSET, XMAS_GOLD, bellXY, bubbleXY, decodeColors, decodeThreads, type XmasThreadEnd, decodeXmasTree, slotXY, smallXY, xmasColor } from './XmasParts';
 import { xmasSfx } from './xmasSfx';
 import * as SEQ from './xmasSeqData';
 import '../../../../styles/tree-xmas-scene.css';
@@ -41,6 +41,9 @@ interface Props {
   star: boolean;
   /** 自分の灯りの通し番号・自分の色（「自分の分を光らせる」）*/
   mine: number[];
+  /** 自分の小さな光の番号（無い・足りないときは色で見る＝12-05 より前の分）*/
+  mineSmalls?: number[];
+  mySmalls?: number;
   myColor: number | null;
   glow: boolean;
   /** 仲間の色を光らせる（P03）: この系統（色 ÷ 10）の灯りを自分の分の代わりに */
@@ -66,7 +69,7 @@ interface Props {
   hideSeq?: number | null;
 }
 
-function XmasSceneBody({ tree, smalls, threads, full, star, mine, myColor, glow, group = null, onBell, pressed, bellLetters, taps, peal, onBox, boxOpen, boxHint, doorVisible, doorOpened, onDoor, fx = null, children, hideSeq = null }: Props) {
+function XmasSceneBody({ tree, smalls, threads, full, star, mine, mineSmalls = [], mySmalls = 0, myColor, glow, group = null, onBell, pressed, bellLetters, taps, peal, onBox, boxOpen, boxHint, doorVisible, doorOpened, onDoor, fx = null, children, hideSeq = null }: Props) {
   // A07: 光らせたとき（自分の分・仲間の色）光る灯りが 3 回ふくらむ・和音（ボタンはパネルと謎の画面にあるので場面で見て鳴らす）
   const [pulse, setPulse] = useState(false);
   useEffect(() => {
@@ -83,34 +86,55 @@ function XmasSceneBody({ tree, smalls, threads, full, star, mine, myColor, glow,
   const lights = decodeXmasTree(tree, full);
   const mineSet = new Set(mine);
   const isMe = (seq: number, color: number) => (group != null ? Math.floor(color / 10) === group : mineSet.has(seq));
-  const smallMe = (c: number) => (group != null ? Math.floor(c / 10) === group : myColor != null && c === myColor);
+  // 色は 3〜4 人で同じなので番号で。番号の無い前の分（12-05 より前）が残っていれば色でも
+  const smallSet = new Set(mineSmalls);
+  // 番号の無い分は番号の付いた最初の光より前にしかない（smalls は足した順）→ 色で当てるのはそこまで
+  const oldBefore = mySmalls > mineSmalls.length ? (mineSmalls.length ? Math.min(...mineSmalls) : Infinity) : 0;
+  const smallMe = (c: number, i: number) => (group != null ? Math.floor(c / 10) === group : smallSet.has(i) || (i < oldBefore && myColor != null && c === myColor));
   const smallCols = decodeColors(smalls);
   const starFx = fx?.k === 'star';
   /** 1 回の動きの class（星の脈打ち ＞ 光らせたときのふくらみ・薄くなる）*/
   const fxCls = (me: boolean) => (starFx ? ' xsc-wave' : pulse ? (me ? ' xsc-pulse' : ' xsc-dim') : '');
 
-  // 光の糸（E12）: 色ごとの最初の灯り（無ければ最初の小さな光）の真ん中どうし
+  // 光の糸（E12）: 端 = その人の最初の灯り（seq）か小さな光（番号）の真ん中。前の形（色）は色ごとの最初の灯り
   const centerOf = new Map<number, [number, number]>();
+  const seqAt = new Map<number, { p: [number, number]; color: number }>();
   let bubbleN = 0;
   for (const l of lights) {
     const b = l.slot == null ? bubbleXY(bubbleN++) : null;
-    if (centerOf.has(l.color)) continue;
     const p = b ?? slotXY(l.slot!);
-    centerOf.set(l.color, b ? [p[0] + 3, p[1] + 3] : [p[0] + 4, p[1] + 6]);
+    const c: [number, number] = b ? [p[0] + 3, p[1] + 3] : [p[0] + 4, p[1] + 6];
+    seqAt.set(l.seq, { p: c, color: l.color });
+    if (!centerOf.has(l.color)) centerOf.set(l.color, c);
   }
   smallCols.forEach((c, i) => {
     if (centerOf.has(c)) return;
     const [x, y] = smallXY(i);
     centerOf.set(c, [x + 6, y + 6]);
   });
-  const threadMe = (a: number, b: number) => (group != null ? Math.floor(a / 10) === group || Math.floor(b / 10) === group : myColor != null && (a === myColor || b === myColor));
-  const lines = decodeThreads(threads).flatMap(([a, b], i) => {
-    const p = centerOf.get(a);
-    const q = centerOf.get(b);
-    if (!p || !q) return [];
+  const endAt = (e: XmasThreadEnd): { p: [number, number]; color: number; me: boolean } | null => {
+    if ('seq' in e) {
+      const s = seqAt.get(e.seq);
+      return s ? { ...s, me: mineSet.has(e.seq) } : null;
+    }
+    if ('small' in e) {
+      const c = smallCols[e.small];
+      if (c == null) return null;
+      const [x, y] = smallXY(e.small);
+      return { p: [x + 6, y + 6], color: c, me: smallSet.has(e.small) };
+    }
+    const p = centerOf.get(e.color);
+    return p ? { p, color: e.color, me: myColor != null && e.color === myColor } : null;
+  };
+  const lines = decodeThreads(threads).flatMap(([ea, eb], i) => {
+    const A = endAt(ea);
+    const B = endAt(eb);
+    if (!A || !B) return [];
+    const p = A.p;
+    const q = B.p;
     const mx = Math.round((p[0] + q[0]) / 2 / 6) * 6 - 3;
     const my = Math.round((p[1] + q[1]) / 2 / 6) * 6 - 3;
-    return [{ i, p, len: Math.hypot(q[0] - p[0], q[1] - p[1]), ang: (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, mx, my, me: threadMe(a, b), isNew: fx?.k === 'thread' && i >= fx.from }];
+    return [{ i, p, len: Math.hypot(q[0] - p[0], q[1] - p[1]), ang: (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, mx, my, me: group != null ? Math.floor(A.color / 10) === group || Math.floor(B.color / 10) === group : A.me || B.me, isNew: fx?.k === 'thread' && i >= fx.from }];
   });
 
   bubbleN = 0;
@@ -143,7 +167,7 @@ function XmasSceneBody({ tree, smalls, threads, full, star, mine, myColor, glow,
       {smallCols.map((c, i) => {
         const [x, y] = smallXY(i);
         const col = xmasColor(c);
-        const me = smallMe(c);
+        const me = smallMe(c, i);
         const rise = fx?.k === 'small' && fx.i === i;
         return (
           <span

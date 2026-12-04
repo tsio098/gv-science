@@ -181,10 +181,25 @@ export const decodeColors = (s: string) => {
   for (let i = 0; i + 2 <= String(s || '').length; i += 2) out.push(parseInt(s.slice(i, i + 2), 36) || 0);
   return out;
 };
-/** 光の糸（4 文字 = 2 人の色）*/
+/** 光の糸の端: 灯りの seq・小さな光の番号・（12-05 より前の糸は）色 */
+export type XmasThreadEnd = { seq: number } | { small: number } | { color: number };
+const SMALL_AT = 30000;
+const endOf = (v: number): XmasThreadEnd => (v >= SMALL_AT ? { small: v - SMALL_AT } : { seq: v });
+/** 光の糸（'~' + 3 文字 × 2 = 2 人それぞれの最初の灯り。前の形は 4 文字 = 2 人の色・Proxy の encodeThreadOf と同じ）*/
 export const decodeThreads = (s: string) => {
-  const out: [number, number][] = [];
-  for (let i = 0; i + 4 <= String(s || '').length; i += 4) out.push([parseInt(s.slice(i, i + 2), 36) || 0, parseInt(s.slice(i + 2, i + 4), 36) || 0]);
+  const out: [XmasThreadEnd, XmasThreadEnd][] = [];
+  const t = String(s || '');
+  for (let i = 0; i < t.length; ) {
+    if (t[i] === '~') {
+      if (i + 7 > t.length) break;
+      out.push([endOf(parseInt(t.slice(i + 1, i + 4), 36) || 0), endOf(parseInt(t.slice(i + 4, i + 7), 36) || 0)]);
+      i += 7;
+    } else {
+      if (i + 4 > t.length) break;
+      out.push([{ color: parseInt(t.slice(i, i + 2), 36) || 0 }, { color: parseInt(t.slice(i + 2, i + 4), 36) || 0 }]);
+      i += 4;
+    }
+  }
   return out;
 };
 
