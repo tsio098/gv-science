@@ -1638,6 +1638,21 @@ export interface XmasRecap {
   typesBySubject?: Record<string, Record<string, { correct: number; total: number }>>;
   overall: { correct: number; total: number; rate: number };
   lines: { orn: number; gold: number };
+  /** 5 日ごとの AI レポート（先生が送った分・新しい順・Proxy src/xreport.js・2026-12-05）。古い Proxy は無い */
+  reports?: XmasReport[];
+}
+export interface XmasReport {
+  period: number;
+  label: string;
+  sentAt: number;
+  report: {
+    summary: string;
+    weak: { name: string; note: string }[];
+    style: { label: string; note: string }[];
+    habits: string[];
+    next: string[];
+    advice: string;
+  };
 }
 export interface XmasBossSession extends TreeSession {
   boss: true;

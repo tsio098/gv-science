@@ -17,7 +17,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import type { XmasRecap, XmasState } from "../../../../lib/treeApi";
+import type { XmasRecap, XmasReport, XmasState } from "../../../../lib/treeApi";
 import {
   fetchXmasRecap,
   gradeLabel,
@@ -1212,6 +1212,75 @@ function AllCard({ state }: { state: XmasState }) {
   );
 }
 
+/* 5 日ごとの AI レポート（先生が確認して送った分・新しい順。区切りのタブ）*/
+function ReportCard({ reports }: { reports: XmasReport[] }) {
+  // LINE の通知（?xr=<区切り>）から来たらその回を開く
+  const [tab, setTab] = useState(() => {
+    const xr = Number(new URLSearchParams(window.location.search).get("xr"));
+    return Math.max(0, reports.findIndex((r) => r.period === xr));
+  });
+  const cur = reports[Math.min(tab, reports.length - 1)];
+  const r = cur.report;
+  const sub = { fontSize: 12, color: "#9FC3DA" } as const;
+  const text = { fontSize: 14, lineHeight: 1.7, margin: 0, whiteSpace: "pre-wrap" } as const;
+  const section = (title: string, body: ReactNode) => (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <span className="xm-dot" style={sub}>
+        {title}
+      </span>
+      {body}
+    </div>
+  );
+  const items = (list: { head: string; note: string }[]) => (
+    <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 }}>
+      {list.map((x, k) => (
+        <li key={k} className="xm-dot" style={text}>
+          {x.head && <span style={{ color: "#FFD86B" }}>{x.head}　</span>}
+          {x.note}
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="xm-box xmc-card">
+      <Head tag="AI REPORT" title="5 日ごとのレポート" />
+      {reports.length > 1 && (
+        <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {reports.map((x, k) => (
+            <button
+              key={x.period}
+              type="button"
+              role="tab"
+              aria-selected={k === tab}
+              className="xm-px2 xm-dot xmf-tab"
+              style={{
+                background: k === tab ? "#55BDCE" : "rgba(234,246,255,.08)",
+                color: k === tab ? "#FFFFFF" : "#C4DDEC",
+              }}
+              onClick={() => setTab(k)}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div key={cur.period} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <span className="xm-dot" style={sub}>
+          {cur.label} の演習から · AI が分析し、先生が確認しました
+        </span>
+        <p className="xm-dot" style={text}>
+          {r.summary}
+        </p>
+        {r.weak.length > 0 && section("苦手な分野", items(r.weak.map((x) => ({ head: x.name, note: x.note }))))}
+        {r.style.length > 0 && section("問題の種類・時間の使い方", items(r.style.map((x) => ({ head: x.label, note: x.note }))))}
+        {r.habits.length > 0 && section("間違えやすいところ", items(r.habits.map((note) => ({ head: "", note }))))}
+        {r.next.length > 0 && section("次にやること", items(r.next.map((note) => ({ head: "", note }))))}
+        {r.advice && section("アドバイス", <p className="xm-dot" style={text}>{r.advice}</p>)}
+      </div>
+    </div>
+  );
+}
+
 /* ── ふりかえり（E07・12/25 までいつでも）── */
 export function XmasRecapScreen({ state, onClose }: XmasSubProps) {
   const recap = useRecap();
@@ -1283,6 +1352,9 @@ export function XmasRecapScreen({ state, onClose }: XmasSubProps) {
               ふりかえり
             </h1>
           </div>
+          {recap && recap !== "error" && !!recap.reports?.length && (
+            <ReportCard reports={recap.reports} />
+          )}
           <div ref={card} className="xmc-shot">
             <XmasLogo size="head" style={{ marginBottom: 4 }} />
             <TrendCard recap={recap} state={state} />

@@ -144,6 +144,14 @@ function takeXmasInvite(): string | null {
     return null;
   }
 }
+/** LINE の通知「クリスマス演習のレポートが届いたよ」のリンク（?open=tree&xr=<区切り>）→ クリスマスのふりかえりを開く（1 回だけ）*/
+function takeXmasReport(): boolean {
+  try {
+    return /^[1-4]$/.test(new URLSearchParams(window.location.search).get('xr') ?? '');
+  } catch {
+    return false;
+  }
+}
 const isSolvingView = (k: string) => k === 'play' || k === 'arenaPlay' || k === 'eventTest' || k === 'bottlePlay' || k === 'invitePlay';
 /**
  * 移ったときに通知を取りに行く画面（2026-10-23 先生決定・D1 読み取り削減）: ツリーと結果画面（ROUTE/ABYSS・季節イベントのテスト）だけ。
@@ -649,6 +657,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
 
   const aiParam = useRef<string | null>(takeAiParam());
   const xmasInvite = useRef<string | null>(takeXmasInvite());
+  const xmasReport = useRef<boolean>(takeXmasReport());
   const setAiUnread = useCallback((n: number | null) => setMe((m) => (m ? { ...m, aiUnread: n } : m)), []);
   const load = useCallback(() => {
     setError(null);
@@ -666,6 +675,9 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
           markXmasInvited(xi).catch(() => {});
           if (!aiId) setView({ kind: 'xmas' });
         }
+        // レポートの通知から来た（?xr=）→ クリスマスのふりかえりへ（AI塩谷β・招待のリンクが先）
+        if (xmasReport.current && !aiId && !xi) setView({ kind: 'xmas', sub: 'recap' });
+        xmasReport.current = false;
         // 着せ替えの錨を端末にも覚える（ログイン画面・GV Science のホームのタイルは誰か分かる前に描くので）
         if (m.iconSkin !== undefined) rememberIconSkin(m.iconSkin);
         const list = treeSubjectsFor(m.subjects, m.grade === '先生');
