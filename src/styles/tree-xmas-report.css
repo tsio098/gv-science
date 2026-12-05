@@ -1,0 +1,376 @@
+/* クリスマスの 5 日ごとの AI レポート（ボード F02 スマホ・F03 iPad の値のまま・2026-12-05）。
+   開く動きは .is-op のときだけ・基底 = 最後の形・2.4 秒で .is-done（止まる端末の保険）*/
+.xr-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: none;
+}
+.xr-card.is-wait {
+  padding: 16px 14px 18px;
+  gap: 12px;
+}
+.xr-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.xr-well {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(159, 230, 242, 0.3), #040b1a 72%);
+}
+.xr-head-t {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.xr-tag {
+  font-size: 8px;
+  color: #9fe6f2;
+}
+.xr-title {
+  font-size: 19px;
+}
+.xr-tabs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.xr-tab {
+  width: 88px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  position: relative;
+  background: rgba(234, 246, 255, 0.08);
+  color: #c4ddec;
+  cursor: pointer;
+  font: inherit;
+}
+.xr-tab[aria-selected='true'] {
+  background: #55bdce;
+  color: #02101e;
+}
+.xr-tab-n {
+  font-size: 14px;
+  line-height: 1;
+}
+.xr-tab-d {
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.85;
+}
+.xr-unread {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 6px;
+  height: 6px;
+  background: #ffd86b;
+  box-shadow: 0 0 6px #ffd86b;
+}
+.xr-cur {
+  font-size: 10px;
+  color: #ffd86b;
+  text-shadow: 2px 2px 0 #02101e;
+}
+.xr-nextnote {
+  margin-left: auto;
+  font-size: 11px;
+  color: #6f93ab;
+  white-space: nowrap;
+}
+.xr-unf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-top: 4px;
+}
+.xr-body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.xr-g {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.xr-gh {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: #eaf6ff;
+}
+.xr-gn {
+  font-size: 9px;
+  color: #ffd86b;
+  width: 22px;
+  flex: none;
+}
+.xr-gl {
+  flex: 1;
+  height: 2px;
+  background: rgba(85, 189, 206, 0.35);
+}
+.xr-sh {
+  margin: 4px 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #9fc3da;
+}
+.xr-sh .xr-r {
+  margin-left: auto;
+  font-size: 11px;
+  color: #6f93ab;
+}
+.xr-rows {
+  display: flex;
+  flex-direction: column;
+}
+.xr-row {
+  padding: 10px 0;
+  border-top: 1px solid rgba(234, 246, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #eaf6ff;
+}
+.xr-rows > .xr-row:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+/* 1 行（まとめの科目・間違えやすい傾向）*/
+.xr-row.is-line {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.xr-row.is-top {
+  align-items: flex-start;
+  gap: 10px;
+}
+.xr-rh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+.xr-rn {
+  font-size: 15px;
+  color: #fff0b0;
+  line-height: 1.3;
+}
+.xr-rm {
+  margin-left: auto;
+  font-size: 13px;
+  color: #eaf6ff;
+  white-space: nowrap;
+  text-align: right;
+}
+.xr-u {
+  font-size: 11px;
+  color: #9fc3da;
+}
+.xr-rt {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: #dcebf6;
+  white-space: pre-wrap;
+}
+.xr-summary {
+  font-size: 15px;
+  line-height: 1.8;
+  color: #eaf6ff;
+}
+.xr-sname {
+  font-size: 14px;
+}
+.xr-scores {
+  margin-left: 6px;
+  font-size: 13px;
+  color: #c4ddec;
+}
+.xr-sq {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  display: inline-block;
+}
+.xr-ty {
+  font-size: 11px;
+  padding: 2px 6px;
+  color: #02101e;
+  line-height: 1.3;
+}
+.xr-x {
+  font-size: 12px;
+  color: #6f93ab;
+}
+.xr-cells,
+.xr-seg {
+  display: grid;
+  gap: 4px;
+}
+.xr-cell {
+  padding: 10px 10px 9px;
+  background: rgba(234, 246, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.xr-k {
+  font-size: 12px;
+  color: #9fc3da;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.xr-v {
+  font-size: 15px;
+  line-height: 1;
+}
+.xr-n {
+  font-size: 11px;
+  color: #c4ddec;
+}
+.xr-segb {
+  height: 44px;
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 14px;
+  background: rgba(234, 246, 255, 0.05);
+  color: #9fc3da;
+  cursor: pointer;
+}
+.xr-segb[aria-selected='true'] {
+  background: rgba(234, 246, 255, 0.16);
+  color: #ffffff;
+}
+.xr-segn {
+  font-size: 11px;
+  opacity: 0.8;
+}
+.xr-bang {
+  flex: none;
+  margin-top: 2px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  background: #ff8a98;
+  color: #2a0710;
+}
+.xr-route {
+  padding: 3px 5px;
+  font-size: 7px;
+  background: #ffd86b;
+  color: #1a0e00;
+  margin-right: 6px;
+}
+.xr-advice {
+  padding: 2px;
+  background: rgba(255, 216, 107, 0.55);
+}
+.xr-advice-in {
+  padding: 12px 14px;
+  background: #0b1d3a;
+}
+.xr-advice-in .xr-rt {
+  font-size: 15px;
+  line-height: 1.8;
+  color: #fff3c4;
+}
+.xr-foot {
+  font-size: 11px;
+  line-height: 1.6;
+  color: #6f93ab;
+  border-top: 1px solid rgba(234, 246, 255, 0.1);
+  padding-top: 10px;
+}
+.xr-wait {
+  padding: 12px 14px;
+  background: rgba(234, 246, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.xr-wait-h {
+  font-size: 15px;
+  color: #fff0b0;
+}
+/* F05: 入口の NEW */
+.xr-new {
+  margin-left: 10px;
+  padding: 3px 5px;
+  font-size: 7px;
+  background: #ffd86b;
+  color: #1a0e00;
+}
+.xr-new-t {
+  margin-left: 8px;
+  font-size: 12px;
+  color: #fff0b0;
+}
+
+/* 開く動き（F02 の MOTION）: カードが上から開く 0.4 → グループが 1 つずつ 1.00〜1.32 → ◀ 1.48 */
+@keyframes xrUnf { from { clip-path: inset(0 0 100% 0) } to { clip-path: inset(0 0 0 0) } }
+@keyframes xrIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes xrCur { from { opacity: 0; transform: translateX(-10px) } to { opacity: 1; transform: none } }
+@keyframes xrBob { 0%, 100% { transform: translateX(0) } 50% { transform: translateX(-2px) } }
+.xr-card.is-op .xr-unf { animation: xrUnf 0.45s steps(9) 0.4s backwards; }
+.xr-card.is-op .xr-sec { animation: xrIn 0.16s steps(2) backwards; }
+.xr-card.is-op .xr-cur { animation: xrCur 0.16s steps(2) 1.48s backwards, xrBob 0.5s steps(2) 1.64s 3; }
+.xr-card:not(.is-op) .xr-sec { animation-delay: 0s !important; }
+.xr-card.is-done .xr-unf,
+.xr-card.is-done .xr-sec,
+.xr-card.is-done .xn-a { animation: none; }
+
+/* iPad（F03・≥900px）: 苦手分野・時間・次にやることの行は 2 列 */
+@media (min-width: 900px) {
+  .xr-rows.is-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 24px;
+    align-items: start;
+  }
+  .xr-rows.is-2 > .xr-row:nth-child(2) {
+    border-top: 0;
+    padding-top: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xr-card.is-op .xr-unf,
+  .xr-card.is-op .xr-sec,
+  .xr-card.is-op .xr-cur { animation: none; }
+}

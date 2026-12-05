@@ -58,6 +58,7 @@ const NOTE_LOOK: Record<Exclude<ToastKind, 'trophy'>, Look> = {
   // クリスマス（2026-12-05〜）: 絵は XmasToast.tsx。ここは下にのぞく次の通知の色だけ
   xmasTrophy: { c: '#FFD86B', d: '#040B1A', rgb: '255,216,107', chrome: CHROME.G, bg: 'linear-gradient(180deg,#0B2A4C,#040B1A)', subc: '#C4DDEC' },
   xmasNote: { c: '#9FE6F2', d: '#040B1A', rgb: '159,230,242', chrome: CHROME.G, bg: 'linear-gradient(180deg,#0B2A4C,#040B1A)', subc: '#C4DDEC' },
+  xmasReport: { c: '#9FE6F2', d: '#040B1A', rgb: '159,230,242', chrome: CHROME.G, bg: 'linear-gradient(180deg,#0B2A4C,#040B1A)', subc: '#C4DDEC' },
 };
 
 export function toastLook(t: ToastItem): Look {
@@ -397,7 +398,7 @@ export function ToastLayer({
     >
       {isBottleToast(item) ? (
         <BottleToastCard key={item.key} item={item} wide={wide} out={out} onTap={onTap} />
-      ) : item.kind === 'xmasTrophy' || item.kind === 'xmasNote' ? (
+      ) : item.kind === 'xmasTrophy' || item.kind === 'xmasNote' || item.kind === 'xmasReport' ? (
         <XmasToastCard key={item.key} item={item} more={more} wide={wide} out={out} onTap={onTap} />
       ) : item.kind === 'evClear' || item.kind === 'evTicket' ? (
         <EventToastCard key={item.key} item={item} wide={wide} out={out} onTap={onTap} />

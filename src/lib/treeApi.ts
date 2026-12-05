@@ -1588,6 +1588,8 @@ export interface XmasState {
   stats?: { questions: number; plays: number; minutes: number; rares: number; rateFirst: number | null; rateLast: number | null; gifts: number };
   reveal?: { id: string; from: XmasWho | null }[];
   lottery?: { done: false } | { done: true; winners: number; won: XmasTicketInfo | null };
+  /** まだ開いていない AI レポートのうち新しい回（ふりかえりのボタンの NEW・F05・12-05 追加・古い Proxy は無い）*/
+  reportNew?: { period: number; label: string } | null;
 }
 export interface XmasSession extends TreeSession {
   resumed: boolean;
@@ -1625,7 +1627,9 @@ export type XmasNoticeItem =
   | { key: string; type: 'thread'; who?: XmasWho | null; side?: 'inviter' | 'invited' }
   | { key: string; type: 'boss'; by: XmasWho | null }
   | { key: string; type: 'lottery'; winners: number; won: XmasTicketInfo | null }
-  | { key: string; type: 'gift'; id: string };
+  | { key: string; type: 'gift'; id: string }
+  /** 5 日ごとの AI レポートが届いた（F01 の REPORT・12-05 追加）*/
+  | { key: string; type: 'report'; period: number; label: string };
 export interface XmasNotices {
   items: XmasNoticeItem[];
 }
@@ -1641,18 +1645,49 @@ export interface XmasRecap {
   /** 5 日ごとの AI レポート（先生が送った分・新しい順・Proxy src/xreport.js・2026-12-05）。古い Proxy は無い */
   reports?: XmasReport[];
 }
+/** 問題の種類（F02 の札）*/
+export type XmasReportType = '知識' | '計算' | '考察';
+/** 正解 / 問題数 */
+export interface XmasOkN {
+  ok: number;
+  n: number;
+}
+/** 分野 × 種類（時間がかかっている・さっと答えて落とした）*/
+export interface XmasReportCombo extends XmasOkN {
+  subject: string;
+  field: string;
+  type: XmasReportType;
+  /** 1 問の平均（3:05）*/
+  avg: string;
+  note: string;
+}
+/** 5 日ごとの AI レポート（ボード F02 の DATA・Proxy src/xreport.js cleanReport）。数字は Mac の集計・文は AI と先生 */
+export interface XmasReportBody {
+  summary: string;
+  subjects: {
+    /** 科目の日本語名（化学）*/
+    name: string;
+    /** 点数の流れ（63 → 75 → 86）*/
+    scores: string;
+    plays: number;
+    weak: (XmasOkN & { field: string; note: string })[];
+    cross: (XmasOkN & { field: string; type: XmasReportType; note: string })[];
+    types: (XmasOkN & { type: XmasReportType })[];
+    /** 演習ごとの得点と平均（その演習を解いた生徒だけの得点率の平均を自分の満点に直した値・n 人）。date = 12/7・k = その科目の何回目（12-05 先生・古い下書きは無い）*/
+    exams?: { date: string; k: number; score: number; max: number; /** null = 解いた人が 3 人未満で出さない */ avg: number | null; n: number }[];
+  }[];
+  time: { avg: string; fast: XmasOkN; slow: XmasOkN; heavy: XmasReportCombo[]; quick: XmasReportCombo[] };
+  habits: string[];
+  next: { subject: string; field: string; note: string; q: number }[];
+  advice: string;
+}
 export interface XmasReport {
   period: number;
   label: string;
   sentAt: number;
-  report: {
-    summary: string;
-    weak: { name: string; note: string }[];
-    style: { label: string; note: string }[];
-    habits: string[];
-    next: string[];
-    advice: string;
-  };
+  /** その回を開いたことがある（タブの未読の点・12-05 追加）*/
+  opened?: boolean;
+  report: XmasReportBody;
 }
 export interface XmasBossSession extends TreeSession {
   boss: true;

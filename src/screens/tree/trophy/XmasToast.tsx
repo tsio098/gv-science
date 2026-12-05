@@ -72,6 +72,55 @@ function Thread() {
     </svg>
   );
 }
+/**
+ * 封筒（ボード F01 の 16×18 ドット・40×45）: 海の底へゆらゆら沈む → 着地でつぶれる → 封ろうがふくらむ → ふたが閉じた形から開く → 手紙が出る。
+ * 基底 = 最後の形（ふたが開いて手紙がのぞく）。last = 第4回（封ろうが金・手紙に金のリボン）。delay = 動きの始まり（通知は 0.62・ふりかえりの見出しは別）
+ */
+export function ReportEnvelope({ last = false, t0 = 0.62, anim = true, closed = false }: { last?: boolean; t0?: number; anim?: boolean; closed?: boolean }) {
+  const a = (cls: string, s: number): { className: string; style: CSSProperties } => (anim ? { className: `xn-a ${cls}`, style: { animationDelay: `${(t0 + s).toFixed(2)}s` } } : { className: '', style: {} });
+  const sink = a('xn-esink', 0);
+  const fop = a('xn-efop', 1.08);
+  const let_ = a('xn-elet', 1.18);
+  const fcl = a('xn-efcl', 0.88);
+  const seal = a('xn-eseal', 0.78);
+  return (
+    <span className={sink.className} aria-hidden="true" style={{ position: 'relative', display: 'block', width: 40, height: 45, ...sink.style }}>
+      <svg viewBox="0 0 16 18" width="40" height="45" shapeRendering="crispEdges" style={{ position: 'absolute', left: 0, top: 0 }}>
+        <path fill="#06121A" d="M0 7h16v11H0z" />
+        <path fill="#6E4E26" d="M1 8h14v9H1z" />
+      </svg>
+      {!closed && <svg className={fop.className} viewBox="0 0 16 18" width="40" height="45" shapeRendering="crispEdges" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '50% 18.75px', ...fop.style }}>
+        <path fill="#06121A" transform="translate(0 -1)" d="M1 7h14v-1h-2v-1h-2v-1h-2v-1H7v1H5v1H3v1H1z" />
+        <path fill="#E8C98A" d="M1 7h14v-1h-2v-1h-2v-1h-2v-1H7v1H5v1H3v1H1z" />
+      </svg>}
+      {!closed && <svg className={let_.className} viewBox="2 2 12 12" width="30" height="30" shapeRendering="crispEdges" style={{ position: 'absolute', left: 5, top: 5, ['--lh' as string]: '15px', ...let_.style }}>
+        <path fill="#06121A" d="M2 2h12v12H2z" />
+        <path fill="#FFF9EA" d="M3 3h10v11H3z" />
+        <path fill="#55BDCE" d="M4 5h8v1H4zM4 7h6v1H4zM4 9h7v1H4z" />
+        {last && <path fill="#FFD86B" d="M4 12h8v1H4z" />}
+        <path fill="#FFFFFF" d="M3 3h1v1H3z" />
+      </svg>}
+      <svg viewBox="0 0 16 18" width="40" height="45" shapeRendering="crispEdges" style={{ position: 'absolute', left: 0, top: 0 }}>
+        <path fill="#06121A" transform="translate(0 -1)" d="M1 10h2v1h2v1h2v1h2v-1h2v-1h2v-1h2v7H1z" />
+        <path fill="#FFE7B0" d="M1 10h2v1h2v1h2v1h2v-1h2v-1h2v-1h2v7H1z" />
+        <path fill="#E8C98A" d="M1 16h14v1H1z" />
+      </svg>
+      {/* 閉じたふた: 開く動きの間だけ（消えて開いたふたに替わる）・まだ届いていない封筒（closed）はそのまま */}
+      {(anim || closed) && (
+        <svg className={closed ? '' : fcl.className} viewBox="0 0 16 18" width="40" height="45" shapeRendering="crispEdges" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '50% 18.75px', ...(closed ? {} : fcl.style) }}>
+          <path fill="#06121A" transform="translate(0 1)" d="M1 8h14v1h-2v1h-2v1h-2v1H7v-1H5v-1H3V9H1z" />
+          <path fill="#FFF3D6" d="M1 8h14v1h-2v1h-2v1h-2v1H7v-1H5v-1H3V9H1z" />
+          <g className={closed ? '' : seal.className} style={{ transformBox: 'fill-box', transformOrigin: 'center', ...(closed ? {} : seal.style) }}>
+            <path fill="#06121A" d="M6 10h4v3H6z" />
+            <path fill={last ? '#FFD86B' : '#FF5A6E'} d="M7 10h2v2H7z" />
+            <path fill={last ? '#FFF7D6' : '#FFB0BC'} d="M7 10h1v1H7z" />
+          </g>
+        </svg>
+      )}
+    </span>
+  );
+}
+
 /** サンタ（58×54・左向きの絵を右向きに）*/
 const SantaImg = ({ w = 58, h = 54 }: { w?: number; h?: number }) => <img className="xn-santa-img" src={SANTA_IMG} alt="" width={w} height={h} />;
 
@@ -99,11 +148,12 @@ function Phr({ text }: { text: string }) {
   );
 }
 
-/** R02 の 6 種 */
-type Fx = 'ev' | 'se' | 'fi' | 'oo' | 'li' | 'pr';
+/** R02 の 6 種 + F01 の REPORT（re = 第1〜3回・rl = 第4回）*/
+type Fx = 'ev' | 'se' | 'fi' | 'oo' | 'li' | 'pr' | 're' | 'rl';
 const fxOf = (t: ToastItem): Fx | null => {
   if (t.kind === 'xmasTrophy') return t.grade === 'F' ? 'fi' : t.grade === 'Z' ? 'oo' : t.xmas?.stamp === 'SECRET' ? 'se' : 'ev';
   if (t.kind === 'xmasNote') return t.xmas?.icon === 'ticket' ? 'pr' : t.xmas?.icon === 'star' && t.xmas.stamp === '100%' ? 'li' : null;
+  if (t.kind === 'xmasReport') return t.xmas?.stamp === '第4回' ? 'rl' : 're';
   return null;
 };
 /** 種類ごとの色（ボード R02 の値のまま）。beam = 光の線の上の位置と影・timer = 残り時間の点線の 2 色と長さ */
@@ -113,6 +163,9 @@ const FX: Record<Fx, { frame: string; body: string; glow: string; beamTop: numbe
   fi: { frame: 'linear-gradient(90deg,#FFD86B 0 14px,#FF5A6E 14px calc(100% - 14px),#FFD86B calc(100% - 14px))', body: 'linear-gradient(180deg,#3A0A18,#14040A)', glow: '0 0 14px rgba(255,90,110,.5)', beamTop: 32, beamBg: '#FFFFFF', beamSh: '0 0 8px #FF5A6E,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,90,110,.4),#14040A 72%)', sheen: 'rgba(255,240,176,.8)', flash: '#FFF0D6', timer: ['#FF5A6E', '#FFD86B', '7s steps(14)'], sub: '#FFD6DC', pt: '#FFD86B' },
   oo: { frame: 'linear-gradient(120deg,#C7CDB5 0%,#A9B09A 40%,#6E7560 100%)', body: 'linear-gradient(180deg,#1E2420,#0A0D0B)', glow: '0 0 10px rgba(169,176,154,.35)', beamTop: 32, beamBg: '#E4E8D8', beamSh: '0 0 6px #A9B09A', well: 'radial-gradient(circle,rgba(169,176,154,.3),#0A0D0B 72%)', sheen: null, flash: '#C7CDB5', timer: ['#A9B09A', '#6E7560', '4.5s steps(9)'], sub: '#C7CDB5', pt: '#A9B09A' },
   li: { frame: 'linear-gradient(120deg,#FFF0B0 0%,#FFD86B 35%,#9FE6F2 70%,#55BDCE 100%)', body: 'linear-gradient(180deg,#0B2A4C,#040B1A)', glow: '0 0 16px rgba(255,216,107,.55)', beamTop: 38, beamBg: '#FFFFFF', beamSh: '0 0 8px #FFD86B,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,236,170,.5),#040B1A 72%)', sheen: 'rgba(255,240,176,.85)', flash: '#FFF7D6', timer: ['#FFD86B', '#9FE6F2', '7s steps(14)'], sub: '#FFF0B0', pt: '#FFFFFF' },
+  // F01 REPORT（ボードの値のまま）
+  re: { frame: 'linear-gradient(120deg,#9FE6F2 0%,#EAF6FF 28%,#55BDCE 62%,#FFD86B 100%)', body: 'linear-gradient(180deg,#0B2A4C,#040B1A)', glow: '0 0 12px rgba(159,230,242,.5)', beamTop: 34, beamBg: '#FFFFFF', beamSh: '0 0 8px #55BDCE,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(159,230,242,.38),#040B1A 72%)', sheen: 'rgba(216,250,255,.8)', flash: '#D8FAFF', timer: ['#55BDCE', '#FFD86B', '7s steps(14)'], sub: '#C4DDEC', pt: '#FFFFFF' },
+  rl: { frame: 'linear-gradient(120deg,#FFF0B0 0%,#FFD86B 38%,#F2B83A 66%,#9FE6F2 100%)', body: 'linear-gradient(180deg,#0B2A4C,#040B1A)', glow: '0 0 12px rgba(255,216,107,.55)', beamTop: 34, beamBg: '#FFFFFF', beamSh: '0 0 8px #FFD86B,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,236,170,.45),#040B1A 72%)', sheen: 'rgba(216,250,255,.8)', flash: '#D8FAFF', timer: ['#55BDCE', '#FFD86B', '7s steps(14)'], sub: '#FFF0B0', pt: '#FFFFFF' },
   pr: { frame: 'linear-gradient(120deg,#FFD86B 0%,#FFF0B0 30%,#F57AAF 65%,#55BDCE 100%)', body: 'linear-gradient(180deg,#0B2A4C,#040B1A)', glow: '0 0 12px rgba(255,216,107,.45)', beamTop: 36, beamBg: '#FFFFFF', beamSh: '0 0 8px #FFD86B,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,216,107,.42),#040B1A 72%)', sheen: 'rgba(255,240,176,.8)', flash: '#FFF7D6', timer: ['#FFD86B', '#F57AAF', '7s steps(14)'], sub: '#C4DDEC', pt: '#FFFFFF' },
 };
 /** 泡 [left, top, 小さい, 遅れ秒]（R02 の座標・通知の左上から）。右側の泡は通知の幅 w から */
@@ -123,7 +176,13 @@ const BUBS: Record<Fx, (w: number) => [number, number, boolean, number][]> = {
   oo: () => [[46, 14, false, 1.5]],
   li: () => [[24, 14, false, 2.25], [38, 10, true, 2.4], [52, 16, false, 2.55]],
   pr: () => [],
+  // 封筒が沈む間の泡（F01）
+  re: () => [[30, 22, false, 0.8], [44, 16, true, 0.98], [38, 12, false, 1.36]],
+  rl: () => [[30, 22, false, 0.8], [44, 16, true, 0.98], [38, 12, false, 1.36]],
 };
+/** 第4回の金のきらめき（F01）[left, top, 遅れ秒] */
+const REPORT_SPARKS: [number, number, number][] = [[14, 8, 2.6], [58, 10, 2.72], [10, 52, 2.66], [62, 56, 2.8]];
+const AQUA = 'linear-gradient(180deg,#FFFFFF 0%,#D8FAFF 30%,#9FE6F2 52%,#1F6E8C 52%,#55BDCE 74%,#C9FAFF 100%)';
 /** PRESENT の金のきらめき [left, top, 遅れ秒] */
 const SPARKS: [number, number, number][] = [[14, 8, 1.7], [58, 12, 1.82], [10, 52, 1.76], [62, 56, 1.9]];
 
@@ -149,7 +208,7 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
       const el = ref.current;
       if (el && /100%/.test(getComputedStyle(el).clipPath || '')) setDone(true);
     }, 1500 / sp);
-    const t = window.setTimeout(() => setDone(true), (fx === 'pr' ? 4100 : 3600) / sp);
+    const t = window.setTimeout(() => setDone(true), (fx === 'pr' ? 4100 : fx === 're' || fx === 'rl' ? 3000 : 3600) / sp);
     return () => {
       window.clearTimeout(check);
       window.clearTimeout(t);
@@ -169,14 +228,20 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
       : 'linear-gradient(120deg,#55BDCE 0%,#9FE6F2 35%,#FFD86B 70%,#F2B83A 100%)';
   const glow = f ? f.glow : tone === 'red' ? '0 0 12px rgba(255,59,83,.45)' : '0 0 12px rgba(85,189,206,.5)';
   const timer = f ? f.timer : ['#55BDCE', '#FFD86B', ''];
-  const tap = item.xmas?.open === 'tickets' ? 'タップでチケット' : trophy ? 'タップで詳細' : 'タップでツリー';
+  const report = fx === 're' || fx === 'rl';
+  const tap = item.xmas?.open === 'tickets' ? 'タップでチケット' : trophy ? 'タップで詳細' : report ? 'タップでレポート' : 'タップでツリー';
   const aria = `${item.head}。${item.main.replace(/\|/g, '')}。${item.sub ?? ''}。${tap}`;
   const Icon = x && x.icon !== 'trophy' && x.icon !== 'ticket' ? ICON[x.icon] : null;
   const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
 
   // アイコン（R02 の 6 種は中の絵が動く・ほかは枠ごと落ちる）
   const icon =
-    fx === 'li' ? (
+    report ? (
+      <>
+        {fx === 'rl' && <span className="xn-a xn-rays xn-rays-rl" aria-hidden="true" />}
+        <ReportEnvelope last={fx === 'rl'} />
+      </>
+    ) : fx === 'li' ? (
       <>
         <span className="xn-a xn-rays" aria-hidden="true" />
         <img className="xn-a xn-star" src={STAR_IMG} alt="" width={37} height={39} />
@@ -230,7 +295,7 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
               {icon}
             </span>
             <span className="tt-text" style={{ gap: 5 }}>
-              <span className="tt-arc tt-chrome tt-head" style={{ backgroundImage: oops ? TIN : GOLD, fontSize: fx === 'pr' ? 8 : 7, lineHeight: 1 }}>
+              <span className="tt-arc tt-chrome tt-head" style={{ backgroundImage: oops ? TIN : fx === 're' ? AQUA : GOLD, fontSize: fx === 'pr' ? 8 : 7, lineHeight: 1 }}>
                 {item.head}
               </span>
               {fx === 'se' ? (
@@ -263,6 +328,12 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
                   <span className="tt-arc tt-pt">TAP ▶</span>
                 ) : null}
               </span>
+              {fx === 'rl' && (
+                // 4 回分の段がメロディに合わせて満ちる（F01-8）
+                <span className="xn-lbar" aria-hidden="true">
+                  <span className="xn-a xn-rbar-in" />
+                </span>
+              )}
               {fx === 'li' && (
                 // 8 段のバーがメロディの 8 音で満ちる（R02-5）
                 <span className="xn-lbar" aria-hidden="true">
@@ -307,6 +378,8 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
             </span>
           </>
         )}
+        {fx === 'rl' &&
+          REPORT_SPARKS.map(([l, t, d], i) => <span key={`rs${i}`} className="xn-a xn-spark" aria-hidden="true" style={{ left: l, top: t, ...delay(d) }} />)}
         {fx &&
           BUBS[fx](w).map(([l, t, s, d], i) => (
             <span key={i} className={`xn-a xn-bub${s ? ' is-s' : ''}${fx === 'oo' ? ' is-slow' : ''}`} aria-hidden="true" style={{ left: l, top: t, ...delay(d) }} />

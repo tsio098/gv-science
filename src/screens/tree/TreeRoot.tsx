@@ -112,6 +112,7 @@ import {
   trophyItemToast,
   trophyToast,
 } from './trophy/toastItems';
+import { openReportNext, reportRead } from './event/xmas/xmasReportOpen';
 import { dropTrophyMemo, loadTrophies } from './trophy/trophyData';
 import type { ToastItem } from './trophy/toastQueue';
 import '../../styles/tree.css';
@@ -144,12 +145,13 @@ function takeXmasInvite(): string | null {
     return null;
   }
 }
-/** LINE の通知「クリスマス演習のレポートが届いたよ」のリンク（?open=tree&xr=<区切り>）→ クリスマスのふりかえりを開く（1 回だけ）*/
-function takeXmasReport(): boolean {
+/** LINE の通知「クリスマス演習のレポートが届いたよ」のリンク（?open=tree&xr=<区切り>）→ クリスマスのふりかえりのその回を開く（1 回だけ）*/
+function takeXmasReport(): number | null {
   try {
-    return /^[1-4]$/.test(new URLSearchParams(window.location.search).get('xr') ?? '');
+    const v = new URLSearchParams(window.location.search).get('xr') ?? '';
+    return /^[1-4]$/.test(v) ? Number(v) : null;
   } catch {
-    return false;
+    return null;
   }
 }
 const isSolvingView = (k: string) => k === 'play' || k === 'arenaPlay' || k === 'eventTest' || k === 'bottlePlay' || k === 'invitePlay';
@@ -219,7 +221,8 @@ type View =
   // AI塩谷β（別チャンク・vault 実装手順_AI塩谷 §2）。qid = 結果画面から・openId = LINE の通知（?ai=）から
   | { kind: 'ai'; qid: string | null; openId: string | null; back: View }
   // クリスマス「LET THERE BE LIGHT」（別チャンク・2026-12-05〜）。sub = 最初に開く画面（予告のノード → 遊び方 など）
-  | { kind: 'xmas'; sub?: XmasSub | null };
+  /** n: REPORT のトーストから開くたびに変える（クリスマスの画面を開いたままでも、その回を開き直す）*/
+  | { kind: 'xmas'; sub?: XmasSub | null; n?: number };
 
 /**
  * 演出を止めるフラグ（LIFF WebView でアニメーションが固まったとき用）。
@@ -379,8 +382,13 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
   const onToastBottle = useCallback((to: 'event' | 'invite') => openBottleRef.current(to), []);
   // クリスマスの出来事の通知をタップ → チケット画面 / クリスマスの画面（贈り物など）
   const onToastXmas = useCallback((open: string | null) => {
+    const rep = /^recap:([1-4])$/.exec(open ?? '');
     if (open === 'tickets') onToastTickets();
-    else setView({ kind: 'xmas', sub: (open as XmasSub | null) ?? null });
+    // REPORT（F01）→ ふりかえりのその回（F02）
+    else if (rep) {
+      openReportNext(Number(rep[1]));
+      setView({ kind: 'xmas', sub: 'recap', n: Date.now() });
+    } else setView({ kind: 'xmas', sub: (open as XmasSub | null) ?? null });
   }, [onToastTickets]);
   const toasts = useToasts({ paused: toastPaused, onShown: onToastShown, onOpenTrophy: onToastOpen, onOpenTickets: onToastTickets, onOpenEvent: onToastEvent, onOpenBottle: onToastBottle, onOpenXmas: onToastXmas });
   const pushToasts = toasts.push;
@@ -479,7 +487,8 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
           ];
         }
         // クリスマスの出来事（節目・鐘・箱・扉・100%・ボス・抽選・光の糸・箱が届いた・ライブ）もトロフィーの通知の後に
-        const xs = (r.xmas?.items ?? []).map(xmasNoticeToast).filter((t): t is ToastItem => !!t);
+        // REPORT はこのセッションで開いた回なら出さない（LINE から来た・もう読んだ）
+        const xs = (r.xmas?.items ?? []).filter((n) => n.type !== 'report' || !reportRead.has(n.period)).map(xmasNoticeToast).filter((t): t is ToastItem => !!t);
         if (xs.length) bottleToasts.current = [...bottleToasts.current, ...xs];
         const list = (r.events ?? []).filter((e) => !fxSeen.current.has(e.key));
         if (!list.length || eventsShown.current) return;
@@ -657,7 +666,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
 
   const aiParam = useRef<string | null>(takeAiParam());
   const xmasInvite = useRef<string | null>(takeXmasInvite());
-  const xmasReport = useRef<boolean>(takeXmasReport());
+  const xmasReport = useRef<number | null>(takeXmasReport());
   const setAiUnread = useCallback((n: number | null) => setMe((m) => (m ? { ...m, aiUnread: n } : m)), []);
   const load = useCallback(() => {
     setError(null);
@@ -676,8 +685,14 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
           if (!aiId) setView({ kind: 'xmas' });
         }
         // レポートの通知から来た（?xr=）→ クリスマスのふりかえりへ（AI塩谷β・招待のリンクが先）
-        if (xmasReport.current && !aiId && !xi) setView({ kind: 'xmas', sub: 'recap' });
-        xmasReport.current = false;
+        const xr = xmasReport.current;
+        xmasReport.current = null;
+        if (xr != null && !aiId && !xi) {
+          // LINE から来た回は REPORT のトーストを出さない（F01-9・ふりかえりへ直接）
+          reportRead.add(xr);
+          openReportNext(xr);
+          setView({ kind: 'xmas', sub: 'recap' });
+        }
         // 着せ替えの錨を端末にも覚える（ログイン画面・GV Science のホームのタイルは誰か分かる前に描くので）
         if (m.iconSkin !== undefined) rememberIconSkin(m.iconSkin);
         const list = treeSubjectsFor(m.subjects, m.grade === '先生');
@@ -1617,6 +1632,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
       {view.kind === 'xmas' && (
         <Suspense fallback={<div className={rootClass()}><div className="tr-center"><div className="tr-spinner" /></div></div>}>
           <XmasFlow
+            key={view.n ?? 0}
             me={me}
             initialSub={view.sub ?? null}
             onBack={() => {

@@ -99,3 +99,19 @@ test('クリスマス: トロフィー（xmasTrophy）はグレードの順で�
   assert.equal(toastWidth(xn('x')), 300);
   assert.equal(toastMs(xt('f', 'F')), 7000);
 });
+
+test('REPORT（F01）: 畳まず、ほかの通知（クリスマスの出来事も）をすべて出した後に 1 件・7 秒', () => {
+  const rep = { key: 'xmas_report:2', kind: 'xmasReport', head: 'AI REPORT', main: '5 日間の|レポートが届いた' };
+  const xn = { key: 'xmas_bells', kind: 'xmasNote', head: 'BELLS', main: '鐘が|鳴った' };
+  let q = sortToasts([rep, tr('a', 'B'), xn, tr('b', 'S'), tr('c', 'G')]);
+  assert.equal(q.at(-1).key, 'xmas_report:2');
+  const seen = [];
+  while (q.length) {
+    const p = pickToast(q);
+    seen.push([p.item.key, p.more]);
+    q = p.rest;
+  }
+  assert.deepEqual(seen.at(-1), ['xmas_report:2', 0]);
+  assert.equal(toastMs(rep), 7000);
+  assert.equal(toastWidth(rep), 300);
+});

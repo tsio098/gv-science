@@ -11,6 +11,7 @@ import { toastSpeed } from './labSpeed';
 import { ToastLayer } from './TrophyToast';
 import { XmasWinScene } from './XmasToast';
 import { mergeToasts, pickToast, toastMs, type ToastItem, type ToastPick } from './toastQueue';
+import { reportRead } from '../event/xmas/xmasReportOpen';
 
 const OUT_MS = 320;
 
@@ -56,6 +57,8 @@ export function sfxFor(t: ToastItem): SfxName {
       return t.grade === 'F' ? 'firstSelf' : t.grade === 'Z' ? 'oops' : t.xmas?.stamp === 'SECRET' ? 'gold' : 'bronze';
     case 'xmasNote':
       return t.xmas?.icon === 'ticket' ? 'evTicket' : t.xmas?.icon === 'star' && t.xmas.stamp === '100%' ? 'evClear' : 'news';
+    case 'xmasReport':
+      return 'news';
   }
 }
 
@@ -70,6 +73,8 @@ const msSeq = (t: ToastItem): XmasNote[] | null => {
 /** クリスマスの通知の曲（ボード R02・A06・B01 の T）。無ければ null → sfxFor の音 */
 export function xmasToastSeqFor(t: ToastItem): XmasNote[] | null {
   if (t.kind === 'xmasTrophy') return t.grade === 'F' ? XT.toastFirst : t.grade === 'Z' ? XT.toastOops : t.xmas?.stamp === 'SECRET' ? XT.toastSecret : XT.toastEvent;
+  // F01 REPORT: 第4回だけきよしこの夜
+  if (t.kind === 'xmasReport') return t.xmas?.stamp === '第4回' ? XT.toastReportLast : XT.toastReport;
   if (t.kind === 'xmasNote') {
     const i = t.xmas?.icon;
     return i === 'ticket' ? XT.toastPresent : i === 'star' && t.xmas?.stamp === '100%' ? XT.toastFull : i === 'boss' ? XT.bossNotice : i === 'thread' ? XT.toastThread : i === 'star' ? msSeq(t) : null;
@@ -151,6 +156,12 @@ export function useToasts({
   // 次を出す
   useEffect(() => {
     if (cur || paused || !queue.length) return;
+    // 待っている間にその回のレポートを読んだ（ふりかえりを開いた）REPORT は出さない
+    const live = queue.filter((t) => t.kind !== 'xmasReport' || !reportRead.has(Number(t.xmas?.open?.slice(6))));
+    if (live.length !== queue.length) {
+      setQueue(live);
+      return;
+    }
     const pick = pickToast(queue);
     if (!pick) return;
     for (const t of pick.consumed) shown.current.add(t.key);
@@ -219,7 +230,7 @@ export function useToasts({
     }
     if (cur.item.bottle) cb.current.onOpenBottle?.(cur.item.bottle.open);
     // 演出の確認の見本は open を外してある（タップで移動しない）
-    else if (cur.item.kind === 'xmasNote') {
+    else if (cur.item.kind === 'xmasNote' || cur.item.kind === 'xmasReport') {
       if (cur.item.xmas?.open !== undefined) {
         // 通知からチケットへ移ったら当選の場面は出さない
         window.clearTimeout(winTimer.current);

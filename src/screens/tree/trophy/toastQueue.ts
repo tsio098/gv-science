@@ -43,7 +43,12 @@ export type ToastKind =
    * ほかのトロフィーと同じ順位で畳む）/ xmasNote = 塾全体の出来事（節目・鐘・箱・扉・100%・ボス・抽選・光の糸・箱が届いた・ライブを見逃した。畳まず最後に）
    */
   | 'xmasTrophy'
-  | 'xmasNote';
+  | 'xmasNote'
+  /**
+   * 5 日ごとの AI レポートが届いた（2026-12-05・ボード F01 の REPORT）: R02 と同じ枠の 7 種目。畳まず、ほかの通知をすべて出した後に 1 件で（押すと画面が変わるため）。
+   * タップでふりかえりのその回（xmas.open = 'recap:<区切り>'）
+   */
+  | 'xmasReport';
 
 export interface ToastItem {
   /** 一意のキー（同じキーは 2 回入れない）*/
@@ -84,11 +89,11 @@ export interface ToastItem {
   moreTrophies?: { subject: string; id: string }[];
 }
 
-export type XmasToastIcon = 'trophy' | 'star' | 'bell' | 'box' | 'door' | 'boss' | 'gift' | 'thread' | 'live' | 'ticket';
+export type XmasToastIcon = 'trophy' | 'star' | 'bell' | 'box' | 'door' | 'boss' | 'gift' | 'thread' | 'live' | 'ticket' | 'report';
 
 const GRADE_RANK: Record<ToastGrade, number> = { F: 0, P: 1, G: 2, S: 3, B: 4, Z: 6, E: 8 };
 /** 畳まずに最後に 1 件ずつ出す通知（LEVEL 30 → EVENT CLEAR!! → TICKET GET!）*/
-const LATE: Partial<Record<ToastKind, number>> = { level30: 9, level50: 9, evClear: 10, bottleClear: 10, evTicket: 11, bottleNew: 12, bottleReturned: 12, bottleMystery: 13, xmasNote: 12 };
+const LATE: Partial<Record<ToastKind, number>> = { level30: 9, level50: 9, evClear: 10, bottleClear: 10, evTicket: 11, bottleNew: 12, bottleReturned: 12, bottleMystery: 13, xmasNote: 12, xmasReport: 14 };
 /** Message in a Bottle の通知か（札は BottleToast.tsx）*/
 export const isBottleToast = (t: Pick<ToastItem, 'kind'>) => t.kind === 'bottleNew' || t.kind === 'bottleMystery' || t.kind === 'bottleReturned' || t.kind === 'bottleClear';
 /** LEVEL 30 / LEVEL 50（同じ見た目・大きさ）*/
@@ -148,13 +153,14 @@ export function pickToast(queue: ToastItem[]): ToastPick | null {
 /** 表示の長さ（ミリ秒）*/
 export const toastMs = (t: ToastItem) =>
   (t.kind === 'trophy' || t.kind === 'xmasTrophy') && t.grade === 'F' ? 7000
+    : t.kind === 'xmasReport' ? 7000
     : t.kind === 'xmasNote' && (t.xmas?.icon === 'star' || t.xmas?.icon === 'ticket' || t.xmas?.icon === 'boss') ? 7000
       : (t.kind === 'trophy' && t.grade === 'P') || isLateToast(t) || (t.kind === 'xmasTrophy' && t.xmas?.stamp === 'SECRET') ? 6000 : 4500;
 
 /** 名前の文字サイズ（px）: 12 字まで 14・13 字は 13（プラチナ 15・iPad 14）*/
 export function toastNameSize(t: Pick<ToastItem, 'kind' | 'grade' | 'main'>, wide = false): number {
   // EVENT CLEAR!! は 13 字の名前を 13px・TICKET GET! は 14px（ボード「獲得の演出と効果音」）
-  if (t.kind === 'evClear' || isBottleToast(t) || t.kind === 'xmasTrophy' || t.kind === 'xmasNote') return 13;
+  if (t.kind === 'evClear' || isBottleToast(t) || t.kind === 'xmasTrophy' || t.kind === 'xmasNote' || t.kind === 'xmasReport') return 13;
   if (t.kind === 'evTicket') return 14;
   if ((t.kind === 'trophy' && t.grade === 'P') || isLevelToast(t)) return 15;
   if (wide) return 14;
@@ -164,7 +170,7 @@ export function toastNameSize(t: Pick<ToastItem, 'kind' | 'grade' | 'main'>, wid
 /** 通知の幅（px）*/
 export function toastWidth(t: Pick<ToastItem, 'kind' | 'grade'>, wide = false): number {
   if ((t.kind === 'trophy' && t.grade === 'P') || isLevelToast(t) || t.kind === 'evClear' || t.kind === 'evTicket' || isBottleToast(t)) return 272;
-  if (t.kind === 'xmasTrophy' || t.kind === 'xmasNote') return 300;
+  if (t.kind === 'xmasTrophy' || t.kind === 'xmasNote' || t.kind === 'xmasReport') return 300;
   if (t.kind === 'trophy' && t.grade === 'F') return 260;
   return wide ? 264 : 248;
 }

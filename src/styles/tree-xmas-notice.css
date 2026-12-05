@@ -470,3 +470,48 @@
   background-image: linear-gradient(180deg, #ffffff 0%, #ffffff 40%, #fff3c4 52%, #ffd86b 52%, #ffe9a0 74%, #ffffff 100%);
   filter: drop-shadow(0 0 8px rgba(255, 226, 140, 0.6)) drop-shadow(2px 2px 0 #02101e);
 }
+
+/* ── 演習フィードバック REPORT（ボード F01・2026-12-05）: 封筒がゆらゆら沈む → 封ろう → ふたが開く → 手紙。基底 = 最後の形 ── */
+@keyframes xnEsink { 0% { transform: translate(0, -46px) rotate(14deg) } 25% { transform: translate(5px, -30px) rotate(-10deg) } 50% { transform: translate(-4px, -14px) rotate(10deg) } 75% { transform: translate(2px, -2px) rotate(-6deg) } 88% { transform: translate(0, 2px) scale(1.12, 0.88) } 100% { transform: none } }
+@keyframes xnEfcl { 0% { transform: none; opacity: 1 } 50% { transform: scaleY(0.5); opacity: 1 } 100% { transform: scaleY(0.1); opacity: 1 } }
+@keyframes xnEfop { 0% { transform: scaleY(0.1); opacity: 0 } 50% { transform: scaleY(0.5); opacity: 1 } 100% { transform: none; opacity: 1 } }
+@keyframes xnElet { 0% { transform: translateY(var(--lh)); clip-path: inset(0 0 var(--lh) 0) } 100% { transform: none; clip-path: inset(0 0 0 0) } }
+@keyframes xnEseal { 0% { transform: scale(1) } 50% { transform: scale(1.8) } 100% { transform: scale(1) } }
+@keyframes xnFill4 { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0 0 0) } }
+.xn-esink { animation: xnEsink 0.7s steps(7) backwards; }
+.xn-efcl { opacity: 0; animation: xnEfcl 0.2s steps(2) backwards; }
+.xn-efop { animation: xnEfop 0.2s steps(2) backwards; }
+.xn-elet { animation: xnElet 0.4s steps(4) backwards; }
+.xn-eseal { animation: xnEseal 0.3s steps(3) backwards; }
+.xn-rays-rl { animation-delay: 2.52s; }
+.xn-rbar-in {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, #ffd86b 0 calc(25% - 2px), rgba(0, 0, 0, 0) calc(25% - 2px) 25%);
+  animation: xnFill4 0.72s steps(4, jump-start) 1.8s backwards;
+}
+/* 札「第n回」（日本語なので DotGothic16）: 第1〜3回は水色で 2.36 秒・第4回は金で 2.28 秒（曲の最後の音）*/
+.xn-stamp.is-re,
+.xn-stamp.is-rl {
+  right: -8px;
+  top: -12px;
+  padding: 4px 7px;
+  font-family: 'DotGothic16', 'Hiragino Sans', sans-serif;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.xn-stamp.is-re {
+  background: #55bdce;
+  color: #02101e;
+  box-shadow: 3px 3px 0 #1f6e8c, 0 0 12px rgba(159, 230, 242, 0.5);
+}
+.xn-stamp.is-rl {
+  background: #ffd86b;
+  color: #1a0e00;
+  box-shadow: 3px 3px 0 #7a4a00, 0 0 12px rgba(255, 216, 107, 0.55);
+}
+.tt-toast.is-ev .xn-stamp.is-re { animation-delay: 2.36s; }
+.tt-toast.is-ev .xn-stamp.is-rl { animation-delay: 2.28s; }
+@media (prefers-reduced-motion: reduce) {
+  .xn-esink, .xn-efcl, .xn-efop, .xn-elet, .xn-eseal, .xn-rbar-in { animation: none; }
+}

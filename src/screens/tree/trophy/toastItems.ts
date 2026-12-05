@@ -341,6 +341,12 @@ export function xmasNoticeToast(n: XmasNoticeItem): ToastItem | null {
       return base('thread', 'THREAD', '光の糸が|つながった', n.who ? `${who(n.who)} · ${n.side === 'invited' ? '誘ってくれた人' : '初めて挑戦した'}` : '友達を誘う');
     case 'gift':
       return base('gift', 'PRESENT', 'だれかから|プレゼントの箱が|届いた', 'シークレットサンタ', 'gift');
+    case 'report':
+      // F01: 第1〜3回は「5 日間の」・第4回（12/20〜12/23 の 4 日間）は「最後の」。タップでふりかえりのその回
+      return {
+        key: n.key, kind: 'xmasReport', head: 'AI REPORT', main: n.period >= 4 ? '最後の|レポートが届いた' : '5 日間の|レポートが届いた',
+        sub: `${n.label} · 先生が確認済み`, xmas: { icon: 'report', stamp: `第${n.period}回`, open: `recap:${n.period}`, seenKey: n.key },
+      };
     default:
       return null;
   }
