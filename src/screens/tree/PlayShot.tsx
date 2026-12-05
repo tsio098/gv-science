@@ -287,6 +287,9 @@ export function PlayShot({
                 alt="この画面のスクショ"
                 className="tr-shot-img"
               />
+              <div style={{ fontSize: 12, textAlign: "center", color: "var(--tr-sub)" }}>
+                画像を長押ししても保存できます
+              </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button
                   type="button"

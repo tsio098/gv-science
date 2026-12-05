@@ -24,6 +24,14 @@
 .xm-root button:disabled {
   cursor: default;
 }
+/* 結果画面のスクショのプレビューの置き場（PlayShot の layer）: 箱を作らず .tr-root の変数だけ渡す・スクロールしても画面に固定 */
+.xm-shotlayer.tr-root {
+  display: contents;
+}
+.xm-shotlayer > .tr-overlay {
+  position: fixed;
+  z-index: 200;
+}
 .xm-arc {
   font-family: 'Press Start 2P', 'DotGothic16', monospace;
 }

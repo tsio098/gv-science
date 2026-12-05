@@ -199,9 +199,12 @@ function WrongItem({
           </div>
           {/* 操作の行: ボタンはスクショに写さず、問題 ID だけ写す（2026-10-25・B09）。切るのは行の下（actions の後ろの印）*/}
           <div className="tr-wrong-actions">
-            <PlayShot target={card} layer={layer} cropAt={actions} className={`tr-report ${SHOT_SKIP}`}>
-              スクショ
-            </PlayShot>
+            {/* 問題画像（リード文も）が来るまで出さない＝「読み込み中…」を撮らない（12-05 Codex）*/}
+            {(!body || url || failed) && (!lead || leadUrl || leadFailed) && (
+              <PlayShot target={card} layer={layer} cropAt={actions} className={`tr-report ${SHOT_SKIP}`}>
+                スクショ
+              </PlayShot>
+            )}
             {report === 'idle' && (
               <button type="button" className={`tr-report ${SHOT_SKIP}`} onClick={() => setReport('open')}>
                 <Ico id="i-flag" size={13} />

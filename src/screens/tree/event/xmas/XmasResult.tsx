@@ -57,6 +57,7 @@ interface Props {
 
 export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, onReport, reported, extras, locks, onGift }: Props) {
   const layer = useRef<HTMLDivElement>(null);
+  const shotLayer = useRef<HTMLDivElement>(null);
   const j = result.judge;
   const l = result.light;
   const pct = Math.floor(result.summary.rate * 100 + 1e-9);
@@ -406,7 +407,7 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
           {extras}
 
           <div className={rootClass()} style={{ position: 'relative', inset: 'auto', background: 'transparent', minHeight: 0, overflow: 'visible' }}>
-            {wrongN > 0 && <WrongList results={result.results} session={session} layer={layer} onReport={onReport} reported={reported} />}
+            {wrongN > 0 && <WrongList results={result.results} session={session} layer={shotLayer} onReport={onReport} reported={reported} />}
           </div>
 
           <div style={{ display: 'flex', gap: 10 }}>
@@ -427,6 +428,8 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
           </div>
         </div>
       </div>
+      {/* スクショのプレビューの置き場: .tr-root の配色を効かせ、スクロールの外に固定（12-05 先生の報告・Codex）*/}
+      <div ref={shotLayer} className={`xm-shotlayer ${rootClass()}`} />
     </div>
   );
 }

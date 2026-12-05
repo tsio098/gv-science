@@ -163,6 +163,7 @@ export function XmasBossScreen({ state, me, reload, onClose, pushToasts, setSolv
 /** 正解・不正解（ボード B01 の 3 CORRECT・4 WRONG）*/
 function BossResult({ session, result, onClose, onReport }: { session: XmasBossSession | null; result: XmasBossResult; onClose: () => void; onReport: XmasSubProps['onReport'] }) {
   const layer = useRef<HTMLDivElement>(null);
+  const shotLayer = useRef<HTMLDivElement>(null);
   const [shot, setShot] = useState(false);
   if (result.correct) {
     return (
@@ -213,7 +214,7 @@ function BossResult({ session, result, onClose, onReport }: { session: XmasBossS
       <Verse lines={['AND THE DARKNESS', 'COMPREHENDED IT NOT']} cite="JOHN 1:5" tone="cyan" />
       {shot && session && mine.length > 0 ? (
         <div className={`xb-shots ${rootClass()}`}>
-          <WrongList results={result.results} session={session} layer={layer} onReport={(qid, m, label, img) => onReport(session.sessionId, qid, m, label, img)} />
+          <WrongList results={result.results} session={session} layer={shotLayer} onReport={(qid, m, label, img) => onReport(session.sessionId, qid, m, label, img)} />
         </div>
       ) : session && result.results.length > 0 ? (
         // ボード B01 の 4 WRONG: 自分の答えだけ（解答は出さない）
@@ -242,6 +243,8 @@ function BossResult({ session, result, onClose, onReport }: { session: XmasBossS
           <span className="xm-dot">ツリーへ</span>
         </button>
       </div>
+      {/* スクショのプレビューの置き場（XmasResult と同じ・ここは .xb-root ごとスクロールするので固定が要る）*/}
+      <div ref={shotLayer} className={`xm-shotlayer ${rootClass()}`} />
     </div>
   );
 }
