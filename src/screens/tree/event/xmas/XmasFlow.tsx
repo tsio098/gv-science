@@ -95,15 +95,19 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     };
   }, []);
 
+  const reloadSeq = useRef(0);
   const reload = useCallback(async () => {
+    const seq = ++reloadSeq.current;
     try {
       const st = await fetchXmas();
       if (!alive.current) return null;
+      // 後から出した取り直しが先に返っていたら、古い応答で上書きしない（12-05 Codex）
+      if (seq !== reloadSeq.current) return st;
       setState(st);
       setLoadErr(false);
       return st;
     } catch {
-      if (alive.current) setLoadErr(true);
+      if (alive.current && seq === reloadSeq.current) setLoadErr(true);
       return null;
     }
   }, []);
@@ -354,7 +358,10 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
       onBack={onBack}
       onPlay={() => void play()}
       onBell={bell}
-      onBox={() => open('box')}
+      onBox={() => {
+        open('box');
+        void reload(); // 開いたままの画面だと、ほかの子が開けた錠前・箱が古いまま（12-05 Codex）
+      }}
       onDoor={() => open('door')}
       extras={entries}
       rulesFirst={initialSub == null && state.event.phase === 'soon'}
