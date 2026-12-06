@@ -29,6 +29,8 @@ interface StaffUser {
   tried: number;
   door: boolean;
   boss: string | null;
+  /** 最後に提出した時刻（12-06・古い Proxy は無い）*/
+  last?: number | null;
 }
 interface XmasStaffData {
   event: { endAt: number; now: number } | null;
@@ -365,7 +367,8 @@ function Students({ d, names }: { d: XmasStaffData; names: Record<string, string
     () =>
       d.users
         .filter((u) => u.tried > 0)
-        .sort((a, b) => gradeRank(a.grade) - gradeRank(b.grade) || (names[a.userId] ?? a.nickname).localeCompare(names[b.userId] ?? b.nickname, 'ja')),
+        // 最後に演習した（提出した）時刻が新しい順・同じなら学年・名前（12-06 先生）
+        .sort((a, b) => (b.last ?? 0) - (a.last ?? 0) || gradeRank(a.grade) - gradeRank(b.grade) || (names[a.userId] ?? a.nickname).localeCompare(names[b.userId] ?? b.nickname, 'ja')),
     [d.users, names]
   );
   const toggle = (id: string) => {
@@ -392,6 +395,7 @@ function Students({ d, names }: { d: XmasStaffData; names: Record<string, string
               <span className="xs-n" style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }}>
                 {names[u.userId] ?? u.nickname}
               </span>
+              {u.last ? <span className="xs-sub">{hm(u.last)}</span> : null}
               <span className="xs-sub">{u.tried} 回</span>
               <span aria-hidden="true" className="xs-sub">
                 {isOpen ? '▲' : '▼'}
