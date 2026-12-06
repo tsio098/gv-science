@@ -1545,7 +1545,7 @@ export interface XmasState {
   subjects?: XmasSubject[];
   staff?: boolean;
   /** 以下は予告（soon）のときは無い */
-  tree?: { lights: number; count: number; golds: number; tree: string; smalls: string; threads: string; tickets: number; star: boolean; fullAt: number | null };
+  tree?: { lights: number; count: number; golds: number; tree: string; smalls: string; threads: string; /** 末尾のこの本数が 24 時間以内の糸（無い＝前の Proxy → 全部見せる）*/ threadsNew?: number; tickets: number; star: boolean; fullAt: number | null };
   locks?: XmasLock[];
   box?: { open: boolean; hint: string | null };
   bells?: { rung: boolean; letters: string | null };

@@ -37,6 +37,8 @@ interface Props {
   tree: string;
   smalls: string;
   threads: string;
+  /** 24 時間以内の糸の本数（末尾から）。これより古い糸は光らせたときだけ見せる（12-06 先生）*/
+  threadsNew?: number;
   full: number;
   star: boolean;
   /** 自分の灯りの通し番号・自分の色（「自分の分を光らせる」）*/
@@ -69,7 +71,7 @@ interface Props {
   hideSeq?: number | null;
 }
 
-function XmasSceneBody({ tree, smalls, threads, full, star, mine, mineSmalls = [], mySmalls = 0, myColor, glow, group = null, onBell, pressed, bellLetters, taps, peal, onBox, boxOpen, boxHint, doorVisible, doorOpened, onDoor, fx = null, children, hideSeq = null }: Props) {
+function XmasSceneBody({ tree, smalls, threads, threadsNew, full, star, mine, mineSmalls = [], mySmalls = 0, myColor, glow, group = null, onBell, pressed, bellLetters, taps, peal, onBox, boxOpen, boxHint, doorVisible, doorOpened, onDoor, fx = null, children, hideSeq = null }: Props) {
   // A07: 光らせたとき（自分の分・仲間の色）光る灯りが 3 回ふくらむ・和音（ボタンはパネルと謎の画面にあるので場面で見て鳴らす）
   const [pulse, setPulse] = useState(false);
   useEffect(() => {
@@ -126,7 +128,10 @@ function XmasSceneBody({ tree, smalls, threads, full, star, mine, mineSmalls = [
     const p = centerOf.get(e.color);
     return p ? { p, color: e.color, me: myColor != null && e.color === myColor } : null;
   };
-  const lines = decodeThreads(threads).flatMap(([ea, eb], i) => {
+  const allThreads = decodeThreads(threads);
+  const hiddenBefore = glow || threadsNew == null ? 0 : allThreads.length - threadsNew;
+  const lines = allThreads.flatMap(([ea, eb], i) => {
+    if (i < hiddenBefore && !(fx?.k === 'thread' && i >= fx.from)) return [];
     const A = endAt(ea);
     const B = endAt(eb);
     if (!A || !B) return [];

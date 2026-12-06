@@ -249,6 +249,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
               tree={t?.tree ?? ''}
               smalls={t?.smalls ?? ''}
               threads={t?.threads ?? ''}
+              threadsNew={t?.threadsNew}
               full={full}
               star={!!t?.star}
               mine={me?.mine ?? []}
