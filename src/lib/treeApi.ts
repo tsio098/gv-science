@@ -1584,7 +1584,8 @@ export interface XmasState {
   next?: XmasSubject | null;
   plays?: { subject: XmasSubject; today: number; todayLeft: number; pending: { sessionId: string; startedAt: number } | null }[];
   /** to = 自分が贈った相手（sent のとき・点灯式 E09-5「あなたが贈った相手」・12-04 追加）*/
-  gift?: { state: 'unsent' | 'sent' | 'expired'; to?: XmasWho | null } | null;
+  /** unsent = 手元に残っている箱の数・sent = 贈った相手全員（古い Proxy には無い）・to = 最初に贈った相手 */
+  gift?: { state: 'unsent' | 'sent' | 'expired'; unsent?: number; sent?: (XmasWho & { key: string })[]; to?: XmasWho | null } | null;
   received?: { id: string; note: number | null; opened: boolean; item: XmasGiftItem | null; sentAt: number }[];
   /** seen = ライブを見た人数（ライブが終わってから・12-04 追加）*/
   live?: { from: number; until: number; now: boolean; here: boolean; seen?: number };
@@ -1738,7 +1739,7 @@ export const tryXmasDoor = (w1: string, w2: string, w3: string) =>
 export const startXmasBoss = () => post<XmasBossSession>(`/tree/xmas/boss/start${xq()}`, {});
 export const submitXmasBoss = (answers: { qid: string; value: PartValue[]; timeMs: number }[], opts: EndedSubmit = {}, qid?: string) =>
   postEnded<XmasBossResult>(`/tree/xmas/boss/submit${xq()}`, qid ? { answers, qid } : { answers }, opts);
-export const fetchXmasGiftTargets = () => get<{ targets: { key: string; grade: string; nickname: string }[] }>(`/tree/xmas/gift/targets${xq()}`);
+export const fetchXmasGiftTargets = () => get<{ targets: { key: string; grade: string; nickname: string; full?: boolean }[] }>(`/tree/xmas/gift/targets${xq()}`);
 export const sendXmasGift = (to: string, note: number) => post<{ ok: boolean }>(`/tree/xmas/gift/send${xq()}`, { to, note });
 export const openXmasGift = (id: string) => post<{ item: XmasGiftItem }>(`/tree/xmas/gift/open${xq()}`, { id });
 export const sendXmasInvite = (to: string) => post<{ ok: boolean; sentToday: number; daily: number }>(`/tree/xmas/invite${xq()}`, { to });

@@ -256,7 +256,7 @@ function Progress({ d }: { d: XmasStaffData }) {
         {row('文字（謎 3）', `見えている ${letters} 人`)}
         {row('最後の扉', p.bells == null || p.box == null ? 'まだ現れていない' : p.door != null ? `開いた ${doorN} 人 · 最初 ${hm(p.door)}` : '現れた · まだ開いていない')}
         {row('ボス', p.boss != null ? `クリア ${hm(p.boss)}` : bossTried ? `挑戦 ${bossTried} 人` : '—')}
-        {row('光の糸 · サンタ', `${d.tree.threads} 本 · 贈った ${d.gifts.sent} 人`)}
+        {row('光の糸 · サンタ', `${d.tree.threads} 本 · 贈った箱 ${d.gifts.sent} 個`)}
         {row('節目', `${done.length ? `${done.join(' · ')} 済` : 'まだ'}${nextMs != null ? ` → 次は ${nextMs}` : ''}`)}
         {p.full != null && row('100%', hm(p.full))}
         {p.lottery != null && row('抽選', hm(p.lottery))}

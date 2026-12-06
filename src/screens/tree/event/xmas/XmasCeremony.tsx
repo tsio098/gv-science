@@ -293,8 +293,10 @@ function SceneLayer({
 type CStep = "light" | "trend" | "weak" | "giver" | "all";
 
 export function XmasCeremonyScreen({ state, me, onClose }: XmasSubProps) {
-  const revealOnly = !state.ceremony;
-  const givers = state.reveal ?? [];
+  // 開いた時点で固定（点灯式の途中で取り直すと ceremony が false になり順番が変わるため）
+  const [revealOnly] = useState(() => !state.ceremony);
+  // 開いた時点の贈り主で固定（途中で state を取り直しても番号がずれない）
+  const [givers] = useState(() => state.reveal ?? []);
   const order: CStep[] = revealOnly
     ? ["giver"]
     : [
@@ -306,6 +308,9 @@ export function XmasCeremonyScreen({ state, me, onClose }: XmasSubProps) {
       ];
   const [i, setI] = useState(0);
   const cur = order[i] ?? "all";
+  /** 贈り主は 1 人ずつ「つぎへ」で明かす（12-07 先生）*/
+  const [gi, setGi] = useState(0);
+  const moreGivers = cur === "giver" && gi + 1 < givers.length;
   const [step, setStep] = useState(0);
   const recap = useRecap(!revealOnly);
   const markedRef = useRef(false);
@@ -317,14 +322,15 @@ export function XmasCeremonyScreen({ state, me, onClose }: XmasSubProps) {
     markedRef.current = true;
     void markXmasSeen({ ceremony: true }).catch(() => {});
   }, [revealOnly]);
-  // 贈り主の場面を出したら、その箱は見た（A06-11 の音も 1 回）
-  const revealed = useRef(false);
+  // 贈り主は出したカードの箱だけ「見た」（途中で閉じたら残りは 12/24 中にもう一度）。A06-11 の音も 1 枚に 1 回
+  const revealed = useRef(new Set<string>());
+  const shownId = cur === "giver" ? givers[gi]?.id : undefined;
   useEffect(() => {
-    if (cur !== "giver" || revealed.current || !givers.length) return;
-    revealed.current = true;
+    if (!shownId || revealed.current.has(shownId)) return;
+    revealed.current.add(shownId);
     xmasSfx(SEQ.fxReveal, 0);
-    void markXmasSeen({ reveal: givers.map((g) => g.id) }).catch(() => {});
-  }, [cur, givers]);
+    void markXmasSeen({ reveal: [shownId] }).catch(() => {});
+  }, [shownId]);
   // 1 日 0.35 秒ずつ灯る（setInterval で日を進める＝CSS のアニメが止まる端末でも灯る）
   useEffect(() => {
     if (cur !== "light") return;
@@ -336,7 +342,8 @@ export function XmasCeremonyScreen({ state, me, onClose }: XmasSubProps) {
     return () => window.clearInterval(t);
   }, [cur, steps]);
   const lit = step >= steps - 1;
-  const next = () => (i + 1 < order.length ? setI(i + 1) : onClose());
+  const next = () =>
+    moreGivers ? setGi(gi + 1) : i + 1 < order.length ? setI(i + 1) : onClose();
   const dayCount = state.days?.[step];
   const start = state.event?.startAt;
 
@@ -433,13 +440,22 @@ export function XmasCeremonyScreen({ state, me, onClose }: XmasSubProps) {
             {cur === "trend" && <TrendCard recap={recap} state={state} />}
             {cur === "weak" && <WeakCard recap={recap} />}
             {cur === "giver" && (
-              <GiverCard givers={givers} state={state} nickname={me.nickname} />
+              <GiverCard
+                key={givers[gi]?.id}
+                givers={givers.slice(gi, gi + 1)}
+                pos={givers.length > 1 ? `${gi + 1} / ${givers.length}` : ""}
+                last={!moreGivers}
+                state={state}
+                nickname={me.nickname}
+              />
             )}
             {cur === "all" && <AllCard state={state} />}
             <button type="button" className="xm-cta xm-px2" onClick={next}>
               <span className="xm-px2">
                 <span className="xm-dot" style={{ fontSize: 16 }}>
-                  {i + 1 < order.length ? "つぎへ ▶" : "ツリーを見る"}
+                  {moreGivers || i + 1 < order.length
+                    ? "つぎへ ▶"
+                    : "ツリーを見る"}
                 </span>
               </span>
             </button>
@@ -984,16 +1000,23 @@ function WeakCard({ recap }: { recap: XmasRecap | null | "error" }) {
 /* 4 シークレットサンタの贈り主（E09-5・A06-11: ??? が 1.3 秒震えて名前が押される・中身の飾り・あなたが贈った相手）*/
 function GiverCard({
   givers,
+  pos,
+  last,
   state,
   nickname,
 }: {
   givers: NonNullable<XmasState["reveal"]>;
+  /** 何人目か（2 人以上のとき「1 / 3」）*/
+  pos: string;
+  /** 最後の 1 人のときだけ「あなたが贈った相手」*/
+  last: boolean;
   state: XmasState;
   nickname: string;
 }) {
   const recv = state.received ?? [];
   const paths = useDecoPaths(true);
-  const to = state.gift?.to;
+  // 贈った相手は 3 人まで（sent が無い古い Proxy は to の 1 人）
+  const sentTo = state.gift?.sent ?? (state.gift?.to ? [state.gift.to] : []);
   return (
     <>
       {givers.map((g) => {
@@ -1015,6 +1038,11 @@ function GiverCard({
             >
               YOUR SECRET SANTA
             </span>
+            {pos && (
+              <span className="xm-arc" style={{ fontSize: 9, color: "#9FC3DA" }}>
+                {pos}
+              </span>
+            )}
             {item && (
               <span
                 style={{
@@ -1092,29 +1120,34 @@ function GiverCard({
           </div>
         );
       })}
-      {to && (
+      {last && sentTo.length > 0 && (
         <div className="xm-box xmc-card" style={{ gap: 8 }}>
           <span className="xm-dot" style={{ fontSize: 12, color: "#9FC3DA" }}>
             あなたが贈った相手
           </span>
-          <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <svg
-              viewBox="0 0 10 10"
-              width="24"
-              height="24"
-              shapeRendering="crispEdges"
-              aria-hidden="true"
+          {sentTo.map((w, i) => (
+            <span
+              key={i}
+              style={{ display: "flex", alignItems: "center", gap: 12 }}
             >
-              <path fill="#FFD86B" d="M4 0h2v10H4zM0 4h10v1H0z" />
-              <path
-                fill="#FF3B53"
-                d="M0 2h4v2H0zM6 2h4v2H6zM0 5h4v5H0zM6 5h4v5H6z"
-              />
-            </svg>
-            <span className="xm-dot" style={{ fontSize: 18 }}>
-              {gradeLabel(to.grade)} {to.nickname}
+              <svg
+                viewBox="0 0 10 10"
+                width="24"
+                height="24"
+                shapeRendering="crispEdges"
+                aria-hidden="true"
+              >
+                <path fill="#FFD86B" d="M4 0h2v10H4zM0 4h10v1H0z" />
+                <path
+                  fill="#FF3B53"
+                  d="M0 2h4v2H0zM6 2h4v2H6zM0 5h4v5H0zM6 5h4v5H6z"
+                />
+              </svg>
+              <span className="xm-dot" style={{ fontSize: 18 }}>
+                {gradeLabel(w.grade)} {w.nickname}
+              </span>
             </span>
-          </span>
+          ))}
           <span className="xm-dot" style={{ fontSize: 11, color: "#9FC3DA" }}>
             中身は相手だけが知っている
           </span>
@@ -1298,8 +1331,13 @@ export function XmasRecapScreen({ state, onClose }: XmasSubProps) {
             </h1>
           </div>
           {/* F02: 届いた回のレポート・まだなら次に届く日（保存する画像には入れない）*/}
-          {recap && recap !== "error" &&
-            (recap.reports?.length ? <ReportCard reports={recap.reports} now={now} /> : <ReportWaiting now={now} />)}
+          {recap &&
+            recap !== "error" &&
+            (recap.reports?.length ? (
+              <ReportCard reports={recap.reports} now={now} />
+            ) : (
+              <ReportWaiting now={now} />
+            ))}
           <div ref={card} className="xmc-shot">
             <XmasLogo size="head" style={{ marginBottom: 4 }} />
             <TrendCard recap={recap} state={state} />

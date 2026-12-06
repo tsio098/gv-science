@@ -591,7 +591,7 @@ function Head({
   );
 }
 
-type Target = { key: string; grade: string; nickname: string };
+type Target = { key: string; grade: string; nickname: string; full?: boolean };
 function useTargets() {
   const [list, setList] = useState<Target[] | null>(null);
   const [err, setErr] = useState(false);
@@ -616,6 +616,8 @@ function TargetPicker({
   pick,
   onPick,
   done,
+  showFull,
+  fullNow,
 }: {
   list: Target[] | null;
   err: boolean;
@@ -623,6 +625,9 @@ function TargetPicker({
   pick: string | null;
   onPick: (k: string) => void;
   done?: Set<string>;
+  /** 箱を 3 個受け取った人を灰色に（シークレットサンタだけ・12-07 先生）*/
+  showFull?: boolean;
+  fullNow?: string[];
 }) {
   const [q, setQ] = useState("");
   const shown = useMemo(() => {
@@ -665,14 +670,17 @@ function TargetPicker({
         {shown.map((t, i) => {
           const on = pick === t.key;
           const sent = !!done?.has(t.key);
+          const full =
+            !sent && !!showFull && (!!t.full || !!fullNow?.includes(t.key));
           return (
             <button
               key={t.key}
               type="button"
               role="option"
               aria-selected={on}
-              disabled={sent}
+              disabled={sent || full}
               className={`xms-person xm-px2${on ? " is-on" : ""}`}
+              style={full ? { opacity: 0.45 } : undefined}
               onClick={() => onPick(t.key)}
             >
               <span
@@ -691,6 +699,14 @@ function TargetPicker({
                   SENT
                 </span>
               )}
+              {full && (
+                <span
+                  className="xm-arc"
+                  style={{ marginLeft: "auto", fontSize: 7, color: "#9FC3DA" }}
+                >
+                  FULL
+                </span>
+              )}
             </button>
           );
         })}
@@ -706,10 +722,25 @@ function TargetPicker({
 export function XmasGiftScreen({ state, me, reload, onClose }: XmasSubProps) {
   const isOpen = state.event?.phase === "open";
   const staff = !!state.staff;
-  const canSend = isOpen && state.gift?.state === "unsent";
   const notes = notesOf(state);
   const t = useTargets();
   const [to, setTo] = useState<string | null>(null);
+  // 箱は 1 人 3 個まで・同じ相手には 1 回（12-07 先生）。sent が無い古い Proxy は to の 1 人
+  const g0 = state.gift;
+  const sentList = g0?.sent ?? (g0?.to ? [{ ...g0.to, key: "" }] : []);
+  // この画面で贈った相手のうち、まだ取り直した gift.sent に載っていない分を残りの数と SENT に足す
+  const [justSent, setJustSent] = useState<string[]>([]);
+  const serverKeys = new Set(sentList.map((x) => x.key));
+  const pending = g0?.sent
+    ? justSent.filter((k) => !serverKeys.has(k))
+    : g0?.state === "sent"
+      ? []
+      : justSent;
+  const sentKeys = new Set([...serverKeys, ...pending]);
+  const left = (g0?.unsent ?? 1) - pending.length;
+  /** 贈ろうとして満員だった相手（一覧を取り直すまで灰色に）*/
+  const [fullNow, setFullNow] = useState<string[]>([]);
+  const canSend = isOpen && g0?.state === "unsent" && left > 0;
   const [note, setNote] = useState(0);
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -747,9 +778,19 @@ export function XmasGiftScreen({ state, me, reload, onClose }: XmasSubProps) {
     try {
       await sendXmasGift(to, note);
       setSentTo(toName);
+      setJustSent((a) => [...a, to]);
+      setTo(null);
       void reload();
     } catch (e) {
       const c = e instanceof TreeApiError ? e.code : "";
+      if (c === "TARGET_FULL") {
+        setFullNow((a) => [...a, to]);
+        setTo(null);
+        t.retry();
+      } else if (c === "ALREADY_SENT_TO" || c === "ALREADY_SENT") {
+        setTo(null);
+        void reload();
+      }
       setMsg(
         c === "ALREADY_SENT"
           ? "この箱はもう贈りました。"
@@ -759,7 +800,9 @@ export function XmasGiftScreen({ state, me, reload, onClose }: XmasSubProps) {
               ? "この相手には贈れません。"
               : c === "TARGET_FULL"
                 ? "この人にはもう箱が 3 つ届いています。別の人を選んでください。"
-                : "贈れませんでした。通信状況を確かめて、もう一度押してください。",
+                : c === "ALREADY_SENT_TO"
+                  ? "この人にはもう贈りました。別の人を選んでください。"
+                  : "贈れませんでした。通信状況を確かめて、もう一度押してください。",
       );
     } finally {
       setSending(false);
@@ -823,7 +866,15 @@ export function XmasGiftScreen({ state, me, reload, onClose }: XmasSubProps) {
                 className="xm-dot"
                 style={{ fontSize: 16, lineHeight: 1.5 }}
               >
-                {sentTo && <span className="xm-ph">{sentTo} に</span>}
+                {sentTo ? (
+                  <span className="xm-ph">{sentTo} に</span>
+                ) : (
+                  sentList.map((x) => (
+                    <span key={x.key} className="xm-ph">
+                      {gradeLabel(x.grade)} {x.nickname} に
+                    </span>
+                  ))
+                )}
                 <span className="xm-ph">プレゼントの箱を贈った</span>
               </span>
               <span className="xm-note xm-dot">
@@ -831,7 +882,8 @@ export function XmasGiftScreen({ state, me, reload, onClose }: XmasSubProps) {
                 <span className="xm-ph">相手が開けると、相手だけに見える</span>
               </span>
             </div>
-          ) : canSend ? (
+          ) : null}
+          {canSend ? (
             <div className="xm-box xms-card">
               <span className="xm-arc xms-head" style={{ color: "#FF8A98" }}>
                 PRESENT BOX!
@@ -840,7 +892,15 @@ export function XmasGiftScreen({ state, me, reload, onClose }: XmasSubProps) {
                 className="xm-dot"
                 style={{ fontSize: 16, lineHeight: 1.5 }}
               >
-                プレゼントの箱が届いた
+                {sentList.length ? "まだ箱がある" : "プレゼントの箱が届いた"}
+                {left > 1 && (
+                  <span
+                    className="xm-arc"
+                    style={{ marginLeft: 8, fontSize: 11 }}
+                  >
+                    ×{left}
+                  </span>
+                )}
               </span>
               <span className="xm-note xm-dot">
                 <span className="xm-ph">だれかに贈ろう。中身は</span>
@@ -859,6 +919,9 @@ export function XmasGiftScreen({ state, me, reload, onClose }: XmasSubProps) {
                 retry={t.retry}
                 pick={to}
                 onPick={setTo}
+                done={sentKeys}
+                showFull
+                fullNow={fullNow}
               />
               <div
                 className="xms-notes"
