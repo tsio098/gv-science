@@ -63,8 +63,8 @@ interface Props {
   onDecorated?: () => void;
   /** A03 2 PEAL: 5 人そろって自分が鳴らした */
   peal?: boolean;
-  /** 節目の生き物の登場を始めた（その節目のトーストを出す・E14）*/
-  onSeaArrive?: (n: number) => void;
+  /** 節目の生き物の登場を始めた（その節目のトーストを出す・E14）。demo = 先生の確認用（既読を付けない見本のトースト）*/
+  onSeaArrive?: (n: number, demo?: boolean) => void;
 }
 
 export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, overlay, rulesFirst, decorate, onDecorated, peal, onSeaArrive }: Props) {
@@ -134,13 +134,13 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
       window.clearTimeout(seaTimer.current);
     };
   }, []);
-  /** 画像を読み終えてから出す（読めなければ出さない）。start() が false なら見送る（読んでいる間に虫めがね・隠れた）*/
-  const playSea = (kind: string, ms: number, start: () => boolean, onFail?: () => void) => {
+  /** 画像を読み終えてから出す（読めなければ出さない）。start() が false なら見送る（読んでいる間に虫めがね・隠れた）。demo = 先生の見本（失敗を seaFailed に入れない＝本物の登場を飛ばさない・12-06 Codex）*/
+  const playSea = (kind: string, ms: number, start: () => boolean, onFail?: () => void, demo = false) => {
     seaBusy.current = true;
     void loadSea(kind).then((ok) => {
       if (!mounted.current) return;
       if (!ok) {
-        seaFailed.current.add(kind);
+        if (!demo) seaFailed.current.add(kind);
         onFail?.();
       }
       if (!ok || !start()) {
@@ -153,6 +153,16 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
         setSea(null);
       }, ms);
     });
+  };
+  // 先生用: 本番の場面で節目の登場を流す（端末の記録 xmasSeaSeen は書かない・届いていない節目も流せる）
+  const staffSea = (n: number) => {
+    if (seaBusy.current || zoomRef.current) return;
+    playSea(`s${n}`, Math.max(SEA_SECS[n]!, SEA_END[`s${n}`] ?? 0) * 1000, () => {
+      if (zoomRef.current || document.hidden) return false;
+      onSeaArrive?.(n, true);
+      xmasSfx(SEA_MUSIC[n]!, 0);
+      return true;
+    }, undefined, true);
   };
   const [deco, setDeco] = useState<[number, number] | null>(null);
   const focus = useRef<[number, number] | null>(null);
@@ -437,6 +447,16 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
         )}
         {message && <p className="xm-msg xm-dot" style={{ margin: 0 }}>{message}</p>}
         <XmasGlowCtx.Provider value={glowCtx}>{extras}</XmasGlowCtx.Provider>
+        {state.staff && (
+          <div className="xm-row" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <span className="xm-dot" style={{ fontSize: 12, color: '#C4DDEC' }}>先生用 節目の登場</span>
+            {(cfg?.milestones ?? []).filter((m) => SEA_SECS[m] != null).map((m) => (
+              <button key={m} type="button" className="xm-btn2 xm-px2" disabled={!!(sea || fx || deco || decorate || zoom)} onClick={() => staffSea(m)}>
+                <span className="xm-dot" style={{ fontSize: 12 }}>{m}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {/* 12/24 0:00 を過ぎても、始めて出していない挑戦は 0:30 まで出せる（Proxy の GRACE_MS・12-04 Codex）*/}
         {(open || pending) && (
           <button type="button" className="xm-cta xm-px2" disabled={busy || (!next && !state.staff)} onClick={onPlay}>

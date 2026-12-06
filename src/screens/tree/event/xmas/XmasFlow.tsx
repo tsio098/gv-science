@@ -369,7 +369,13 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
       decorate={decorate}
       onDecorated={() => setDecorate(null)}
       peal={peal}
-      onSeaArrive={(n) => {
+      onSeaArrive={(n, demo) => {
+        if (demo) {
+          // 先生の確認用: キーを毎回変えて何度でも出す・既読（seen・xmasSeaToast）を付けない・タップで移動しない（演出の確認の見本と同じ）
+          const it = xmasNoticeToast({ key: `demo:${Date.now()}:xmas_ms:${n}`, type: 'milestone', n, count: n, full: state.config?.full ?? 400 });
+          if (it) pushToasts([{ ...it, xmas: it.xmas && { ...it.xmas, seenKey: undefined, open: undefined } }]);
+          return;
+        }
         // 節目のトースト（ツリーで先に見ていれば出さない＝登場だけ。同じ回は shown・開き直した後は端末の記録で・12-06 Codex）
         if (seaToastShown() >= n) return;
         const it = xmasNoticeToast({ key: `xmas_ms:${n}`, type: 'milestone', n, count: state.tree?.count ?? n, full: state.config?.full ?? 400 });

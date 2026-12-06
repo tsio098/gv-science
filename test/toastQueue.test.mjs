@@ -122,3 +122,10 @@ test('節目の生き物（E14）: 節目のトーストは登場の長さ − �
   // 先生用の見本（キーに demo: が付き seenKey が無い）も同じ長さ
   assert.equal(toastMs({ key: 'demo:1:xmas_ms:80', kind: 'xmasNote', head: 'MILESTONE', main: 'x', xmas: { icon: 'star' } }), 12680);
 });
+
+test('先生用の節目の見本（demo: キー・seenKey なし）も本物と同じ長さ', () => {
+  const real = { kind: 'xmasNote', key: 'xmas_ms:80', xmas: { icon: 'star', seenKey: 'xmas_ms:80' } };
+  const demo = { kind: 'xmasNote', key: 'demo:1765000000000:xmas_ms:80', xmas: { icon: 'star', seenKey: undefined } };
+  assert.equal(toastMs(demo), toastMs(real));
+  assert.notEqual(toastMs(demo), 4500);
+});
