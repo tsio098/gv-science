@@ -49,6 +49,12 @@
 @keyframes xs-crbB{0%{transform:translate(1200px,1080px) }100%{transform:translate(-260px,1080px) }}
 
 /* 層（XmasSea）: 場面の左上に重ねる・押せない。止まり（html.xm-frozen）・reduced-motion では出さない（途中で固まった生き物を塔に重ねたままにしない）*/
-.xs-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+/* 場面 1074×1704 で切る: 生き物は場面の外から出入りするので、iPad の左右の余白に出現位置が見えないように（12-06 先生）*/
+.xs-layer { position: absolute; left: 0; top: 0; width: 1074px; height: 1704px; overflow: hidden; pointer-events: none; }
+/* iPad で場面の左右に余白があるとき: 生き物が絵の端でスパッと切れないよう、端 48px（場面の px）で溶かす。マスクは動かさない */
+.xm-scene.is-gap .xs-layer {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 48px, #000 1026px, transparent 1074px);
+  mask-image: linear-gradient(to right, transparent 0, #000 48px, #000 1026px, transparent 1074px);
+}
 html.xm-frozen .xs-layer { display: none; }
 @media (prefers-reduced-motion: reduce) { .xs-layer { display: none; } }

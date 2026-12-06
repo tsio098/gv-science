@@ -323,7 +323,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     <div className={`xm-root${dock ? ' is-dock' : ''}`}>
       <div ref={vp} className={`xm-vp${zoom ? ' is-zoom' : ''}`} role="region" aria-label="塾のツリー（スクロールで動かせる）" onPointerDown={deco ? skipDeco : undefined}>
         <div style={{ position: 'relative', width: zoom ? 1074 : '100%', height: Math.round(1704 * scale) + (dock ? 0 : panelH + 12), overflow: 'hidden' }}>
-          <div className={`xm-scene${extFail ? ' is-noext' : ''}`} style={{ left, transform: zoom ? 'none' : `scale(${scale})` }}>
+          <div className={`xm-scene${extFail ? ' is-noext' : ''}${!zoom && left > 0 ? ' is-gap' : ''}`} style={{ left, transform: zoom ? 'none' : `scale(${scale})` }}>
             {!dock && !extFail && <img className="xm-bg-ext xm-pix" src={`${XMAS_ASSET}scene_ext@6x.png`} alt="" draggable={false} onError={() => setExtFail(true)} />}
             <XmasScene
               tree={t?.tree ?? ''}
