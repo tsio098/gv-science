@@ -757,7 +757,9 @@ export function XmasGiftScreen({ state, me, reload, onClose }: XmasSubProps) {
             ? "箱はもう贈れません。"
             : c === "BAD_TARGET"
               ? "この相手には贈れません。"
-              : "贈れませんでした。通信状況を確かめて、もう一度押してください。",
+              : c === "TARGET_FULL"
+                ? "この人にはもう箱が 3 つ届いています。別の人を選んでください。"
+                : "贈れませんでした。通信状況を確かめて、もう一度押してください。",
       );
     } finally {
       setSending(false);
