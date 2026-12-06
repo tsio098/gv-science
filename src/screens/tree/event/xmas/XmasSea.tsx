@@ -12,7 +12,8 @@ import '../../../../styles/tree-xmas-sea.css';
 
 const TOWER_FG = '/tree/brand/ev/xmas/sea/tower_fg@6x.png';
 // 塔だけの切り抜き（scene の穴を埋めた形）: 後ろを泳ぐ小魚の上に重ね、今の見た目は変えない
-const BACK_HTML = `${SEA_HTML.s10b}<img class="xm-pix" src="${TOWER_FG}" alt="" style="position:absolute;left:180px;top:432px;width:732px;height:1122px">`;
+// z-index＋will-change で塔も GPU の層にして小魚の層より上に固定（iPad の WebKit で動く小魚が塔の上に描かれ、後ろを通らなかった・12-06 先生）
+const BACK_HTML = `${SEA_HTML.s10b}<img class="xm-pix" src="${TOWER_FG}" alt="" style="position:absolute;left:180px;top:432px;width:732px;height:1122px;z-index:1;will-change:transform">`;
 
 const imgsOf = (kind: string) => (kind === 's10' ? [...SEA_IMGS.s10!, ...SEA_IMGS.s10b!, TOWER_FG] : SEA_IMGS[kind] ?? []);
 
@@ -33,7 +34,8 @@ export function loadSea(kind: string): Promise<boolean> {
 
 /** 後ろの層（場面の画像のすぐ上・灯りより下）。小魚の登場のときだけ */
 export function SeaBack({ kind }: { kind: string }) {
-  return kind === 's10' ? <div className="xs-layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BACK_HTML }} /> : null;
+  // zIndex 0 = 塔の z-index:1 をこの層の中に閉じ込める（余白のないスマホ・虫めがねで前の層や灯りの上に出さない・12-06 Codex）
+  return kind === 's10' ? <div className="xs-layer" aria-hidden="true" style={{ zIndex: 0 }} dangerouslySetInnerHTML={{ __html: BACK_HTML }} /> : null;
 }
 
 /** 前の層（場面のいちばん上）*/
