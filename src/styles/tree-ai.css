@@ -429,3 +429,15 @@
 .ai-hist-row span.is-ans {
   color: #eafbff;
 }
+/* 返事の評価（◎ ○ △ ×） */
+.ai-rate {
+  margin-top: 4px;
+}
+.ai-rate-chip {
+  height: 36px;
+  min-width: 52px;
+  font-size: 18px;
+}
+.ai-rate-why {
+  height: 72px;
+}

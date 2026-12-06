@@ -7,8 +7,8 @@
  * 表示名は「AI塩谷β」（2026-12-02 先生「まだ完全版じゃないので β」）
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AiAskResult, AiItem, AiList, AiQuestionPreview } from '../../../lib/treeApi';
-import { TreeApiError, askAi, examLabel, fetchAiList, fetchAiPhoto, fetchAiQuestion, treeImage } from '../../../lib/treeApi';
+import type { AiAskResult, AiItem, AiList, AiQuestionPreview, AiRating } from '../../../lib/treeApi';
+import { TreeApiError, askAi, examLabel, fetchAiList, fetchAiPhoto, fetchAiQuestion, rateAi, treeImage } from '../../../lib/treeApi';
 import { rootClass } from '../treeTheme';
 import { AI_NAME, AiBubble } from './AiNode';
 import '../../../styles/tree-ai.css';
@@ -334,46 +334,98 @@ function Problem({ item }: { item: AiItem }) {
   return <div className="ai-px ai-paper">{imgs.map((u) => <img key={u} src={u} alt="問題" />)}</div>;
 }
 
-function ReplyCard({ item }: { item: AiItem }) {
+const RATINGS: { r: AiRating; label: string }[] = [
+  { r: '◎', label: 'とても役立った' },
+  { r: '○', label: '役立った' },
+  { r: '△', label: 'いまいち' },
+  { r: '×', label: '役立たなかった' },
+];
+type OnRated = (id: string, rating: AiRating, reason: string | null) => void;
+
+/** 返事の評価（◎ ○ △ ×・理由は任意）。記録に載り、AI塩谷βの直しに使う */
+function RateBox({ item, onRated }: { item: AiItem; onRated: OnRated }) {
+  const [rating, setRating] = useState<AiRating | null>(item.myRating);
+  const [reason, setReason] = useState(item.myReason ?? '');
+  const [state, setState] = useState<'idle' | 'sending' | 'ng'>('idle');
+  const dirty = rating !== item.myRating || reason.trim() !== (item.myReason ?? '');
+  const send = async () => {
+    if (!rating) return;
+    setState('sending');
+    try {
+      const r = await rateAi(item.id, rating, reason.trim());
+      onRated(item.id, r.rating, r.reason);
+      setState('idle');
+    } catch {
+      setState('ng');
+    }
+  };
+  return (
+    <div className="ai-block ai-rate">
+      <span className="ai-label">この返事はどうだった？</span>
+      <div className="ai-seg" role="radiogroup" aria-label="評価">
+        {RATINGS.map((x) => (
+          <button key={x.r} type="button" role="radio" aria-checked={rating === x.r} aria-label={x.r + ' ' + x.label} className={'ai-px ai-chip ai-rate-chip' + (rating === x.r ? ' is-on' : '')} onClick={() => setRating(x.r)}>
+            {x.r}
+          </button>
+        ))}
+      </div>
+      <span className="ai-tiny">{RATINGS.map((x) => x.r + ' ' + x.label).join('　')}</span>
+      {rating && (
+        <div className="ai-px ai-frame">
+          <textarea className="ai-px ai-field ai-idea ai-rate-why" value={reason} maxLength={200} placeholder="理由（なくてもよい）" aria-label="理由" onChange={(e) => setReason(e.target.value)} />
+        </div>
+      )}
+      {state === 'ng' && <div className="ai-note" role="alert">送れませんでした。もう一度押してください</div>}
+      {rating && (dirty || state === 'sending'
+        ? <button type="button" className="ai-px ai-small" disabled={state === 'sending'} onClick={() => void send()}>{state === 'sending' ? '送っています…' : item.myRating ? '評価を送り直す' : '評価を送る'}</button>
+        : <span className="ai-tiny" role="status">評価を送りました（ありがとう）</span>)}
+    </div>
+  );
+}
+
+function ReplyCard({ item, onRated }: { item: AiItem; onRated: OnRated }) {
   const [showQ, setShowQ] = useState(false);
   const r = item.reply;
   const quote = (q: string) => (q ? <span className="ai-q">「{q.replace(/^「|」$/g, '')}」</span> : null);
   return (
-    <div className="ai-px ai-frame">
-      <div className="ai-px ai-card">
-        <div className="ai-card-head">
-          <span>{md(item.createdAt)} ・ {item.label}</span>
-          {(item.qid || item.problemImg) && (
-            <button type="button" className="ai-link" onClick={() => setShowQ((v) => !v)} aria-expanded={showQ}>問題を見る</button>
+    <>
+      <div className="ai-px ai-frame">
+        <div className="ai-px ai-card">
+          <div className="ai-card-head">
+            <span>{md(item.createdAt)} ・ {item.label}</span>
+            {(item.qid || item.problemImg) && (
+              <button type="button" className="ai-link" onClick={() => setShowQ((v) => !v)} aria-expanded={showQ}>問題を見る</button>
+            )}
+          </div>
+          {showQ && <Problem item={item} />}
+          {item.text && <p className="ai-mine">自分の考え: {item.text}</p>}
+          {item.status === 'pending' && <p className="ai-body">返事待ち</p>}
+          {item.status === 'dropped' && <p className="ai-body">先生から直接返します</p>}
+          {item.status === 'expired' && <p className="ai-body">写真の期限が切れました</p>}
+          {item.status === 'answered' && r && (
+            <>
+              {r.wrong.length > 0 && (
+                <ReplySection color="#FF7A45" title={item.kind === 'self_check' ? 'ここを確かめる' : 'ここが違う'}>
+                  {r.wrong.map((w, i) => <p key={i} className="ai-body">{quote(w.quote)}{w.why}</p>)}
+                </ReplySection>
+              )}
+              {r.read.length > 0 && (
+                <ReplySection color="#2DF4C6" title="ここをこう読む">
+                  {r.read.map((x, i) => <p key={i} className="ai-body">{quote(x.quote)}{x.how}</p>)}
+                </ReplySection>
+              )}
+              {r.next && (
+                <ReplySection color="#EAFBFF" title="次にやること">
+                  <p className="ai-body">{r.next}</p>
+                </ReplySection>
+              )}
+              {item.photoNote && <p className="ai-tiny">{item.photoNote}</p>}
+            </>
           )}
         </div>
-        {showQ && <Problem item={item} />}
-        {item.text && <p className="ai-mine">自分の考え: {item.text}</p>}
-        {item.status === 'pending' && <p className="ai-body">返事待ち</p>}
-        {item.status === 'dropped' && <p className="ai-body">先生から直接返します</p>}
-        {item.status === 'expired' && <p className="ai-body">写真の期限が切れました</p>}
-        {item.status === 'answered' && r && (
-          <>
-            {r.wrong.length > 0 && (
-              <ReplySection color="#FF7A45" title={item.kind === 'self_check' ? 'ここを確かめる' : 'ここが違う'}>
-                {r.wrong.map((w, i) => <p key={i} className="ai-body">{quote(w.quote)}{w.why}</p>)}
-              </ReplySection>
-            )}
-            {r.read.length > 0 && (
-              <ReplySection color="#2DF4C6" title="ここをこう読む">
-                {r.read.map((x, i) => <p key={i} className="ai-body">{quote(x.quote)}{x.how}</p>)}
-              </ReplySection>
-            )}
-            {r.next && (
-              <ReplySection color="#EAFBFF" title="次にやること">
-                <p className="ai-body">{r.next}</p>
-              </ReplySection>
-            )}
-            {item.photoNote && <p className="ai-tiny">{item.photoNote}</p>}
-          </>
-        )}
       </div>
-    </div>
+      {item.status === 'answered' && r && <RateBox item={item} onRated={onRated} />}
+    </>
   );
 }
 
@@ -465,7 +517,13 @@ export function AiScreen({ subject, qid = null, openId = null, onBack, onUnread 
             {!list && !listError && <div className="ai-note">読み込み中…</div>}
             {list && !items.length && <div className="ai-note">まだ質問はありません</div>}
             {list && openItem && !shown && <div className="ai-note">この返事は見つかりません</div>}
-            {shown && <ReplyCard key={shown.id} item={shown} />}
+            {shown && (
+              <ReplyCard
+                key={shown.id}
+                item={shown}
+                onRated={(id, myRating, myReason) => setList((l) => (l ? { ...l, items: l.items.map((i) => (i.id === id ? { ...i, myRating, myReason } : i)) } : l))}
+              />
+            )}
             {items.length > (shown ? 1 : 0) && (
               <div className="ai-hist">
                 <span className="ai-label">これまで</span>

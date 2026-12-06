@@ -1433,7 +1433,11 @@ export interface AiItem {
   createdAt: number;
   answeredAt: number | null;
   read: boolean;
+  /** 自分が付けた評価（送った返事だけ付けられる）*/
+  myRating: AiRating | null;
+  myReason: string | null;
 }
+export type AiRating = '◎' | '○' | '△' | '×';
 export interface AiList {
   items: AiItem[];
   unread: number | null;
@@ -1471,6 +1475,9 @@ export const fetchAiQuestion = (subject: string, qid: string) =>
   call<AiQuestionPreview>(`/tree/ai/q?subject=${encodeURIComponent(subject)}&qid=${encodeURIComponent(qid)}`);
 /** 自分の直近 20 件。read = 開いた件（既読にする・20 件の外でも返る）*/
 export const fetchAiList = (read?: string | null) => get<AiList>(`/tree/ai/list${read ? `?read=${encodeURIComponent(read)}` : ''}`);
+/** 返事の評価（付け直しは上書き・理由は 200 字まで）*/
+export const rateAi = (id: string, rating: AiRating, reason: string) =>
+  call<{ ok: boolean; rating: AiRating; reason: string | null }>('/tree/ai/rate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, rating, reason }) });
 /** 自分の写真（共用の画像キャッシュに入れない。呼んだ側が object URL を作って解放する）*/
 export async function fetchAiPhoto(id: string, p: 'p' | 't'): Promise<Blob> {
   const res = await rawFetch(`/tree/ai/img/${id}/${p}`);
