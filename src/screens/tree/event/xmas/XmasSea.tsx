@@ -58,25 +58,37 @@ export function SeaFront({ kind }: { kind: string }) {
 export const SEA_MUSIC: Record<number, XmasNote[]> = { 10: seaArrive10, 25: seaArrive25, 50: seaArrive50, 80: seaArrive80, 100: seaArrive100 };
 
 /** 先生用「演出の確認」の見本: 場面ごと画面に合わせて登場を流す（記録しない・タップか終わりで閉じる）*/
-export function SeaPreview({ n, onClose }: { n: number; onClose: () => void }) {
+/** onToast = 主役が跳ね上がる所（PARTY_TOAST_MS）で呼ぶ（PARTY の見本のトースト・閉じたら呼ばない）*/
+export function SeaPreview({ n, onClose, onToast }: { n: number; onClose: () => void; onToast?: () => void }) {
   // n = 0 は PARTY（チケットの節目）
   const kind = n === 0 ? PARTY : `s${n}`;
   const [ok, setOk] = useState<boolean | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  const toast = useRef(onToast);
+  toast.current = onToast;
   useEffect(() => {
     let off = false;
+    let stop: (() => void) | undefined;
     void loadSea(kind).then((r) => {
       if (off) return;
       setOk(r);
-      if (r) xmasSfx(n === 0 ? PARTY_MUSIC : SEA_MUSIC[n]!, 0);
+      if (r) stop = xmasSfx(n === 0 ? PARTY_MUSIC : SEA_MUSIC[n]!, 0);
     });
-    return () => void (off = true);
+    return () => {
+      off = true;
+      stop?.(); // 閉じたら曲も止める（12-07 Codex）
+    };
   }, [kind, n]);
   useEffect(() => {
     if (!ok) return;
     const t = window.setTimeout(() => close.current(), (seaEnd(kind) ?? 13) * 1000 + 600);
-    return () => window.clearTimeout(t);
+    // トーストは場面が出てから数える（読み込みが遅くても着地とそろう・閉じたら出さない・12-07 Codex）
+    const tt = window.setTimeout(() => toast.current?.(), PARTY_TOAST_MS);
+    return () => {
+      window.clearTimeout(t);
+      window.clearTimeout(tt);
+    };
   }, [ok, kind]);
   const k = Math.min(window.innerWidth / 1074, window.innerHeight / 1704);
   return (

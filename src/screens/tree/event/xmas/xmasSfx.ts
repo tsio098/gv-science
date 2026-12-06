@@ -33,7 +33,8 @@ function unlock() {
 }
 if (typeof document !== 'undefined') for (const ev of UNLOCK_EVENTS) document.addEventListener(ev, unlock, true);
 
-export function xmasSfx(seq: XmasNote[], delay = 0.05) {
+/** 戻り値 = その譜面を止める関数（鳴らさなかったときは undefined）*/
+export function xmasSfx(seq: XmasNote[], delay = 0.05): (() => void) | undefined {
   if (!unlocked || !ac || !soundOn() || reducedMotion()) return;
   try {
     const c = ac;
@@ -150,6 +151,14 @@ export function xmasSfx(seq: XmasNote[], delay = 0.05) {
         o.stop(t + d + 0.03);
       }
     }
+    // 予約済みの後ろの音もまとめて切る（場面を閉じたあと曲が鳴り続けない・12-07 Codex）
+    return () => {
+      try {
+        out.disconnect();
+      } catch {
+        /* もう切れている */
+      }
+    };
   } catch {
     /* 鳴らせなくても演出は続ける */
   }

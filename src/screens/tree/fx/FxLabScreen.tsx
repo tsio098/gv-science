@@ -333,9 +333,7 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
             type="button"
             className="tr-ghost"
             onClick={() => {
-              setSea(0); // 0 = PARTY
-              // トーストは主役が跳ね上がる所（partyScene の PARTY_TOAST_AT = 7.2 秒）で
-              window.setTimeout(() => demo([xmasPartyToast(3, true)]), 7200);
+              setSea(0); // 0 = PARTY（トーストは SeaPreview の onToast＝主役が跳ね上がる 7.2 秒）
             }}
           >
             クリスマス チケットの節目（海のみんなとサカバンバスピスの PARTY）
@@ -350,7 +348,7 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
       </div>
       {sea != null && (
         <Suspense fallback={null}>
-          <SeaPreview key={sea} n={sea} onClose={() => setSea(null)} />
+          <SeaPreview key={sea} n={sea} onClose={() => setSea(null)} onToast={sea === 0 ? () => demo([xmasPartyToast(3, true)]) : undefined} />
         </Suspense>
       )}
       {playing && <FxScreen key={`${playing.ev.key}:${playing.n}`} event={playing.ev} subjectName={subjectName} onClose={() => setPlaying(null)} />}

@@ -28,7 +28,9 @@ const THREADS_SEEN_KEY = 'gvTree.xmasThreadsSeen';
 const SEA_SEEN_KEY = 'gvTree.xmasSeaSeen';
 /** チケットの節目の PARTY（12-06 先生）: 流したときのチケットの枚数（数字）。30% から 10% ごとに 1 枚増えるたび 1 回 */
 const PARTY_SEEN_KEY = 'gvTree.xmasPartySeen';
-const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+// xm-frozen（LIFF WebView で animation が進まない）も場面の層が出ない（tree-xmas-sea.css）→ トーストだけにする（12-07 Codex）
+const reducedMotion = () =>
+  typeof window !== 'undefined' && (!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('xm-frozen'));
 const lsGet = (k: string) => {
   try {
     return localStorage.getItem(k);
@@ -133,12 +135,18 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const mounted = useRef(true);
+  const seaMusicStop = useRef<(() => void) | undefined>(undefined); // 登場・PARTY の曲（画面を閉じたら止める）
+  const playSeaMusic = (seq: Parameters<typeof xmasSfx>[0]) => {
+    seaMusicStop.current?.(); // 前の曲の残り（場面の後も 1 秒ほど鳴る）を止めてから
+    seaMusicStop.current = xmasSfx(seq, 0);
+  };
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       window.clearTimeout(seaTimer.current);
       window.clearTimeout(partyToastTimer.current);
+      seaMusicStop.current?.();
     };
   }, []);
   /** 画像を読み終えてから出す（読めなければ出さない）。start() が false なら見送る（読んでいる間に虫めがね・隠れた）。demo = 先生の見本（失敗を seaFailed に入れない＝本物の登場を飛ばさない・12-06 Codex）*/
@@ -175,7 +183,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     playSea(PARTY, (seaEnd(PARTY) ?? 16) * 1000, () => {
       if (zoomRef.current || document.hidden) return false;
       partyToastLater(Math.max(1, t?.tickets ?? 0), true);
-      xmasSfx(PARTY_MUSIC, 0);
+      playSeaMusic(PARTY_MUSIC);
       return true;
     }, undefined, true);
   };
@@ -185,7 +193,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     playSea(`s${n}`, Math.max(SEA_SECS[n]!, SEA_END[`s${n}`] ?? 0) * 1000, () => {
       if (zoomRef.current || document.hidden) return false;
       onSeaArrive?.(n, true);
-      xmasSfx(SEA_MUSIC[n]!, 0);
+      playSeaMusic(SEA_MUSIC[n]!);
       return true;
     }, undefined, true);
   };
@@ -256,12 +264,15 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
       const n = seaTop;
       if (reducedMotion()) {
         lsSet(SEA_SEEN_KEY, String(n));
+        // 続けて PARTY も判定する（依存が変わらず見送られていた）。保存できない端末で回り続けないよう、書けたときだけ（12-07 Codex）
+        if (lsGet(SEA_SEEN_KEY) === String(n)) setSeaRetry((x) => x + 1);
         return void onSeaArrive?.(n); // トーストだけ
       }
       playSea(`s${n}`, Math.max(SEA_SECS[n]!, SEA_END[`s${n}`] ?? 0) * 1000, () => {
+        if (reducedMotion()) return false; // 画像を待つ間に止まりを検知した → 見送り（回し直しでトーストだけ・12-07 Codex）
         lsSet(SEA_SEEN_KEY, String(n));
         onSeaArrive?.(n);
-        xmasSfx(SEA_MUSIC[n]!, 0);
+        playSeaMusic(SEA_MUSIC[n]!);
         return true;
       }, () => onSeaArrive?.(n)); // 絵が読めなくてもトーストは出す（記録はしない＝次に開いたとき登場）
       return;
@@ -273,9 +284,10 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
         return void onParty?.(n); // トーストだけ
       }
       playSea(PARTY, (seaEnd(PARTY) ?? 16) * 1000, () => {
+        if (reducedMotion()) return false; // 同上
         lsSet(PARTY_SEEN_KEY, String(n));
         partyToastLater(n);
-        xmasSfx(PARTY_MUSIC, 0);
+        playSeaMusic(PARTY_MUSIC);
         return true;
       }); // 絵が読めなければ出さない（記録しない＝次に開いたとき）
       return;
