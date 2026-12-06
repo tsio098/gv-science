@@ -10,7 +10,7 @@ import { setToastSpeed } from '../trophy/labSpeed';
 import { sfxFor } from '../trophy/useToasts';
 import type { ArenaSeason, TreeEvent, TrophyGet } from '../../../lib/treeApi';
 import type { ToastItem } from '../trophy/toastQueue';
-import { bottleClearToast, bottleMysteryToast, bottleNewToast, bottleReturnedToast, eventClearToast, eventTicketToast, level50Toast, noticeToast, trophyToast, xmasNoticeToast, xmasTrophyToast } from '../trophy/toastItems';
+import { bottleClearToast, bottleMysteryToast, bottleNewToast, bottleReturnedToast, eventClearToast, eventTicketToast, level50Toast, noticeToast, trophyToast, xmasNoticeToast, xmasPartyToast, xmasTrophyToast } from '../trophy/toastItems';
 import { Ico } from '../TreeIcons';
 import { rootClass } from '../treeTheme';
 import { FxScreen } from './FxScreen';
@@ -213,6 +213,7 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
     { label: 'クリスマス 250 個（TOWER FULL）', items: () => [xmasNoticeToast({ key: 'xmas_tower:1', type: 'tower' })!] },
     { label: 'クリスマス 100%（LET THERE BE LIGHT）', items: () => [xmasNoticeToast({ key: 'xmas_full:1', type: 'full' })!] },
     { label: 'クリスマス BOSS CLEAR!', items: () => [xmasNoticeToast({ key: 'xmas_boss:1', type: 'boss', by: { grade: 'H3', nickname: 'たまき' } })!] },
+    { label: 'クリスマス チケットの節目（PARTY のトースト）', items: () => [xmasPartyToast(3, true)] },
     ...SEA_NS.map((n) => ({ label: `クリスマス 節目 ${n}（生き物のトースト）`, items: () => [xmasNoticeToast({ key: `xmas_ms:${n}`, type: 'milestone', n, count: n, full: 400 })!] })),
     {
       label: 'クリスマス PRESENT（当選）/ THANK YOU',
@@ -328,6 +329,16 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
               クリスマス 節目 {n} の生き物（登場）
             </button>
           ))}
+          <button
+            type="button"
+            className="tr-ghost"
+            onClick={() => {
+              setSea(0); // 0 = PARTY
+              demo([xmasPartyToast(3, true)]);
+            }}
+          >
+            クリスマス チケットの節目（海のみんなとサカバンバスピスの PARTY）
+          </button>
           {onTickets && (
             <button type="button" className="tr-ghost" onClick={onTickets}>
               <Ico id="i-ticket" size={16} />

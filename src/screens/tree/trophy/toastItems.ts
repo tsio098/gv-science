@@ -312,6 +312,12 @@ const SEA_NAME: Record<number, string> = { 10: '小魚の群れ', 25: 'イルカ
 const xmasWho = (w: { grade: string; nickname: string } | null) => (w ? who(w) : 'だれか');
 
 /** 塾全体の出来事（GET /tree/events の xmas）→ 通知。表示したら /tree/events/seen（キーは Proxy の XMAS_SEEN_RE）*/
+/** チケットの節目の PARTY のトースト（端末だけで出す・既読は送らない・タップで移動しない）。n = チケットの枚数。demo = 先生の確認用（キーを毎回変える）*/
+export function xmasPartyToast(n: number, demo = false): ToastItem {
+  const key = `${demo ? `demo:${Date.now()}:` : ''}xmas_party:${n}`;
+  return { key, kind: 'xmasNote', head: 'TICKET +1', main: `チケット抽選が|\u00a0${n} 枚に|なった`, sub: '海のみんなでお祝い', xmas: { icon: 'star', open: null } };
+}
+
 export function xmasNoticeToast(n: XmasNoticeItem): ToastItem | null {
   const base = (icon: NonNullable<ToastItem['xmas']>['icon'], head: string, main: string, sub?: string, open: string | null = null, stamp?: string): ToastItem => ({
     key: n.key, kind: 'xmasNote', head, main, sub, xmas: { icon, stamp, open, seenKey: n.key },

@@ -10,7 +10,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { toastSpeed } from './labSpeed';
-import { SEA_SECS, seaToastN, toastWidth, type ToastItem } from './toastQueue';
+import { PARTY_TOAST_SECS, SEA_SECS, isPartyToast, seaToastN, toastWidth, type ToastItem } from './toastQueue';
 import { TrophyIcon, XMAS_TROPHY_IMG } from './TrophyIcon';
 import { XmasTicketArt, xmasVariant } from '../XmasTicketArt';
 import { xmasSfx } from '../event/xmas/xmasSfx';
@@ -54,6 +54,14 @@ function SeaIcon({ n }: { n: number }) {
   return (
     <span style={{ position: 'relative', width: w, height: h, overflow: 'hidden', display: 'block' }}>
       <img className="xs-fr4" src={src + f} alt="" style={{ ...pix, width: w * 4, height: h, animationDuration: `${s}s` }} />
+    </span>
+  );
+}
+/** PARTY のサンタ帽のサカバンバスピス（正面 4 コマ 37×37 ドット・1 ドット 1px・ため → のび → にっこり）*/
+function SacaIcon() {
+  return (
+    <span style={{ position: 'relative', width: 37, height: 37, overflow: 'hidden', display: 'block' }}>
+      <img className="xs-fr4" src="/tree/brand/ev/xmas/sea/icon_saca@4x.png" alt="" style={{ display: 'block', maxWidth: 'none', imageRendering: 'pixelated', width: 148, height: 37, animationDuration: '1.6s' }} />
     </span>
   );
 }
@@ -255,7 +263,9 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
   const glow = f ? f.glow : tone === 'red' ? '0 0 12px rgba(255,59,83,.45)' : '0 0 12px rgba(85,189,206,.5)';
   // 節目の生き物: 残り時間の点線も登場の長さ（入場の 0.7 秒の後・畳む前に終わる・ボード E14）
   const sea = seaToastN(item);
-  const timer = f ? f.timer : sea != null ? ['#55BDCE', '#FFD86B', `${SEA_SECS[sea]! - 1}s steps(${Math.round((SEA_SECS[sea]! - 1) * 2)})`] : ['#55BDCE', '#FFD86B', ''];
+  const party = isPartyToast(item);
+  const secs = sea != null ? SEA_SECS[sea]! : party ? PARTY_TOAST_SECS : null;
+  const timer = f ? f.timer : secs != null ? ['#55BDCE', '#FFD86B', `${secs - 1}s steps(${Math.round((secs - 1) * 2)})`] : ['#55BDCE', '#FFD86B', ''];
   const report = fx === 're' || fx === 'rl';
   const tap = item.xmas?.open === 'tickets' ? 'タップでチケット' : trophy ? 'タップで詳細' : report ? 'タップでレポート' : 'タップでツリー';
   const aria = `${item.head}。${item.main.replace(/\|/g, '')}。${item.sub ?? ''}。${tap}`;
@@ -306,6 +316,8 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
       </span>
     ) : sea != null ? (
       <SeaIcon n={sea} />
+    ) : party ? (
+      <SacaIcon />
     ) : x?.icon === 'star' && /xmas_ms:/.test(x.seenKey ?? item.key) ? (
       // 節目の星は水色（A06-1）・生き物のいない節目（先生が変えたとき）
       <Star c="#9FE6F2" />

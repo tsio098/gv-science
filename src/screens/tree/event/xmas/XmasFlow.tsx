@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TreeMe, XmasResult as XmasResultData, XmasSession, XmasState } from '../../../../lib/treeApi';
 import { TreeApiError, fetchXmas, ringXmasBell, startXmas } from '../../../../lib/treeApi';
 import { PlayScreen } from '../../PlayScreen';
-import { level50Toast, trophyToast, xmasNoticeToast } from '../../trophy/toastItems';
+import { level50Toast, trophyToast, xmasNoticeToast, xmasPartyToast } from '../../trophy/toastItems';
 import type { ToastItem } from '../../trophy/toastQueue';
 import { seaToastShown } from '../../trophy/useToasts';
 import { rootClass } from '../../treeTheme';
@@ -381,6 +381,7 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
         const it = xmasNoticeToast({ key: `xmas_ms:${n}`, type: 'milestone', n, count: state.tree?.count ?? n, full: state.config?.full ?? 400 });
         if (it) pushToasts([it]);
       }}
+      onParty={(n, demo) => pushToasts([xmasPartyToast(n, demo)])}
     />
   );
 }

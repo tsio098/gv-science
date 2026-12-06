@@ -13,7 +13,7 @@ import { evLeftText, evMd, useEvNow } from '../evTheme';
 import { XmasScene, type XmasSceneFx } from './XmasScene';
 import { XmasDecorate } from './XmasDecorate';
 import { bellTapSeq, xmasSfx } from './xmasSfx';
-import { SEA_MUSIC, SeaBack, SeaFront, loadSea } from './XmasSea';
+import { PARTY, PARTY_MUSIC, SEA_MUSIC, SeaBack, SeaFront, loadSea, seaEnd } from './XmasSea';
 import { SEA_END } from './seaScenes';
 import { SEA_SECS } from '../../trophy/toastQueue';
 import * as SEQ from './xmasSeqData';
@@ -26,6 +26,8 @@ const BOX_SEEN_KEY = 'gvTree.xmasBoxSeen';
 const THREADS_SEEN_KEY = 'gvTree.xmasThreadsSeen';
 /** 節目の生き物（E14）: 登場を流した一番大きい節目（数字）*/
 const SEA_SEEN_KEY = 'gvTree.xmasSeaSeen';
+/** チケットの節目の PARTY（12-06 先生）: 流したときのチケットの枚数（数字）。30% から 10% ごとに 1 枚増えるたび 1 回 */
+const PARTY_SEEN_KEY = 'gvTree.xmasPartySeen';
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const lsGet = (k: string) => {
   try {
@@ -65,9 +67,11 @@ interface Props {
   peal?: boolean;
   /** 節目の生き物の登場を始めた（その節目のトーストを出す・E14）。demo = 先生の確認用（既読を付けない見本のトースト）*/
   onSeaArrive?: (n: number, demo?: boolean) => void;
+  /** チケットの節目の PARTY を始めた（n = チケットの枚数・トーストを出す）。demo = 先生の確認用 */
+  onParty?: (n: number, demo?: boolean) => void;
 }
 
-export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, overlay, rulesFirst, decorate, onDecorated, peal, onSeaArrive }: Props) {
+export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, overlay, rulesFirst, decorate, onDecorated, peal, onSeaArrive, onParty }: Props) {
   const now = useEvNow();
   const ev = state.event!;
   const cfg = state.config;
@@ -118,6 +122,8 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   // 節目の生き物（E14）: s10〜s100 = 届いたあと最初に開いたとき 1 回・a10〜a100 = ときどき（音なし）
   const seaReached = useMemo(() => (cfg?.milestones ?? []).filter((m) => SEA_SECS[m] != null && count >= m).sort((a, b) => a - b), [cfg?.milestones, count]);
   const seaTop = seaReached[seaReached.length - 1] ?? 0;
+  // チケットの節目の PARTY: 30% から 10% ごとに増えるチケットの枚数（Proxy の tree.tickets）
+  const tickets = t?.tickets ?? 0;
   const [sea, setSea] = useState<string | null>(null);
   const seaBusy = useRef(false); // 画像を読んでいる間〜出ている間
   const seaTimer = useRef(0);
@@ -153,6 +159,16 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
         setSea(null);
       }, ms);
     });
+  };
+  // 先生用: 本番の場面で PARTY を流す（端末の記録 xmasPartySeen は書かない）
+  const staffParty = () => {
+    if (seaBusy.current || zoomRef.current) return;
+    playSea(PARTY, (seaEnd(PARTY) ?? 16) * 1000, () => {
+      if (zoomRef.current || document.hidden) return false;
+      onParty?.(Math.max(1, t?.tickets ?? 0), true);
+      xmasSfx(PARTY_MUSIC, 0);
+      return true;
+    }, undefined, true);
   };
   // 先生用: 本番の場面で節目の登場を流す（端末の記録 xmasSeaSeen は書かない・届いていない節目も流せる）
   const staffSea = (n: number) => {
@@ -240,6 +256,20 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
         return true;
       }, () => onSeaArrive?.(n)); // 絵が読めなくてもトーストは出す（記録はしない＝次に開いたとき登場）
       return;
+    } else if (tickets > (Number(lsGet(PARTY_SEEN_KEY)) || 0) && !seaFailed.current.has(PARTY)) {
+      // チケットの節目の PARTY（12-06 先生）: 生き物の登場の後・一番新しい節目だけ 1 回・始まった時点で記録（登場と同じ決まり）
+      const n = tickets;
+      if (reducedMotion()) {
+        lsSet(PARTY_SEEN_KEY, String(n));
+        return void onParty?.(n); // トーストだけ
+      }
+      playSea(PARTY, (seaEnd(PARTY) ?? 16) * 1000, () => {
+        lsSet(PARTY_SEEN_KEY, String(n));
+        onParty?.(n);
+        xmasSfx(PARTY_MUSIC, 0);
+        return true;
+      }); // 絵が読めなければ出さない（記録しない＝次に開いたとき）
+      return;
     } else if (threadN !== seenThreads) {
       lsSet(THREADS_SEEN_KEY, String(threadN));
       if (threadN > seenThreads) {
@@ -253,7 +283,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     // 次の取り直しで effect が走り直しても止めない（タイマーは ref・閉じたときだけ消す）
     fxTimer.current = window.setTimeout(() => setFx(null), ms);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fx, deco, decorate, t, state.box?.open, threadN, sea, seaTop, seaRetry]);
+  }, [fx, deco, decorate, t, state.box?.open, threadN, sea, seaTop, seaRetry, tickets]);
 
   // ときどき: 届いた生き物から順に 1 種を 40〜90 秒おき（登場・飾る演出・1 回の動き・虫めがねの間は出さない・隠れている間は見送る）
   const [ambTick, setAmbTick] = useState(0);
@@ -455,6 +485,9 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
                 <span className="xm-dot" style={{ fontSize: 12 }}>{m}</span>
               </button>
             ))}
+            <button type="button" className="xm-btn2 xm-px2" disabled={!!(sea || fx || deco || decorate || zoom)} onClick={staffParty}>
+              <span className="xm-dot" style={{ fontSize: 12 }}>チケット</span>
+            </button>
           </div>
         )}
         {/* 12/24 0:00 を過ぎても、始めて出していない挑戦は 0:30 まで出せる（Proxy の GRACE_MS・12-04 Codex）*/}

@@ -159,9 +159,15 @@ export function seaToastN(t: Pick<ToastItem, 'kind' | 'key' | 'xmas'>): number |
   return m && SEA_SECS[Number(m[1])] ? Number(m[1]) : null;
 }
 
+/** チケットの節目の PARTY（海のみんなが総出で祝う・12-06 先生）の長さ（秒・partyScene.ts の PARTY_SECS と同じ）。トーストもこの長さ */
+export const PARTY_TOAST_SECS = 16;
+/** PARTY のトースト（キー xmas_party:n・端末だけで出す）*/
+export const isPartyToast = (t: Pick<ToastItem, 'kind' | 'key'>) => t.kind === 'xmasNote' && /xmas_party:\d+/.test(t.key);
+
 /** 表示の長さ（ミリ秒）*/
 export const toastMs = (t: ToastItem) =>
   seaToastN(t) != null ? SEA_SECS[seaToastN(t)!]! * 1000 - 320
+  : isPartyToast(t) ? PARTY_TOAST_SECS * 1000 - 320
   : (t.kind === 'trophy' || t.kind === 'xmasTrophy') && t.grade === 'F' ? 7000
     : t.kind === 'xmasReport' ? 7000
     : t.kind === 'xmasNote' && (t.xmas?.icon === 'star' || t.xmas?.icon === 'ticket' || t.xmas?.icon === 'boss') ? 7000

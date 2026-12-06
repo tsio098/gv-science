@@ -8,14 +8,21 @@ import { SEA_END, SEA_HTML, SEA_IMGS } from './seaScenes';
 import { seaArrive10, seaArrive100, seaArrive25, seaArrive50, seaArrive80 } from './seaMusic';
 import { xmasSfx, type XmasNote } from './xmasSfx';
 import { XMAS_ASSET } from './XmasParts';
+import { PARTY_END, PARTY_HTML, PARTY_IMGS, partyMusic } from './partyScene';
 import '../../../../styles/tree-xmas-sea.css';
+import '../../../../styles/tree-xmas-party.css';
 
 const TOWER_FG = '/tree/brand/ev/xmas/sea/tower_fg@6x.png';
 // 塔だけの切り抜き（scene の穴を埋めた形）: 後ろを泳ぐ小魚の上に重ね、今の見た目は変えない
 // z-index＋will-change で塔も GPU の層にして小魚の層より上に固定（iPad の WebKit で動く小魚が塔の上に描かれ、後ろを通らなかった・12-06 先生）
 const BACK_HTML = `${SEA_HTML.s10b}<img class="xm-pix" src="${TOWER_FG}" alt="" style="position:absolute;left:180px;top:432px;width:732px;height:1122px;z-index:1;will-change:transform">`;
 
-const imgsOf = (kind: string) => (kind === 's10' ? [...SEA_IMGS.s10!, ...SEA_IMGS.s10b!, TOWER_FG] : SEA_IMGS[kind] ?? []);
+/** チケットの節目の PARTY（海のみんなが総出で祝う＋サンタ帽のサカバンバスピス・12-06 先生）は kind = 'party'（partyScene.ts＝sea_party/mk_party.py の自動生成）*/
+export const PARTY = 'party';
+export const PARTY_MUSIC = partyMusic;
+export const seaEnd = (kind: string): number | undefined => (kind === PARTY ? PARTY_END : SEA_END[kind]);
+
+const imgsOf = (kind: string) => (kind === PARTY ? PARTY_IMGS : kind === 's10' ? [...SEA_IMGS.s10!, ...SEA_IMGS.s10b!, TOWER_FG] : SEA_IMGS[kind] ?? []);
 
 /** 使う画像を読み終えたら true（1 枚でも読めなければ false＝出さない）*/
 export function loadSea(kind: string): Promise<boolean> {
@@ -35,12 +42,14 @@ export function loadSea(kind: string): Promise<boolean> {
 /** 後ろの層（場面の画像のすぐ上・灯りより下）。小魚の登場のときだけ */
 export function SeaBack({ kind }: { kind: string }) {
   // zIndex 0 = 塔の z-index:1 をこの層の中に閉じ込める（余白のないスマホ・虫めがねで前の層や灯りの上に出さない・12-06 Codex）
-  return kind === 's10' ? <div className="xs-layer" aria-hidden="true" style={{ zIndex: 0 }} dangerouslySetInnerHTML={{ __html: BACK_HTML }} /> : null;
+  // PARTY の後ろの層: クジラ・塔の後ろを通る小魚＋塔の手前の絵（s10 と同じ作り）
+  const html = kind === 's10' ? BACK_HTML : kind === PARTY ? PARTY_HTML.back : null;
+  return html ? <div className="xs-layer" aria-hidden="true" style={{ zIndex: 0 }} dangerouslySetInnerHTML={{ __html: html }} /> : null;
 }
 
 /** 前の層（場面のいちばん上）*/
 export function SeaFront({ kind }: { kind: string }) {
-  return <div className="xs-layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SEA_HTML[kind] ?? '' }} />;
+  return <div className="xs-layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: kind === PARTY ? PARTY_HTML.front : SEA_HTML[kind] ?? '' }} />;
 }
 
 /** 登場の曲（トーストの曲と同時に鳴らす）*/
@@ -48,7 +57,8 @@ export const SEA_MUSIC: Record<number, XmasNote[]> = { 10: seaArrive10, 25: seaA
 
 /** 先生用「演出の確認」の見本: 場面ごと画面に合わせて登場を流す（記録しない・タップか終わりで閉じる）*/
 export function SeaPreview({ n, onClose }: { n: number; onClose: () => void }) {
-  const kind = `s${n}`;
+  // n = 0 は PARTY（チケットの節目）
+  const kind = n === 0 ? PARTY : `s${n}`;
   const [ok, setOk] = useState<boolean | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -57,13 +67,13 @@ export function SeaPreview({ n, onClose }: { n: number; onClose: () => void }) {
     void loadSea(kind).then((r) => {
       if (off) return;
       setOk(r);
-      if (r) xmasSfx(SEA_MUSIC[n]!, 0);
+      if (r) xmasSfx(n === 0 ? PARTY_MUSIC : SEA_MUSIC[n]!, 0);
     });
     return () => void (off = true);
   }, [kind, n]);
   useEffect(() => {
     if (!ok) return;
-    const t = window.setTimeout(() => close.current(), (SEA_END[kind] ?? 13) * 1000 + 600);
+    const t = window.setTimeout(() => close.current(), (seaEnd(kind) ?? 13) * 1000 + 600);
     return () => window.clearTimeout(t);
   }, [ok, kind]);
   const k = Math.min(window.innerWidth / 1074, window.innerHeight / 1704);
