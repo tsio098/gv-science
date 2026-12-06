@@ -61,7 +61,7 @@ function SeaIcon({ n }: { n: number }) {
 function SacaIcon() {
   return (
     <span style={{ position: 'relative', width: 37, height: 37, overflow: 'hidden', display: 'block' }}>
-      <img className="xs-fr4" src="/tree/brand/ev/xmas/sea/icon_saca@4x.png" alt="" style={{ display: 'block', maxWidth: 'none', imageRendering: 'pixelated', width: 148, height: 37, animationDuration: '1.6s' }} />
+      <img className="xs-fr4" src="/tree/brand/ev/xmas/sea/icon_saca2@4x.png" alt="" style={{ display: 'block', maxWidth: 'none', imageRendering: 'pixelated', width: 148, height: 37, animationDuration: '1.6s' }} />
     </span>
   );
 }
