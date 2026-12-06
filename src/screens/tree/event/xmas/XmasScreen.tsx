@@ -13,7 +13,7 @@ import { evLeftText, evMd, useEvNow } from '../evTheme';
 import { XmasScene, type XmasSceneFx } from './XmasScene';
 import { XmasDecorate } from './XmasDecorate';
 import { bellTapSeq, xmasSfx } from './xmasSfx';
-import { PARTY, PARTY_MUSIC, SEA_MUSIC, SeaBack, SeaFront, loadSea, seaEnd } from './XmasSea';
+import { PARTY, PARTY_MUSIC, PARTY_TOAST_MS, SEA_MUSIC, SeaBack, SeaFront, loadSea, seaEnd } from './XmasSea';
 import { SEA_END } from './seaScenes';
 import { SEA_SECS } from '../../trophy/toastQueue';
 import * as SEQ from './xmasSeqData';
@@ -138,6 +138,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     return () => {
       mounted.current = false;
       window.clearTimeout(seaTimer.current);
+      window.clearTimeout(partyToastTimer.current);
     };
   }, []);
   /** 画像を読み終えてから出す（読めなければ出さない）。start() が false なら見送る（読んでいる間に虫めがね・隠れた）。demo = 先生の見本（失敗を seaFailed に入れない＝本物の登場を飛ばさない・12-06 Codex）*/
@@ -160,12 +161,20 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
       }, ms);
     });
   };
+  // PARTY のトーストは主役が跳ね上がる所で出す（着地に札「+1」とファンファーレ・12-06 23:25 先生）。画面を閉じたら出さない
+  const partyToastTimer = useRef(0);
+  const partyToastLater = (n: number, demo?: boolean) => {
+    window.clearTimeout(partyToastTimer.current);
+    partyToastTimer.current = window.setTimeout(() => {
+      if (mounted.current) onParty?.(n, demo);
+    }, PARTY_TOAST_MS);
+  };
   // 先生用: 本番の場面で PARTY を流す（端末の記録 xmasPartySeen は書かない）
   const staffParty = () => {
     if (seaBusy.current || zoomRef.current) return;
     playSea(PARTY, (seaEnd(PARTY) ?? 16) * 1000, () => {
       if (zoomRef.current || document.hidden) return false;
-      onParty?.(Math.max(1, t?.tickets ?? 0), true);
+      partyToastLater(Math.max(1, t?.tickets ?? 0), true);
       xmasSfx(PARTY_MUSIC, 0);
       return true;
     }, undefined, true);
@@ -265,7 +274,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
       }
       playSea(PARTY, (seaEnd(PARTY) ?? 16) * 1000, () => {
         lsSet(PARTY_SEEN_KEY, String(n));
-        onParty?.(n);
+        partyToastLater(n);
         xmasSfx(PARTY_MUSIC, 0);
         return true;
       }); // 絵が読めなければ出さない（記録しない＝次に開いたとき）

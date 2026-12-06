@@ -159,8 +159,8 @@ export function seaToastN(t: Pick<ToastItem, 'kind' | 'key' | 'xmas'>): number |
   return m && SEA_SECS[Number(m[1])] ? Number(m[1]) : null;
 }
 
-/** チケットの節目の PARTY（海のみんなが総出で祝う・12-06 先生）の長さ（秒・partyScene.ts の PARTY_SECS と同じ）。トーストもこの長さ */
-export const PARTY_TOAST_SECS = 16;
+/** チケットの節目の PARTY のトーストの長さ（秒）: 主役が跳ね上がる 7.2 秒（partyScene の PARTY_TOAST_AT）に出して、演出の終わり 16.2 秒まで（12-06 23:25 先生「トーストを豪華に」）*/
+export const PARTY_TOAST_SECS = 9;
 /** PARTY のトースト（キー xmas_party:n・端末だけで出す）*/
 export const isPartyToast = (t: Pick<ToastItem, 'kind' | 'key'>) => t.kind === 'xmasNote' && /xmas_party:\d+/.test(t.key);
 

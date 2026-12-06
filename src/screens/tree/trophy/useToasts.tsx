@@ -96,8 +96,8 @@ export function xmasToastSeqFor(t: ToastItem): XmasNote[] | null {
   if (t.kind === 'xmasTrophy') return t.grade === 'F' ? XT.toastFirst : t.grade === 'Z' ? XT.toastOops : t.xmas?.stamp === 'SECRET' ? XT.toastSecret : XT.toastEvent;
   // F01 REPORT: 第4回だけきよしこの夜
   if (t.kind === 'xmasReport') return t.xmas?.stamp === '第4回' ? XT.toastReportLast : XT.toastReport;
-  // PARTY は場面の曲（partyMusic）が鳴るのでトーストは無音
-  if (isPartyToast(t)) return [];
+  // PARTY: 主役の着地に札「+1」とファンファーレ（場面の曲は集まる所と大団円だけ）
+  if (isPartyToast(t)) return XT.toastParty;
   if (t.kind === 'xmasNote') {
     const i = t.xmas?.icon;
     return i === 'ticket' ? XT.toastPresent : i === 'star' && t.xmas?.stamp === '100%' ? XT.toastFull : i === 'boss' ? XT.bossNotice : i === 'thread' ? XT.toastThread : i === 'star' ? msSeq(t) : null;

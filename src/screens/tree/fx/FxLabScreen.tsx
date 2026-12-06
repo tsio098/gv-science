@@ -334,7 +334,8 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
             className="tr-ghost"
             onClick={() => {
               setSea(0); // 0 = PARTY
-              demo([xmasPartyToast(3, true)]);
+              // トーストは主役が跳ね上がる所（partyScene の PARTY_TOAST_AT = 7.2 秒）で
+              window.setTimeout(() => demo([xmasPartyToast(3, true)]), 7200);
             }}
           >
             クリスマス チケットの節目（海のみんなとサカバンバスピスの PARTY）

@@ -523,3 +523,12 @@
 .xs-sp-rise1{animation:xs-spRise1 .62s cubic-bezier(.2,.8,.3,1) .7s both}
 @keyframes xs-spFr{0%{transform:translateX(0)}25%{transform:translateX(-48px)}33%{transform:translateX(-96px)}58%{transform:translateX(-144px)}72%{transform:translateX(0)}100%{transform:translateX(0)}}
 .xs-sp-fr{animation:xs-spFr 4.4s step-end infinite}
+
+/* PARTY（チケットの節目・12-06 23:25 先生「トーストを豪華に」）: 札「+1」は着地（通知が入って 1.14 秒＝音の札と同じ）で金 */
+.xn-stamp.is-pa {
+  right: 34px;
+  top: -12px;
+  font-size: 10px;
+  box-shadow: 3px 3px 0 #7a4a00, 0 0 16px rgba(255, 216, 107, 0.9);
+}
+.tt-toast.is-ev .xn-stamp.is-pa { animation-delay: 1.14s; }

@@ -8,7 +8,7 @@ import { SEA_END, SEA_HTML, SEA_IMGS } from './seaScenes';
 import { seaArrive10, seaArrive100, seaArrive25, seaArrive50, seaArrive80 } from './seaMusic';
 import { xmasSfx, type XmasNote } from './xmasSfx';
 import { XMAS_ASSET } from './XmasParts';
-import { PARTY_END, PARTY_HTML, PARTY_IMGS, partyMusic } from './partyScene';
+import { PARTY_END, PARTY_HTML, PARTY_IMGS, PARTY_TOAST_AT, partyMusic } from './partyScene';
 import '../../../../styles/tree-xmas-sea.css';
 import '../../../../styles/tree-xmas-party.css';
 
@@ -20,6 +20,8 @@ const BACK_HTML = `${SEA_HTML.s10b}<img class="xm-pix" src="${TOWER_FG}" alt="" 
 /** チケットの節目の PARTY（海のみんなが総出で祝う＋サンタ帽のサカバンバスピス・12-06 先生）は kind = 'party'（partyScene.ts＝sea_party/mk_party.py の自動生成）*/
 export const PARTY = 'party';
 export const PARTY_MUSIC = partyMusic;
+/** トーストを出すまでの秒（主役が跳ね上がる所・着地に札とファンファーレ）*/
+export const PARTY_TOAST_MS = PARTY_TOAST_AT * 1000;
 export const seaEnd = (kind: string): number | undefined => (kind === PARTY ? PARTY_END : SEA_END[kind]);
 
 const imgsOf = (kind: string) => (kind === PARTY ? PARTY_IMGS : kind === 's10' ? [...SEA_IMGS.s10!, ...SEA_IMGS.s10b!, TOWER_FG] : SEA_IMGS[kind] ?? []);
