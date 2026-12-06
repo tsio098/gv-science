@@ -13,6 +13,9 @@ import { evLeftText, evMd, useEvNow } from '../evTheme';
 import { XmasScene, type XmasSceneFx } from './XmasScene';
 import { XmasDecorate } from './XmasDecorate';
 import { bellTapSeq, xmasSfx } from './xmasSfx';
+import { SEA_MUSIC, SeaBack, SeaFront, loadSea } from './XmasSea';
+import { SEA_END } from './seaScenes';
+import { SEA_SECS } from '../../trophy/toastQueue';
 import * as SEQ from './xmasSeqData';
 import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_ASSET, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, decodeColors, decodeThreads, decodeXmasTree, nextTicketText, slotXY, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
 import '../../../../styles/tree-xmas.css';
@@ -21,6 +24,9 @@ import '../../../../styles/tree-xmas.css';
 const STAR_SEEN_KEY = 'gvTree.xmasStarSeen';
 const BOX_SEEN_KEY = 'gvTree.xmasBoxSeen';
 const THREADS_SEEN_KEY = 'gvTree.xmasThreadsSeen';
+/** 節目の生き物（E14）: 登場を流した一番大きい節目（数字）*/
+const SEA_SEEN_KEY = 'gvTree.xmasSeaSeen';
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const lsGet = (k: string) => {
   try {
     return localStorage.getItem(k);
@@ -57,9 +63,11 @@ interface Props {
   onDecorated?: () => void;
   /** A03 2 PEAL: 5 人そろって自分が鳴らした */
   peal?: boolean;
+  /** 節目の生き物の登場を始めた（その節目のトーストを出す・E14）*/
+  onSeaArrive?: (n: number) => void;
 }
 
-export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, overlay, rulesFirst, decorate, onDecorated, peal }: Props) {
+export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, overlay, rulesFirst, decorate, onDecorated, peal, onSeaArrive }: Props) {
   const now = useEvNow();
   const ev = state.event!;
   const cfg = state.config;
@@ -106,6 +114,46 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   const [fx, setFx] = useState<XmasSceneFx | null>(null);
   const fxTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(fxTimer.current), []);
+
+  // 節目の生き物（E14）: s10〜s100 = 届いたあと最初に開いたとき 1 回・a10〜a100 = ときどき（音なし）
+  const seaReached = useMemo(() => (cfg?.milestones ?? []).filter((m) => SEA_SECS[m] != null && count >= m).sort((a, b) => a - b), [cfg?.milestones, count]);
+  const seaTop = seaReached[seaReached.length - 1] ?? 0;
+  const [sea, setSea] = useState<string | null>(null);
+  const seaBusy = useRef(false); // 画像を読んでいる間〜出ている間
+  const seaTimer = useRef(0);
+  // 画像が読めなかった登場（この画面では飛ばして次の演出へ）・読めなかった／見送ったら effect を回し直す（12-06 Codex）
+  const seaFailed = useRef(new Set<string>());
+  const [seaRetry, setSeaRetry] = useState(0);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      window.clearTimeout(seaTimer.current);
+    };
+  }, []);
+  /** 画像を読み終えてから出す（読めなければ出さない）。start() が false なら見送る（読んでいる間に虫めがね・隠れた）*/
+  const playSea = (kind: string, ms: number, start: () => boolean, onFail?: () => void) => {
+    seaBusy.current = true;
+    void loadSea(kind).then((ok) => {
+      if (!mounted.current) return;
+      if (!ok) {
+        seaFailed.current.add(kind);
+        onFail?.();
+      }
+      if (!ok || !start()) {
+        seaBusy.current = false;
+        return void setSeaRetry((x) => x + 1);
+      }
+      setSea(kind);
+      seaTimer.current = window.setTimeout(() => {
+        seaBusy.current = false;
+        setSea(null);
+      }, ms);
+    });
+  };
   const [deco, setDeco] = useState<[number, number] | null>(null);
   const focus = useRef<[number, number] | null>(null);
   const doneDeco = useRef(onDecorated);
@@ -149,7 +197,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
   // 1 回だけの動き（飾る演出の後に 1 つずつ）: A04-3 星が灯る → A04-2 箱が開く → A06-3 光の糸がつながる
   const threadN = useMemo(() => decodeThreads(t?.threads ?? '').length, [t?.threads]); // '~' 7 文字と前の 4 文字が混ざる
   useEffect(() => {
-    if (fx || deco || decorate || !t) return;
+    if (fx || deco || decorate || !t || sea || seaBusy.current) return;
     let next: XmasSceneFx | null = null;
     let ms = 0;
     const starKey = String(t.fullAt ?? 1);
@@ -167,6 +215,21 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
       next = { k: 'box' };
       ms = 4600;
       xmasSfx(SEQ.boxOpen, 0);
+    } else if (seaTop > (Number(lsGet(SEA_SEEN_KEY)) || 0) && !seaFailed.current.has(`s${seaTop}`)) {
+      // 一番大きい節目だけ（古い節目をまとめて流さない）。始まった時点で記録（点灯式と同じ・途中で閉じてももう流れない）
+      // 画像を待っている間に閉じた・読めなかったときは記録しない（次に開いたとき流れる・12-06 Codex）
+      const n = seaTop;
+      if (reducedMotion()) {
+        lsSet(SEA_SEEN_KEY, String(n));
+        return void onSeaArrive?.(n); // トーストだけ
+      }
+      playSea(`s${n}`, Math.max(SEA_SECS[n]!, SEA_END[`s${n}`] ?? 0) * 1000, () => {
+        lsSet(SEA_SEEN_KEY, String(n));
+        onSeaArrive?.(n);
+        xmasSfx(SEA_MUSIC[n]!, 0);
+        return true;
+      }, () => onSeaArrive?.(n)); // 絵が読めなくてもトーストは出す（記録はしない＝次に開いたとき登場）
+      return;
     } else if (threadN !== seenThreads) {
       lsSet(THREADS_SEEN_KEY, String(threadN));
       if (threadN > seenThreads) {
@@ -179,7 +242,24 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
     setFx(next);
     // 次の取り直しで effect が走り直しても止めない（タイマーは ref・閉じたときだけ消す）
     fxTimer.current = window.setTimeout(() => setFx(null), ms);
-  }, [fx, deco, decorate, t, state.box?.open, threadN]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fx, deco, decorate, t, state.box?.open, threadN, sea, seaTop, seaRetry]);
+
+  // ときどき: 届いた生き物から順に 1 種を 40〜90 秒おき（登場・飾る演出・1 回の動き・虫めがねの間は出さない・隠れている間は見送る）
+  const [ambTick, setAmbTick] = useState(0);
+  const ambI = useRef(0);
+  useEffect(() => {
+    if (!seaReached.length || zoom || sea || fx || deco || decorate) return;
+    const id = window.setTimeout(() => {
+      if (document.hidden || seaBusy.current || reducedMotion()) return void setAmbTick((x) => x + 1);
+      const ok = seaReached.filter((m) => !seaFailed.current.has(`a${m}`)); // 読めなかった種類はこの画面では飛ばす
+      if (!ok.length) return;
+      const k = `a${ok[ambI.current++ % ok.length]}`;
+      playSea(k, (SEA_END[k] ?? 16) * 1000 + 200, () => !zoomRef.current && !document.hidden);
+    }, 40_000 + Math.random() * 50_000);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seaReached, zoom, sea, fx, deco, decorate, ambTick, seaRetry]);
   const skipDeco = () => {
     if (!deco) return;
     setDeco(null);
@@ -271,7 +351,9 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
               onDoor={onDoor}
               fx={fx}
               hideSeq={deco && decorate ? (decorate.seq ?? null) : null}
+              under={sea ? <SeaBack kind={sea} /> : null}
             >
+              {sea && <SeaFront kind={sea} />}
               {deco && decorate && <XmasDecorate x={deco[0]} y={deco[1]} color={xmasColor(decorate.color ?? me?.color ?? 0)} gold={decorate.kind === 'gold'} first={!!decorate.first} rare={decorate.rare ?? null} />}
             </XmasScene>
           </div>

@@ -67,11 +67,13 @@ interface Props {
   fx?: XmasSceneFx | null;
   /** 場面の上に重ねるもの（演出など）*/
   children?: ReactNode;
+  /** 場面の画像のすぐ上・糸や灯りより下に重ねるもの（塔の後ろを泳ぐ生き物＝E14）*/
+  under?: ReactNode;
   /** A02 で飾っている最中の灯り（演出が掛け終わるまで描かない）*/
   hideSeq?: number | null;
 }
 
-function XmasSceneBody({ tree, smalls, threads, threadsNew, full, star, mine, mineSmalls = [], mySmalls = 0, myColor, glow, group = null, onBell, pressed, bellLetters, taps, peal, onBox, boxOpen, boxHint, doorVisible, doorOpened, onDoor, fx = null, children, hideSeq = null }: Props) {
+function XmasSceneBody({ tree, smalls, threads, threadsNew, full, star, mine, mineSmalls = [], mySmalls = 0, myColor, glow, group = null, onBell, pressed, bellLetters, taps, peal, onBox, boxOpen, boxHint, doorVisible, doorOpened, onDoor, fx = null, children, under, hideSeq = null }: Props) {
   // A07: 光らせたとき（自分の分・仲間の色）光る灯りが 3 回ふくらむ・和音（ボタンはパネルと謎の画面にあるので場面で見て鳴らす）
   const [pulse, setPulse] = useState(false);
   useEffect(() => {
@@ -146,6 +148,7 @@ function XmasSceneBody({ tree, smalls, threads, threadsNew, full, star, mine, mi
   return (
     <>
       <img className="xm-bg xm-pix" src={`${XMAS_ASSET}scene@6x.png`} alt="" draggable={false} />
+      {under}
       <svg aria-hidden="true" width={SCENE_W} height={SCENE_H} viewBox={`0 0 ${SCENE_W} ${SCENE_H}`} style={{ position: 'absolute', left: 0, top: 0 }}>
         <path d={GARLAND_D} fill="none" stroke="#040B1A" strokeWidth={2} strokeOpacity={0.9} />
         {lines.map((t) => (

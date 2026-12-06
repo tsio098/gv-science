@@ -1,0 +1,54 @@
+/* クリスマス 節目の生き物（ボード E14・2026-12-06）の動き。mk_board.py の css を名前の前に xs- を付けて書き出したもの。
+ * 座標はすべて場面の px（1074×1704・.xm-scene の中）。transform / opacity だけ。
+ * どの要素にどれを掛けるか（遅れ・長さ）は E14_sea_creatures.dc.html の各登場の中身（sc-if s10〜s100・a10〜a100）を見る。
+ * 例: 小魚のガーランド＝ xs-fishG 9s cubic-bezier(.4,0,.6,1) {j*0.16}s both（j=0..13）＋ 前 xs-gFrontR／曲がる xs-gTurn＋xs-gTurnFr／後ろ xs-gBack（step-end）
+ */
+@keyframes xs-fr2{to{transform:translateX(-100%)}}
+.xs-fr2{animation:xs-fr2 1s steps(2) infinite}
+@keyframes xs-fr4{to{transform:translateX(-100%)}}
+.xs-fr4{animation:xs-fr4 1s steps(4) infinite}
+@keyframes xs-fr8{to{transform:translateX(-100%)}}
+.xs-fr8{animation:xs-fr8 1s steps(8) infinite}
+@keyframes xs-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes xs-spark{0%{transform:scale(0) rotate(0);opacity:0}30%{transform:scale(1.4) rotate(45deg);opacity:1}100%{transform:scale(.2) rotate(90deg);opacity:0}}
+@keyframes xs-ring{0%{transform:scale(.2);opacity:.9}100%{transform:scale(3.2);opacity:0}}
+@keyframes xs-bub{0%{transform:translateY(0);opacity:0}15%{opacity:.9}100%{transform:translateY(-220px);opacity:0}}
+@keyframes xs-fall{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(260px);opacity:0}}
+@keyframes xs-fade{0%{opacity:0}20%{opacity:1}80%{opacity:1}100%{opacity:0}}
+@keyframes xs-spRise{0%{transform:translateY(48px)}14%{transform:translateY(0)}86%{transform:translateY(0)}100%{transform:translateY(48px)}}
+.xs-sp-rise{animation:xs-spRise 4.4s cubic-bezier(.2,.8,.3,1) infinite}
+@keyframes xs-spRise1{0%{transform:translateY(48px)}100%{transform:translateY(0)}}
+.xs-sp-rise1{animation:xs-spRise1 .62s cubic-bezier(.2,.8,.3,1) .7s both}
+@keyframes xs-spFr{0%{transform:translateX(0)}25%{transform:translateX(-48px)}33%{transform:translateX(-96px)}58%{transform:translateX(-144px)}72%{transform:translateX(0)}100%{transform:translateX(0)}}
+.xs-sp-fr{animation:xs-spFr 4.4s step-end infinite}
+@keyframes xs-shade{0%{transform:translateX(-1300px)}100%{transform:translateX(1300px)}}
+@keyframes xs-fxOn{0%{opacity:0}1%{opacity:1}96%{opacity:1}100%{opacity:0}}
+@keyframes xs-fallY{0%{transform:translate(0,0)}100%{transform:translate(var(--dx),620px)}}
+@keyframes xs-riseY{0%{transform:translate(0,0)}100%{transform:translate(0,-260px)}}
+@keyframes xs-burst{0%{transform:translate(0,0)}100%{transform:translate(var(--dx),var(--dy))}}
+@keyframes xs-fishG{0%{transform:translate(-220px,1060px) scale(1)}7.0%{transform:translate(290px,1075px) scale(1.05)}14%{transform:translate(800px,1030px) scale(0.92)}21.0%{transform:translate(545px,985px) scale(.8)}28%{transform:translate(290px,940px) scale(0.92)}35.0%{transform:translate(530px,925px) scale(1.05)}42%{transform:translate(770px,850px) scale(0.92)}49.0%{transform:translate(560px,805px) scale(.8)}56%{transform:translate(350px,760px) scale(0.92)}63.0%{transform:translate(525px,745px) scale(1.05)}70%{transform:translate(700px,670px) scale(0.92)}76.0%{transform:translate(560px,625px) scale(.8)}82%{transform:translate(420px,580px) scale(0.92)}91.0%{transform:translate(835px,580px) scale(1.05)}100%{transform:translate(1250px,520px) scale(1)}}
+@keyframes xs-gFrontR{0%{opacity:1}12.4%{opacity:0}14%{opacity:0}15.6%{opacity:0}26.4%{opacity:0}28%{opacity:0}29.6%{opacity:1}40.4%{opacity:0}42%{opacity:0}43.6%{opacity:0}54.4%{opacity:0}56%{opacity:0}57.6%{opacity:1}68.4%{opacity:0}70%{opacity:0}71.6%{opacity:0}80.4%{opacity:0}82%{opacity:0}83.6%{opacity:1}100%{opacity:1}}
+@keyframes xs-gTurn{0%{opacity:0}12.4%{opacity:1}14%{opacity:1}15.6%{opacity:0}26.4%{opacity:1}28%{opacity:1}29.6%{opacity:0}40.4%{opacity:1}42%{opacity:1}43.6%{opacity:0}54.4%{opacity:1}56%{opacity:1}57.6%{opacity:0}68.4%{opacity:1}70%{opacity:1}71.6%{opacity:0}80.4%{opacity:1}82%{opacity:1}83.6%{opacity:0}100%{opacity:0}}
+@keyframes xs-gBack{0%{opacity:0}12.4%{opacity:0}14%{opacity:0}15.6%{opacity:1}26.4%{opacity:0}28%{opacity:0}29.6%{opacity:0}40.4%{opacity:0}42%{opacity:0}43.6%{opacity:1}54.4%{opacity:0}56%{opacity:0}57.6%{opacity:0}68.4%{opacity:0}70%{opacity:0}71.6%{opacity:1}80.4%{opacity:0}82%{opacity:0}83.6%{opacity:0}100%{opacity:0}}
+@keyframes xs-gTurnFr{0%{transform:translateX(0)}12.4%{transform:translateX(0.000%)}13.47%{transform:translateX(-33.333%)}14.53%{transform:translateX(-66.666%)}26.4%{transform:translateX(-66.666%)}27.47%{transform:translateX(-33.333%)}28.53%{transform:translateX(0.000%)}40.4%{transform:translateX(0.000%)}41.47%{transform:translateX(-33.333%)}42.53%{transform:translateX(-66.666%)}54.4%{transform:translateX(-66.666%)}55.47%{transform:translateX(-33.333%)}56.53%{transform:translateX(0.000%)}68.4%{transform:translateX(0.000%)}69.47%{transform:translateX(-33.333%)}70.53%{transform:translateX(-66.666%)}80.4%{transform:translateX(-66.666%)}81.47%{transform:translateX(-33.333%)}82.53%{transform:translateX(0.000%)}100%{transform:translateX(0)}}
+@keyframes xs-dolA{0%{transform:translate(1250px,900px) rotate(0deg)}14%{transform:translate(1000px,700px) rotate(26deg)}24%{transform:translate(860px,560px) rotate(10deg)}34%{transform:translate(720px,640px) rotate(-24deg)}46%{transform:translate(560px,860px) rotate(-6deg)}58%{transform:translate(420px,640px) rotate(28deg)}66%{transform:translate(330px,520px) rotate(200deg)}74%{transform:translate(230px,620px) rotate(352deg)}86%{transform:translate(80px,820px) rotate(340deg)}100%{transform:translate(-300px,760px) rotate(360deg)}}
+@keyframes xs-dolB{0%{transform:translate(1250px,1000px) rotate(0deg)}18%{transform:translate(960px,820px) rotate(22deg)}30%{transform:translate(800px,700px) rotate(0deg)}42%{transform:translate(640px,860px) rotate(-26deg)}56%{transform:translate(480px,960px) rotate(0deg)}70%{transform:translate(320px,760px) rotate(24deg)}84%{transform:translate(140px,700px) rotate(-6deg)}100%{transform:translate(-300px,900px) rotate(-20deg)}}
+@keyframes xs-turA{0%{transform:translate(-260px,1180px) rotate(-10deg)}12%{transform:translate(0px,1060px) rotate(-16deg)}22%{transform:translate(160px,1060px) rotate(4deg)}34%{transform:translate(300px,940px) rotate(-12deg)}42%{transform:translate(340px,900px) rotate(0deg)}50%{transform:translate(346px,912px) rotate(3deg)}58%{transform:translate(350px,900px) rotate(-2deg)}66%{transform:translate(360px,890px) rotate(-10deg)}76%{transform:translate(560px,760px) rotate(-18deg)}86%{transform:translate(820px,720px) rotate(6deg)}100%{transform:translate(1250px,540px) rotate(-14deg)}}
+@keyframes xs-whaA{0%{transform:translate(-720px,900px) rotate(4deg)}12%{transform:translate(-330px,800px) rotate(-5deg)}25%{transform:translate(-40px,880px) rotate(5deg)}37%{transform:translate(240px,780px) rotate(-5deg)}50%{transform:translate(530px,830px) rotate(3deg)}62%{transform:translate(820px,740px) rotate(-5deg)}75%{transform:translate(1110px,810px) rotate(5deg)}87%{transform:translate(1400px,720px) rotate(-5deg)}100%{transform:translate(1780px,780px) rotate(0deg)}}
+@keyframes xs-crbA{0%{transform:translate(1200px,1250px) rotate(-24deg)}26%{transform:translate(820px,1010px) rotate(-14deg)}40%{transform:translate(660px,960px) rotate(0)}66%{transform:translate(660px,960px) rotate(0)}78%{transform:translate(820px,1010px) rotate(14deg)}100%{transform:translate(1200px,1250px) rotate(24deg)}}
+@keyframes xs-crbBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes xs-cmt0{0%{transform:translate(0px,0px) rotate(-150deg)}100%{transform:translate(-329px,-190px) rotate(-150deg)}}
+@keyframes xs-cmt1{0%{transform:translate(0px,0px) rotate(-120deg)}100%{transform:translate(-190px,-329px) rotate(-120deg)}}
+@keyframes xs-cmt2{0%{transform:translate(0px,0px) rotate(-90deg)}100%{transform:translate(0px,-380px) rotate(-90deg)}}
+@keyframes xs-cmt3{0%{transform:translate(0px,0px) rotate(-60deg)}100%{transform:translate(190px,-329px) rotate(-60deg)}}
+@keyframes xs-cmt4{0%{transform:translate(0px,0px) rotate(-30deg)}100%{transform:translate(329px,-190px) rotate(-30deg)}}
+@keyframes xs-fishB{0%{transform:translate(-260px,680px) rotate(0deg)}25%{transform:translate(140px,620px) rotate(0deg)}50%{transform:translate(540px,680px) rotate(0deg)}75%{transform:translate(940px,600px) rotate(0deg)}100%{transform:translate(1340px,660px) rotate(0deg)}}
+@keyframes xs-dolC{0%{transform:translate(1250px,700px) rotate(0deg)}20%{transform:translate(960px,560px) rotate(20deg)}40%{transform:translate(680px,720px) rotate(-20deg)}60%{transform:translate(400px,560px) rotate(20deg)}80%{transform:translate(120px,720px) rotate(-20deg)}100%{transform:translate(-300px,620px) rotate(0deg)}}
+@keyframes xs-turB{0%{transform:translate(-260px,880px) rotate(-6deg)}25%{transform:translate(140px,820px) rotate(4deg)}50%{transform:translate(540px,860px) rotate(-6deg)}75%{transform:translate(940px,790px) rotate(4deg)}100%{transform:translate(1340px,830px) rotate(-6deg)}}
+@keyframes xs-whaB{0%{transform:translate(1780px,760px) rotate(0deg)}25%{transform:translate(1150px,690px) rotate(4deg)}50%{transform:translate(520px,750px) rotate(-4deg)}75%{transform:translate(-110px,680px) rotate(4deg)}100%{transform:translate(-740px,740px) rotate(0deg)}}
+@keyframes xs-crbB{0%{transform:translate(1200px,1080px) }100%{transform:translate(-260px,1080px) }}
+
+/* 層（XmasSea）: 場面の左上に重ねる・押せない。止まり（html.xm-frozen）・reduced-motion では出さない（途中で固まった生き物を塔に重ねたままにしない）*/
+.xs-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+html.xm-frozen .xs-layer { display: none; }
+@media (prefers-reduced-motion: reduce) { .xs-layer { display: none; } }

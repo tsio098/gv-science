@@ -515,3 +515,11 @@
 @media (prefers-reduced-motion: reduce) {
   .xn-esink, .xn-efcl, .xn-efop, .xn-elet, .xn-eseal, .xn-rbar-in { animation: none; }
 }
+
+/* ── 節目の生き物（ボード E14）: 井戸の中で泳ぐ 4 コマ・クジラは下から浮かんで潮を吹く（場面の tree-xmas-sea.css と同じ名前・同じ中身）── */
+@keyframes xs-fr4{to{transform:translateX(-100%)}}
+.xs-fr4{animation:xs-fr4 1s steps(4) infinite}
+@keyframes xs-spRise1{0%{transform:translateY(48px)}100%{transform:translateY(0)}}
+.xs-sp-rise1{animation:xs-spRise1 .62s cubic-bezier(.2,.8,.3,1) .7s both}
+@keyframes xs-spFr{0%{transform:translateX(0)}25%{transform:translateX(-48px)}33%{transform:translateX(-96px)}58%{transform:translateX(-144px)}72%{transform:translateX(0)}100%{transform:translateX(0)}}
+.xs-sp-fr{animation:xs-spFr 4.4s step-end infinite}

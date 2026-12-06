@@ -10,7 +10,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { toastSpeed } from './labSpeed';
-import { toastWidth, type ToastItem } from './toastQueue';
+import { SEA_SECS, seaToastN, toastWidth, type ToastItem } from './toastQueue';
 import { TrophyIcon, XMAS_TROPHY_IMG } from './TrophyIcon';
 import { XmasTicketArt, xmasVariant } from '../XmasTicketArt';
 import { xmasSfx } from '../event/xmas/xmasSfx';
@@ -29,6 +29,32 @@ function Star({ size = 30, c = '#FFD86B' }: { size?: number; c?: string }) {
       <path fill={c} d="M4 0h1v2H4zM4 7h1v2H4zM0 4h2v1H0zM7 4h2v1H7zM3 2h3v5H3zM2 3h5v3H2z" />
       <path fill="#FFFFFF" d="M4 3h1v3H4zM3 4h3v1H3z" />
     </svg>
+  );
+}
+/** 節目の生き物（ボード E14 のトースト）: 井戸の中で 4 コマで泳ぐ・クジラは下から浮かんで潮を吹く（沈まない）*/
+const SEA_ICON: Record<number, [string, number, number, number]> = {
+  10: ['icon_fishR@4x.png', 36, 22, 0.42],
+  25: ['icon_dolphin@4x.png', 36, 16, 0.56],
+  50: ['icon_turtle@4x.png', 36, 22, 1.2],
+  100: ['icon_crab@4x.png', 44, 28, 0.64],
+};
+function SeaIcon({ n }: { n: number }) {
+  const src = '/tree/brand/ev/xmas/sea/';
+  const pix: CSSProperties = { display: 'block', maxWidth: 'none', imageRendering: 'pixelated' };
+  if (n === 80) {
+    return (
+      <span style={{ position: 'relative', width: 50, height: 50, overflow: 'hidden', display: 'block' }}>
+        <span className="xs-sp-rise1" style={{ position: 'absolute', left: 1, top: 2, width: 48, height: 48, overflow: 'hidden' }}>
+          <img className="xs-sp-fr" src={`${src}icon_whale_spout@6x.png`} alt="" style={{ ...pix, width: 192, height: 48 }} />
+        </span>
+      </span>
+    );
+  }
+  const [f, w, h, s] = SEA_ICON[n]!;
+  return (
+    <span style={{ position: 'relative', width: w, height: h, overflow: 'hidden', display: 'block' }}>
+      <img className="xs-fr4" src={src + f} alt="" style={{ ...pix, width: w * 4, height: h, animationDuration: `${s}s` }} />
+    </span>
   );
 }
 /** 7×8 の鐘 */
@@ -227,7 +253,9 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
       ? 'linear-gradient(120deg,#FF3B53 0%,#FF8A98 35%,#FFD86B 70%,#F2B83A 100%)'
       : 'linear-gradient(120deg,#55BDCE 0%,#9FE6F2 35%,#FFD86B 70%,#F2B83A 100%)';
   const glow = f ? f.glow : tone === 'red' ? '0 0 12px rgba(255,59,83,.45)' : '0 0 12px rgba(85,189,206,.5)';
-  const timer = f ? f.timer : ['#55BDCE', '#FFD86B', ''];
+  // 節目の生き物: 残り時間の点線も登場の長さ（入場の 0.7 秒の後・畳む前に終わる・ボード E14）
+  const sea = seaToastN(item);
+  const timer = f ? f.timer : sea != null ? ['#55BDCE', '#FFD86B', `${SEA_SECS[sea]! - 1}s steps(${Math.round((SEA_SECS[sea]! - 1) * 2)})`] : ['#55BDCE', '#FFD86B', ''];
   const report = fx === 're' || fx === 'rl';
   const tap = item.xmas?.open === 'tickets' ? 'タップでチケット' : trophy ? 'タップで詳細' : report ? 'タップでレポート' : 'タップでツリー';
   const aria = `${item.head}。${item.main.replace(/\|/g, '')}。${item.sub ?? ''}。${tap}`;
@@ -276,8 +304,10 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
           <TrophyIcon grade={item.grade ?? 'B'} size={34} />
         )}
       </span>
+    ) : sea != null ? (
+      <SeaIcon n={sea} />
     ) : x?.icon === 'star' && /xmas_ms:/.test(x.seenKey ?? item.key) ? (
-      // 節目の星は水色（A06-1）
+      // 節目の星は水色（A06-1）・生き物のいない節目（先生が変えたとき）
       <Star c="#9FE6F2" />
     ) : Icon ? (
       <Icon />

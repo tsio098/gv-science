@@ -1,0 +1,80 @@
+/**
+ * 節目に遊びに来る生き物（ボード E14・12-06 先生）の場面の層。中身はボードのまま（seaScenes.ts＝mk_sea_ts.py の自動生成・場面の px）。
+ *   s10〜s100 = 届いたあと最初に開いたときの登場・a10〜a100 = ときどき横切る（音なし）・s10b = 塔の後ろを泳ぐ小魚（＋塔の手前の絵）
+ * 動きは tree-xmas-sea.css（transform / opacity だけ）。止まり（xm-frozen）・reduced-motion では層ごと出さない
+ */
+import { useEffect, useRef, useState } from 'react';
+import { SEA_END, SEA_HTML, SEA_IMGS } from './seaScenes';
+import { seaArrive10, seaArrive100, seaArrive25, seaArrive50, seaArrive80 } from './seaMusic';
+import { xmasSfx, type XmasNote } from './xmasSfx';
+import { XMAS_ASSET } from './XmasParts';
+import '../../../../styles/tree-xmas-sea.css';
+
+const TOWER_FG = '/tree/brand/ev/xmas/sea/tower_fg@6x.png';
+// 塔だけの切り抜き（scene の穴を埋めた形）: 後ろを泳ぐ小魚の上に重ね、今の見た目は変えない
+const BACK_HTML = `${SEA_HTML.s10b}<img class="xm-pix" src="${TOWER_FG}" alt="" style="position:absolute;left:180px;top:432px;width:732px;height:1122px">`;
+
+const imgsOf = (kind: string) => (kind === 's10' ? [...SEA_IMGS.s10!, ...SEA_IMGS.s10b!, TOWER_FG] : SEA_IMGS[kind] ?? []);
+
+/** 使う画像を読み終えたら true（1 枚でも読めなければ false＝出さない）*/
+export function loadSea(kind: string): Promise<boolean> {
+  return Promise.all(
+    imgsOf(kind).map(
+      (src) =>
+        new Promise<boolean>((res) => {
+          const i = new Image();
+          i.onload = () => res(true);
+          i.onerror = () => res(false);
+          i.src = src;
+        }),
+    ),
+  ).then((a) => a.every(Boolean));
+}
+
+/** 後ろの層（場面の画像のすぐ上・灯りより下）。小魚の登場のときだけ */
+export function SeaBack({ kind }: { kind: string }) {
+  return kind === 's10' ? <div className="xs-layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BACK_HTML }} /> : null;
+}
+
+/** 前の層（場面のいちばん上）*/
+export function SeaFront({ kind }: { kind: string }) {
+  return <div className="xs-layer" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SEA_HTML[kind] ?? '' }} />;
+}
+
+/** 登場の曲（トーストの曲と同時に鳴らす）*/
+export const SEA_MUSIC: Record<number, XmasNote[]> = { 10: seaArrive10, 25: seaArrive25, 50: seaArrive50, 80: seaArrive80, 100: seaArrive100 };
+
+/** 先生用「演出の確認」の見本: 場面ごと画面に合わせて登場を流す（記録しない・タップか終わりで閉じる）*/
+export function SeaPreview({ n, onClose }: { n: number; onClose: () => void }) {
+  const kind = `s${n}`;
+  const [ok, setOk] = useState<boolean | null>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    let off = false;
+    void loadSea(kind).then((r) => {
+      if (off) return;
+      setOk(r);
+      if (r) xmasSfx(SEA_MUSIC[n]!, 0);
+    });
+    return () => void (off = true);
+  }, [kind, n]);
+  useEffect(() => {
+    if (!ok) return;
+    const t = window.setTimeout(() => close.current(), (SEA_END[kind] ?? 13) * 1000 + 600);
+    return () => window.clearTimeout(t);
+  }, [ok, kind]);
+  const k = Math.min(window.innerWidth / 1074, window.innerHeight / 1704);
+  return (
+    <div role="dialog" aria-label="節目の生き物の見本（タップで閉じる）" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 250, background: '#040B1A', overflow: 'hidden' }}>
+      {ok && (
+        <div style={{ position: 'absolute', left: (window.innerWidth - 1074 * k) / 2, top: 0, width: 1074, height: 1704, transform: `scale(${k})`, transformOrigin: '0 0', overflow: 'hidden' }}>
+          <img className="xm-pix" src={`${XMAS_ASSET}scene@6x.png`} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 1074, height: 1704 }} />
+          <SeaBack kind={kind} />
+          <SeaFront kind={kind} />
+        </div>
+      )}
+      {ok === false && <div style={{ color: '#fff', padding: 24 }}>画像を読み込めませんでした</div>}
+    </div>
+  );
+}

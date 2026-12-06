@@ -306,6 +306,9 @@ export function xmasTrophyToast(t: Pick<TrophyGet, 'subject' | 'id' | 'grade' | 
   };
 }
 
+/** 節目に遊びに来る生き物（ボード E14・12-06 先生）*/
+const SEA_NAME: Record<number, string> = { 10: '小魚の群れ', 25: 'イルカ 2 頭', 50: 'ウミガメ', 80: 'クジラ', 100: 'タカアシガニ' };
+
 const xmasWho = (w: { grade: string; nickname: string } | null) => (w ? who(w) : 'だれか');
 
 /** 塾全体の出来事（GET /tree/events の xmas）→ 通知。表示したら /tree/events/seen（キーは Proxy の XMAS_SEEN_RE）*/
@@ -315,7 +318,7 @@ export function xmasNoticeToast(n: XmasNoticeItem): ToastItem | null {
   });
   switch (n.type) {
     case 'milestone':
-      return base('star', 'MILESTONE', `みんなの灯りが|\u00a0${n.n} 個に|なった`, 'みんなの灯りで');
+      return base('star', 'MILESTONE', `みんなの灯りが|\u00a0${n.n} 個に|なった`, SEA_NAME[n.n] ? `${SEA_NAME[n.n]}が遊びに来た` : 'みんなの灯りで');
     case 'full':
       return base('star', 'LET THERE BE LIGHT', `${n.full ?? 400} 個そろって、|頂上に星が灯った`, '100% · みんな', null, '100%');
     case 'tower':

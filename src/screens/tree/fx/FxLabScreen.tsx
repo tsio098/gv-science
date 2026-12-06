@@ -4,7 +4,7 @@
  * 通知（トロフィー・お知らせ）の確認（2026-10-19 先生の依頼）: 見本 25 種（2026-10-19 残念トロフィー 3・LEVEL 30 2・2026-10-20 季節イベント 4 を追加）・効果音 ON/OFF・ゆっくり再生（1/4）・音だけ鳴らす。
  * 実機（LINE 内ブラウザ・iPhone）でコマ送りと音を確かめるための画面。
  */
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { SEQ, reducedMotion, setSoundOn, sfx, soundOn, type SfxName } from '../trophy/sfx';
 import { setToastSpeed } from '../trophy/labSpeed';
 import { sfxFor } from '../trophy/useToasts';
@@ -32,6 +32,9 @@ interface Props {
 }
 
 const DAY = 86400_000;
+// 節目の生き物の登場の見本（xmas のチャンク・押したときだけ読む）
+const SeaPreview = lazy(() => import('../event/xmas/XmasSea').then((m) => ({ default: m.SeaPreview })));
+const SEA_NS = [10, 25, 50, 80, 100];
 
 /** 見本のシーズン（n 番目・2 週間）。今シーズンが分かればそれを基準にする */
 function seasonAt(base: ArenaSeason | null, offset: number): ArenaSeason {
@@ -73,6 +76,7 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
   useEffect(() => () => setToastSpeed(1), []);
   // n: 同じ演出をもう一度押したときも最初から再生し直す
   const [playing, setPlaying] = useState<{ ev: TreeEvent; n: number } | null>(null);
+  const [sea, setSea] = useState<number | null>(null);
   const who = { subject, grade, nickname };
   const cur = seasonAt(season, 0);
   const prev = seasonAt(season, -1);
@@ -209,6 +213,7 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
     { label: 'クリスマス 250 個（TOWER FULL）', items: () => [xmasNoticeToast({ key: 'xmas_tower:1', type: 'tower' })!] },
     { label: 'クリスマス 100%（LET THERE BE LIGHT）', items: () => [xmasNoticeToast({ key: 'xmas_full:1', type: 'full' })!] },
     { label: 'クリスマス BOSS CLEAR!', items: () => [xmasNoticeToast({ key: 'xmas_boss:1', type: 'boss', by: { grade: 'H3', nickname: 'たまき' } })!] },
+    ...SEA_NS.map((n) => ({ label: `クリスマス 節目 ${n}（生き物のトースト）`, items: () => [xmasNoticeToast({ key: `xmas_ms:${n}`, type: 'milestone', n, count: n, full: 400 })!] })),
     {
       label: 'クリスマス PRESENT（当選）/ THANK YOU',
       items: () => [
@@ -309,6 +314,20 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
               {it.label}
             </button>
           ))}
+          {SEA_NS.map((n) => (
+            <button
+              key={`sea${n}`}
+              type="button"
+              className="tr-ghost"
+              onClick={() => {
+                setSea(n);
+                // トーストも一緒に（生徒の画面と同じ）
+                demo([xmasNoticeToast({ key: `xmas_ms:${n}`, type: 'milestone', n, count: n, full: 400 })!]);
+              }}
+            >
+              クリスマス 節目 {n} の生き物（登場）
+            </button>
+          ))}
           {onTickets && (
             <button type="button" className="tr-ghost" onClick={onTickets}>
               <Ico id="i-ticket" size={16} />
@@ -317,6 +336,11 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
           )}
         </div>
       </div>
+      {sea != null && (
+        <Suspense fallback={null}>
+          <SeaPreview key={sea} n={sea} onClose={() => setSea(null)} />
+        </Suspense>
+      )}
       {playing && <FxScreen key={`${playing.ev.key}:${playing.n}`} event={playing.ev} subjectName={subjectName} onClose={() => setPlaying(null)} />}
     </div>
   );

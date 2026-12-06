@@ -150,9 +150,19 @@ export function pickToast(queue: ToastItem[]): ToastPick | null {
   return { item, more: others.length, peek: others[0] ?? null, consumed: [item], rest: [...others, ...late] };
 }
 
+/** 節目の生き物の登場の長さ（秒・ボード E14）。節目のトーストもこの長さだけ出して、終わりの 0.32 秒で畳む（12-06 先生）*/
+export const SEA_SECS: Record<number, number> = { 10: 11.5, 25: 9, 50: 11, 80: 13, 100: 12.5 };
+/** 節目の通知（キー xmas_ms:n）で生き物のいる n。ほかは null */
+export function seaToastN(t: Pick<ToastItem, 'kind' | 'key' | 'xmas'>): number | null {
+  if (t.kind !== 'xmasNote') return null;
+  const m = /xmas_ms:(\d+)/.exec(t.xmas?.seenKey ?? t.key);
+  return m && SEA_SECS[Number(m[1])] ? Number(m[1]) : null;
+}
+
 /** 表示の長さ（ミリ秒）*/
 export const toastMs = (t: ToastItem) =>
-  (t.kind === 'trophy' || t.kind === 'xmasTrophy') && t.grade === 'F' ? 7000
+  seaToastN(t) != null ? SEA_SECS[seaToastN(t)!]! * 1000 - 320
+  : (t.kind === 'trophy' || t.kind === 'xmasTrophy') && t.grade === 'F' ? 7000
     : t.kind === 'xmasReport' ? 7000
     : t.kind === 'xmasNote' && (t.xmas?.icon === 'star' || t.xmas?.icon === 'ticket' || t.xmas?.icon === 'boss') ? 7000
       : (t.kind === 'trophy' && t.grade === 'P') || isLateToast(t) || (t.kind === 'xmasTrophy' && t.xmas?.stamp === 'SECRET') ? 6000 : 4500;

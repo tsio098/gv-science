@@ -10,7 +10,7 @@ import * as XT from '../event/xmas/xmasToastSeq';
 import { toastSpeed } from './labSpeed';
 import { ToastLayer } from './TrophyToast';
 import { XmasWinScene } from './XmasToast';
-import { mergeToasts, pickToast, toastMs, type ToastItem, type ToastPick } from './toastQueue';
+import { mergeToasts, pickToast, seaToastN, toastMs, type ToastItem, type ToastPick } from './toastQueue';
 import { reportRead } from '../event/xmas/xmasReportOpen';
 
 const OUT_MS = 320;
@@ -62,12 +62,33 @@ export function sfxFor(t: ToastItem): SfxName {
   }
 }
 
+/** 節目の生き物（E14）のトーストを出した一番大きい節目（端末に記録）。shown はメモリだけなので、開き直した後の登場でトーストを出し直さないため */
+const SEA_TOAST_KEY = 'gvTree.xmasSeaToast';
+export function seaToastShown(): number {
+  try {
+    return Number(localStorage.getItem(SEA_TOAST_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+function markSeaToast(list: ToastItem[]) {
+  // 既読を送る本物の通知だけ（先生用の見本は seenKey が無い）
+  const n = Math.max(0, ...list.map((t) => (t.xmas?.seenKey ? seaToastN(t) ?? 0 : 0)));
+  if (n <= seaToastShown()) return;
+  try {
+    localStorage.setItem(SEA_TOAST_KEY, String(n));
+  } catch {
+    /* 保存できない端末は登場のたびに出る */
+  }
+}
+
 /** 節目の数（キー xmas_ms:25）→ A06-1 の曲（先生が節目を変えても近い方の曲）*/
 const msSeq = (t: ToastItem): XmasNote[] | null => {
   const m = /xmas_ms:(\d+)/.exec(t.xmas?.seenKey ?? t.key);
   if (!m) return null;
   const n = Number(m[1]);
-  return n <= 10 ? XT.toastMs10 : n <= 25 ? XT.toastMs25 : n <= 50 ? XT.toastMs50 : XT.toastMs80;
+  // 80 はクジラの潮吹き入り・100 はタカアシガニ（ボード E14）
+  return n <= 10 ? XT.toastMs10 : n <= 25 ? XT.toastMs25 : n <= 50 ? XT.toastMs50 : n <= 80 ? XT.toastMs80Whale : XT.toastMs100;
 };
 
 /** クリスマスの通知の曲（ボード R02・A06・B01 の T）。無ければ null → sfxFor の音 */
@@ -165,6 +186,7 @@ export function useToasts({
     const pick = pickToast(queue);
     if (!pick) return;
     for (const t of pick.consumed) shown.current.add(t.key);
+    markSeaToast(pick.consumed);
     setQueue(pick.rest);
     setOut(false);
     setCur({ ...pick, n: ++seq.current });

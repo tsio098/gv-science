@@ -115,3 +115,10 @@ test('REPORT（F01）: 畳まず、ほかの通知（クリスマスの出来事
   assert.equal(toastMs(rep), 7000);
   assert.equal(toastWidth(rep), 300);
 });
+
+test('節目の生き物（E14）: 節目のトーストは登場の長さ − 畳む 0.32 秒・生き物のいない節目は 7 秒のまま', () => {
+  const ms = (n, key = `xmas_ms:${n}`) => toastMs({ key, kind: 'xmasNote', head: 'MILESTONE', main: 'x', xmas: { icon: 'star', seenKey: key } });
+  assert.deepEqual([ms(10), ms(25), ms(50), ms(80), ms(100), ms(30)], [11180, 8680, 10680, 12680, 12180, 7000]);
+  // 先生用の見本（キーに demo: が付き seenKey が無い）も同じ長さ
+  assert.equal(toastMs({ key: 'demo:1:xmas_ms:80', kind: 'xmasNote', head: 'MILESTONE', main: 'x', xmas: { icon: 'star' } }), 12680);
+});
