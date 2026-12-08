@@ -183,6 +183,8 @@ function NoLetterRow() {
 }
 
 /* ── 謎 2 箱と錠前（P01・A04）── */
+// box_ledge@4x.png（表示 258×194）の 5 つの錠前の中心
+const LOCK_XY = [[131.5, 153], [157.5, 153], [180.5, 150], [207, 141], [235, 126]];
 export function XmasBoxScreen({ state, reload, onClose }: XmasSubProps) {
   const [locks, setLocks] = useState<XmasLock[]>(state.locks ?? []);
   const [box, setBox] = useState(state.box ?? { open: false, hint: null });
@@ -299,7 +301,13 @@ export function XmasBoxScreen({ state, reload, onClose }: XmasSubProps) {
           ) : box.open ? (
             <img className={`xm-pix${boxJust ? ' xp-rise' : ''}`} src={`${XMAS_ASSET}box_ledge_open@4x.png`} alt="開いた箱" style={{ width: 280, height: 194, filter: 'drop-shadow(0 0 20px rgba(255,236,170,.45))' }} />
           ) : (
-            <img className="xm-pix" src={`${XMAS_ASSET}box_ledge@4x.png`} alt="5 つの錠前が付いた箱" style={{ width: 258, height: 194 }} />
+            <span style={{ position: 'relative', display: 'block', width: 258, height: 194 }}>
+              <img className="xm-pix" src={`${XMAS_ASSET}box_ledge@4x.png`} alt="5 つの錠前が付いた箱" style={{ width: 258, height: 194, display: 'block' }} />
+              {/* 開いた錠前は箱の絵の上でも金に光らせる（左から XMAS_SUBJECTS の順＝LIGHT・12-09 先生）*/}
+              {XMAS_SUBJECTS.map((s, i) =>
+                locks.find((l) => l.subject === s)?.state === 'open' ? <span key={s} className="xp-lockglow" style={{ left: LOCK_XY[i][0], top: LOCK_XY[i][1] }} /> : null,
+              )}
+            </span>
           )}
         </div>
 

@@ -69,6 +69,17 @@
   color: #fff3c4;
   font-size: 11px;
 }
+/* 箱の絵の上の開いた錠前（P01）*/
+.xp-lockglow {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: #ffd86b;
+  mix-blend-mode: color-dodge;
+  box-shadow: 0 0 10px 4px rgba(255, 216, 107, 0.75);
+}
 /* 金色の入力カード */
 .xp-gold {
   padding: 2px;
