@@ -8,7 +8,7 @@
  * 予告（soon）は遊び方だけ（ノード・バナーから）。終わった後（closed・12/25 まで）は完成したツリー（解くボタンなし）
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { XmasResult, XmasState, XmasSubject } from '../../../../lib/treeApi';
+import { XMAS_SUBJECTS, type XmasResult, type XmasState, type XmasSubject } from '../../../../lib/treeApi';
 import { evLeftText, evMd, useEvNow } from '../evTheme';
 import { XmasScene, type XmasSceneFx } from './XmasScene';
 import { XmasDecorate } from './XmasDecorate';
@@ -406,6 +406,7 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
               bellLetters={state.bells?.letters ?? null}
               onBox={onBox}
               boxOpen={!!state.box?.open}
+              keyholes={XMAS_SUBJECTS.map((s) => (state.locks?.find((l) => l.subject === s)?.state === 'open' ? '1' : '0')).join('')}
               boxHint={state.box?.hint ?? null}
               doorVisible={!!state.door?.visible}
               doorOpened={!!state.door?.opened}

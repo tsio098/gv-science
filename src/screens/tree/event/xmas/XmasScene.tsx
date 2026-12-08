@@ -8,7 +8,7 @@
 import { memo, useEffect, useState, type ReactNode } from 'react';
 import { GARLAND_D, SCENE_H, SCENE_W } from './sceneData';
 import { XmasDoorArt } from './XmasPuzzles';
-import { BOX_RECT, DOOR_RECT, FIRST_C, FirstShape, PxBell, RareShape, XMAS_ASSET, XMAS_GOLD, bellXY, bubbleXY, decodeColors, decodeThreads, type XmasThreadEnd, decodeXmasTree, slotXY, smallXY, xmasColor } from './XmasParts';
+import { BOX_RECT, DOOR_RECT, FIRST_C, FirstShape, PxBell, RareShape, XMAS_ASSET, XmasKeyholes, XMAS_GOLD, bellXY, bubbleXY, decodeColors, decodeThreads, type XmasThreadEnd, decodeXmasTree, slotXY, smallXY, xmasColor } from './XmasParts';
 import { xmasSfx } from './xmasSfx';
 import * as SEQ from './xmasSeqData';
 import '../../../../styles/tree-xmas-scene.css';
@@ -60,6 +60,8 @@ interface Props {
   peal?: boolean;
   onBox?: () => void;
   boxOpen?: boolean;
+  /** 開いた錠前の鍵穴（科目ごとの '1'/'0'・XMAS_SUBJECTS の順）*/
+  keyholes?: string;
   boxHint?: string | null;
   doorVisible?: boolean;
   doorOpened?: boolean;
@@ -73,7 +75,7 @@ interface Props {
   hideSeq?: number | null;
 }
 
-function XmasSceneBody({ tree, smalls, threads, threadsNew, full, star, mine, mineSmalls = [], mySmalls = 0, myColor, glow, group = null, onBell, pressed, bellLetters, taps, peal, onBox, boxOpen, boxHint, doorVisible, doorOpened, onDoor, fx = null, children, under, hideSeq = null }: Props) {
+function XmasSceneBody({ tree, smalls, threads, threadsNew, full, star, mine, mineSmalls = [], mySmalls = 0, myColor, glow, group = null, onBell, pressed, bellLetters, taps, peal, onBox, boxOpen, keyholes = '', boxHint, doorVisible, doorOpened, onDoor, fx = null, children, under, hideSeq = null }: Props) {
   // A07: 光らせたとき（自分の分・仲間の色）光る灯りが 3 回ふくらむ・和音（ボタンはパネルと謎の画面にあるので場面で見て鳴らす）
   const [pulse, setPulse] = useState(false);
   useEffect(() => {
@@ -284,6 +286,7 @@ function XmasSceneBody({ tree, smalls, threads, threadsNew, full, star, mine, mi
       {star && <img className={`xm-pix${starFx ? ' xsc-s-star' : ''}`} src={`${XMAS_ASSET}topper_star.png`} alt="頂上の星" style={{ position: 'absolute', left: 506, top: 408, width: 74, height: 78, filter: 'drop-shadow(0 0 14px rgba(255,236,170,.95))' }} />}
       {starFx && STAR_FALL.map(([fx0, fy, dl], i) => <span key={`sf${i}`} className="xsc-s-fall" aria-hidden="true" style={{ left: fx0, top: fy, animationDelay: sec(dl) }} />)}
       {starFx && STAR_BUB.map(([bx, by, s, dl], i) => <span key={`sb${i}`} className="xsc-s-bub" aria-hidden="true" style={{ left: bx, top: by, width: s, height: s, animationDelay: sec(dl) }} />)}
+      <XmasKeyholes lit={keyholes} style={BOX_RECT} />
       {onBox && (
         <button type="button" className="xm-hit" aria-label={boxOpen ? '根元のプレゼントの箱（開いている）' : '根元のプレゼントの箱'} onClick={onBox} style={BOX_RECT} />
       )}

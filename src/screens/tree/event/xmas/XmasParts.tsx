@@ -13,6 +13,34 @@ export type XmasGlow = 'mine' | 'group' | null;
 export const XmasGlowCtx = createContext<{ glow: XmasGlow; setGlow: (g: XmasGlow) => void }>({ glow: null, setGlow: () => {} });
 
 export const XMAS_ASSET = '/tree/brand/ev/xmas/';
+
+/**
+ * 根元の箱の鍵穴（box_ledge.png の 1 ドット単位・左から XMAS_SUBJECTS の順＝LIGHT）。錠前が開いた合図は鍵穴が黄色に光る（決定 11-03）。
+ * 点は box_ledge_lit_1〜5.png と box_ledge.png の差分（b = 縁の橙）。場面 scene@6x と箱の画面 box_ledge@4x の両方で同じ位置（12-09 照合 36/36）
+ */
+const KEYHOLES = [
+  '65,76 66,75 66,76 66,77 66,78b',
+  '77,75 77,76 78,75 78,76 78,77 78,78b 79,76',
+  '89,74 89,75 90,73 90,74 90,75 90,76b 91,74 91,75',
+  '103,70 103,71 104,69 104,70 104,71 104,72b 105,70 105,71',
+  '117,62 117,63 118,62 118,63 118,64 118,65b 119,62 119,63',
+];
+/** lit = 科目ごとの '1'/'0'（memo を崩さないよう文字列）・style で箱の絵と同じ位置と大きさに置く */
+export function XmasKeyholes({ lit, style }: { lit: string; style: CSSProperties }) {
+  if (!lit.includes('1')) return null;
+  return (
+    <svg viewBox="0 0 129 97" shapeRendering="crispEdges" aria-hidden="true" style={{ position: 'absolute', pointerEvents: 'none', ...style }}>
+      {KEYHOLES.map((h, i) =>
+        lit[i] === '1'
+          ? h.split(' ').map((p) => {
+              const [x, y] = p.split(',').map(parseFloat);
+              return <rect key={`${i}-${p}`} x={x} y={y} width={1} height={1} fill={p.endsWith('b') ? '#F2B23A' : '#FFF0A0'} />;
+            })
+          : null,
+      )}
+    </svg>
+  );
+}
 export const XMAS_GOLD = '#FFD86B';
 
 /* ── ロゴ（L01 の B）── */
