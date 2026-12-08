@@ -339,7 +339,7 @@ export function XmasBoxScreen({ state, reload, onClose }: XmasSubProps) {
                 if (!l) return null;
                 const un = l.state === 'unlock';
                 const op = l.state === 'open';
-                const fg = un ? '#FFD86B' : op ? '#9FE6F2' : '#C4DDEC';
+                const fg = un || op ? '#FFD86B' : '#C4DDEC'; // 開いた後も金に光らせる（12-09 先生）
                 const label = un ? 'UNLOCK' : op ? 'OPEN' : `あと ${Math.max(0, l.need - l.golds)}`;
                 const row = (
                   <>
@@ -360,7 +360,7 @@ export function XmasBoxScreen({ state, reload, onClose }: XmasSubProps) {
                     {op && l.letter && <span className={`xp-ch xm-px2 xm-arc${justOpened === s ? ' xp-pop' : ''}`}>{l.letter}</span>}
                   </>
                 );
-                const bg = un ? (sel === s ? 'rgba(255,216,107,.32)' : 'rgba(255,216,107,.22)') : op ? 'rgba(159,230,242,.12)' : 'rgba(234,246,255,.05)';
+                const bg = un ? (sel === s ? 'rgba(255,216,107,.32)' : 'rgba(255,216,107,.22)') : op ? 'rgba(255,216,107,.22)' : 'rgba(234,246,255,.05)';
                 return un && open ? (
                   <button key={s} type="button" className="xp-lk xm-px2" aria-pressed={sel === s} onClick={() => setSel(s)} style={{ background: bg, boxShadow: sel === s ? 'inset 0 0 0 2px #FFD86B' : undefined }}>
                     {row}
