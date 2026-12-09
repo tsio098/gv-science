@@ -1409,7 +1409,7 @@ export const submitInvite = (answers: { qid: string; value: PartValue[]; timeMs:
 
 /* ── AI塩谷β（Proxy src/ai.js・vault 実装手順_AI塩谷）──────────────────── */
 
-export type AiKind = 'feedback' | 'self_check' | 'need_own_idea';
+export type AiKind = 'feedback' | 'self_check' | 'need_own_idea' | 'first_step';
 export interface AiReply {
   wrong: { quote: string; why: string }[];
   read: { quote: string; how: string }[];

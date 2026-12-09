@@ -2,7 +2,7 @@
  * AI塩谷β の画面（vault 実装手順_AI塩谷 §2・ボード ANCHOR_TREE_logo/_ai_tools/board_3〜6）。タブは「聞く」「返事」の 2 つだけ・説明の文は足さない。
  *   聞く: 問題（ID か写真 1 枚）→ 質問・自分の考え（800 字まで と 写真 1 枚・どちらか必須）→ 送る → 受け付けました（board 5）。
  *         Proxy が弾いたときはその場で理由の 1 文と作り方を 1 つ（board 4）。
- *   返事: いちばん新しい件を開いて「ここが違う（self_check は ここを確かめる）／ここをこう読む／次にやること」・これまで（直近 20 件）。
+ *   返事: いちばん新しい件を開いて「ここが違う（self_check は ここを確かめる・first_step は ここに注目）／ここをこう読む／次にやること」・これまで（直近 20 件）。
  * ポーリングしない。開いたとき・タブを切り替えたときに /tree/ai/list を 1 回。写真は送る前に長辺 1,600px の JPEG（1.5 MB 以下）にする。
  * 表示名は「AI塩谷β」（2026-12-02 先生「まだ完全版じゃないので β」）
  */
@@ -405,7 +405,7 @@ function ReplyCard({ item, onRated }: { item: AiItem; onRated: OnRated }) {
           {item.status === 'answered' && r && (
             <>
               {r.wrong.length > 0 && (
-                <ReplySection color="#FF7A45" title={item.kind === 'self_check' ? 'ここを確かめる' : 'ここが違う'}>
+                <ReplySection color="#FF7A45" title={item.kind === 'self_check' ? 'ここを確かめる' : item.kind === 'first_step' ? 'ここに注目' : 'ここが違う'}>
                   {r.wrong.map((w, i) => <p key={i} className="ai-body">{quote(w.quote)}{w.why}</p>)}
                 </ReplySection>
               )}
