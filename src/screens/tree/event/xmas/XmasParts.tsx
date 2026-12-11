@@ -189,10 +189,11 @@ export function decodeXmasTree(tree: string, full = 400): XmasLight[] {
   for (let i = 0; i + 4 <= s.length; i += 4) {
     const c = s.slice(i, i + 4);
     const k = c[2] ?? 'o';
+    if (k === 'x') continue; // 隠した飾り（先生が一時的に外した・12-12）: 描かない・数えない。後ろの seq は並びの位置のまま
     const first = k === 'O' || k === 'G';
     const r = c[3] ?? '-';
     out.push({
-      seq: out.length, // Proxy の xmas_lights.seq（mine・light.seq）と同じ 0 始まり
+      seq: i / 4, // Proxy の xmas_lights.seq（mine・light.seq）と同じ 0 始まり＝並びの位置
       color: parseInt(c.slice(0, 2), 36) || 0,
       kind: k.toLowerCase() === 'g' ? 'gold' : 'orn',
       first,
