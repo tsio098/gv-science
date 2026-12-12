@@ -137,7 +137,7 @@ export function noticeToast(n: TreeNotice, subjectName: string): ToastItem | nul
     case 'event_ticket':
       return eventTicketToast(n, subjectName);
     case 'message':
-      return { key: n.key, noticeKey: n.key, kind: 'arenaRank', head: n.head, main: n.main, sub: n.sub };
+      return { key: n.key, noticeKey: n.key, kind: n.look === 'warn' ? 'warn' : 'arenaRank', head: n.head, main: n.main, sub: n.sub, sender: n.sender };
     case 'arena_last_day':
       return {
         key: n.key, noticeKey: n.key, kind: 'lastday', head: 'LAST DAY!',

@@ -47,6 +47,7 @@ export function sfxFor(t: ToastItem): SfxName {
       return 'progress';
     case 'lastday':
     case 'arenaRank':
+    case 'warn':
       return 'arena';
     case 'teacher':
       return 'teacher';

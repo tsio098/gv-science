@@ -48,7 +48,9 @@ export type ToastKind =
    * 5 日ごとの AI レポートが届いた（2026-12-05・ボード F01 の REPORT）: R02 と同じ枠の 7 種目。畳まず、ほかの通知をすべて出した後に 1 件で（押すと画面が変わるため）。
    * タップでふりかえりのその回（xmas.open = 'recap:<区切り>'）
    */
-  | 'xmasReport';
+  | 'xmasReport'
+  /** 先生からの警告のお知らせ（2026-12-12・ボード X01）: 赤の札・オーナメントのアイコン・見出しの右端に差出人。形と動きは arenaRank と同じ */
+  | 'warn';
 
 export interface ToastItem {
   /** 一意のキー（同じキーは 2 回入れない）*/
@@ -62,6 +64,8 @@ export interface ToastItem {
   main: string;
   /** 3 行目 */
   sub?: string;
+  /** 見出しの右端の差出人（kind = 'warn'・管理AIより）*/
+  sender?: string;
   /** トロフィーの pt（+30PT）*/
   pt?: number;
   /** PROGRESS のバー */

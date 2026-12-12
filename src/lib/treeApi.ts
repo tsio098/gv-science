@@ -387,7 +387,8 @@ export const startTreeSession = (subject: string, field: string, qtype: PlayKind
  * c=6 = クリスマス「LET THERE BE LIGHT」に対応した LIFF（2026-12-03）。付けないと Proxy はクリスマスのトロフィー・ノード・バナー・
  * 抽選のチケットを返さない（古い LIFF が描けずに壊れないように・Proxy src/trophies.js xmasClient）。Proxy を先に出すこと
  */
-const C2 = 'c=6';
+/** c=7 = 警告のお知らせ（look: 'warn'・赤い札とオーナメント）を描ける（2026-12-12・Proxy warnClient）*/
+const C2 = 'c=7';
 /**
  * 先生用アカウントの日付の確認（季節イベント・2026-10-20）: LIFF の URL に ?evnow=2026-10-22T09:00+09:00（%2B09:00 でも可）を付けて開くと、
  * イベントの API に now= を付ける（Proxy は先生のときだけ使い、生徒は無視する）。evnow= を空にすると消す。
@@ -749,7 +750,8 @@ export type TreeNotice =
   | { key: string; type: 'teacher_record'; subject: string; season: ArenaSeason; score: number }
   | { key: string; type: 'arena_last_day'; subject: string; season: ArenaSeason }
   /** 先生からのお知らせ（2026-11-01・文面はサーバが決める）*/
-  | { key: string; type: 'message'; subject: string; head: string; main: string; sub: string }
+  /** 先生からのお知らせ。look = 'warn' は赤の警告・オーナメント（2026-12-12・ボード X01）・sender = 見出しの右端 */
+  | { key: string; type: 'message'; subject: string; head: string; main: string; sub: string; look?: 'warn'; sender?: string }
   /** 科目ランキングの順位ダウン（2026-10-19・ほかの人に抜かれた。ツリーを開いたとき 1 回）*/
   | { key: string; type: 'rank_down'; subject: string; rank: number; prevRank: number; of: number }
   /** 分野ランキングの順位ダウン（2026-10-23・1 分野 1 件。fieldName は manifest の分野名・読めなければ空）*/

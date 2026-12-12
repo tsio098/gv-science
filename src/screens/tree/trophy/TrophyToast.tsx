@@ -59,7 +59,23 @@ const NOTE_LOOK: Record<Exclude<ToastKind, 'trophy'>, Look> = {
   xmasTrophy: { c: '#FFD86B', d: '#040B1A', rgb: '255,216,107', chrome: CHROME.G, bg: 'linear-gradient(180deg,#0B2A4C,#040B1A)', subc: '#C4DDEC' },
   xmasNote: { c: '#9FE6F2', d: '#040B1A', rgb: '159,230,242', chrome: CHROME.G, bg: 'linear-gradient(180deg,#0B2A4C,#040B1A)', subc: '#C4DDEC' },
   xmasReport: { c: '#9FE6F2', d: '#040B1A', rgb: '159,230,242', chrome: CHROME.G, bg: 'linear-gradient(180deg,#0B2A4C,#040B1A)', subc: '#C4DDEC' },
+  // 先生からの警告のお知らせ（2026-12-12・ボード X01）: 赤の札・赤のクローム・オーナメント（WarnOrnament）
+  warn: { c: '#FF3B53', d: '#5A0A1C', rgb: '255,59,83', chrome: CHROME.F, bg: 'linear-gradient(180deg,#4A0A16,#16040A)', subc: '#FFB0BC' },
 };
+
+/** 警告のお知らせのオーナメント（XmasParts の PxOrnament と同じ 3×4 ドット・赤・白い縁・24×32）*/
+function WarnOrnament() {
+  return (
+    <svg viewBox="0 0 3 4" width={24} height={32} shapeRendering="crispEdges" aria-hidden="true"
+      style={{ display: 'block', filter: 'drop-shadow(1px 0 0 #FFFFFF) drop-shadow(-1px 0 0 #FFFFFF) drop-shadow(0 1px 0 #FFFFFF) drop-shadow(0 -1px 0 #FFFFFF)' }}>
+      <path fill="#96A0AA" d="M1 0h1v1H1z" />
+      <path fill="#FF3B53" d="M0 1h3v3H0z" />
+      <path fill="#FFFFFF" fillOpacity=".75" d="M0 1h1v1H0z" />
+      <path fill="#FFFFFF" fillOpacity=".45" d="M1 2h1v1H1z" />
+      <path fill="#000000" fillOpacity=".3" d="M2 3h1v1H2z" />
+    </svg>
+  );
+}
 
 export function toastLook(t: ToastItem): Look {
   if (t.kind !== 'trophy') return NOTE_LOOK[t.kind];
@@ -93,6 +109,8 @@ export function ToastCard({ item, more, peek, wide, out = false, onTap }: { item
   const isZ = item.kind === 'trophy' && item.grade === 'Z';
   /** LEVEL 30 / LEVEL 50（プラチナの面・4 色の帯・LV30 / LV50 のスタンプ）*/
   const isL = item.kind === 'level30' || item.kind === 'level50';
+  /** 先生からの警告のお知らせ（赤・オーナメント・見出しの右端に差出人）*/
+  const isW = item.kind === 'warn';
   const isTrophy = item.kind === 'trophy';
   const big = isP || isL;
   const box = big ? 50 : isFo ? 36 : 40;
@@ -141,7 +159,9 @@ export function ToastCard({ item, more, peek, wide, out = false, onTap }: { item
       ? 'drop-shadow(3px 3px 0 #5A0A1C) drop-shadow(0 0 12px rgba(255,90,110,.6))'
       : isFo
         ? 'drop-shadow(3px 3px 0 #5A0A1C) drop-shadow(0 0 8px rgba(255,90,110,.4))'
-        : `drop-shadow(3px 3px 0 ${look.d}) drop-shadow(0 0 10px rgba(${look.rgb},.5))`;
+        : isW
+          ? 'drop-shadow(3px 3px 0 #5A0A1C) drop-shadow(0 0 12px rgba(255,59,83,.6))'
+          : `drop-shadow(3px 3px 0 ${look.d}) drop-shadow(0 0 10px rgba(${look.rgb},.5))`;
   const timerBg = isP
     ? 'repeating-linear-gradient(90deg,#2DF4C6 0 8px,rgba(0,0,0,0) 8px 10px,#D08BFF 10px 18px,rgba(0,0,0,0) 18px 20px,#FFD84A 20px 28px,rgba(0,0,0,0) 28px 30px)'
     : isL
@@ -154,13 +174,20 @@ export function ToastCard({ item, more, peek, wide, out = false, onTap }: { item
       ? `${isP ? 'プラチナトロフィー' : isF ? 'ファーストトロフィー' : isZ ? '残念トロフィー' : 'トロフィー'} ${item.main} を獲得。${more ? `ほか ${more} 件。` : ''}${peek ? 'タップで次へ' : 'タップで詳細'}`
       : isL
         ? `トロフィーレベル 30 達成。${item.sub ?? ''}。タップでチケットを見る`
-        : `${item.head} ${item.main}${item.sub ? ' ' + item.sub : ''}`;
+        : `${item.head}${item.sender ? ' ' + item.sender : ''} ${item.main}${item.sub ? ' ' + item.sub : ''}`;
 
-  const head = (
-    <span className={`tt-arc tt-chrome tt-head${isFo ? '' : ' tt-blink'}`} style={{ backgroundImage: isP ? PRISM : look.chrome }}>
+  const headText = (
+    <span className={`tt-arc tt-chrome tt-head${isFo ? '' : ' tt-blink'}`} style={{ backgroundImage: isP ? PRISM : look.chrome, alignSelf: isW ? 'center' : undefined }}>
       {item.head}
     </span>
   );
+  // 差出人（管理AIより）は 2 行目に入らないので見出しの右端に（ボード X01）
+  const head = isW && item.sender ? (
+    <span className="tt-row">
+      {headText}
+      <span className="tt-dot tt-name" style={{ fontSize: 10, lineHeight: 1, color: look.subc, whiteSpace: 'nowrap', flex: 'none' }}>{item.sender}</span>
+    </span>
+  ) : headText;
 
   let row: JSX.Element | null = null;
   if (isZ) {
@@ -251,7 +278,9 @@ export function ToastCard({ item, more, peek, wide, out = false, onTap }: { item
                   ? 'rgba(20,4,10,.9)'
                   : isZ
                     ? 'radial-gradient(circle,rgba(169,176,154,.3),rgba(12,14,9,1) 72%)'
-                    : `radial-gradient(circle,rgba(${look.rgb},${isTrophy || isL ? (isP || isF || isL ? 0.45 : 0.38) : 0.32}),${isP || isL ? 'rgba(10,8,32,1)' : isF ? 'rgba(20,4,10,1)' : 'rgba(3,18,24,1)'} 72%)`,
+                    : isW
+                      ? 'radial-gradient(circle,rgba(255,59,83,.4),rgba(22,4,10,1) 72%)'
+                      : `radial-gradient(circle,rgba(${look.rgb},${isTrophy || isL ? (isP || isF || isL ? 0.45 : 0.38) : 0.32}),${isP || isL ? 'rgba(10,8,32,1)' : isF ? 'rgba(20,4,10,1)' : 'rgba(3,18,24,1)'} 72%)`,
               }}
             >
               {isZ ? (
@@ -273,6 +302,8 @@ export function ToastCard({ item, more, peek, wide, out = false, onTap }: { item
                   scan={!isFo}
                   style={isFo ? undefined : { filter: `drop-shadow(0 0 ${isP ? 6 : 5}px rgba(${look.rgb},${isP || isF ? 0.8 : 0.7}))` }}
                 />
+              ) : isW ? (
+                <WarnOrnament />
               ) : (
                 <PxIcon d={look.icon ?? ''} c={look.c} side={look.d} />
               )}
