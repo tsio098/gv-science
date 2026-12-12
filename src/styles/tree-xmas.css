@@ -306,6 +306,56 @@
   justify-content: center;
   z-index: 3;
 }
+/* 金のおすそわけの入口（ボード G02・12-12）: 拡大の位置に置き、拡大は 1 つ下へ（.is-low）*/
+.xm-zoom.is-low {
+  top: 134px;
+}
+.xm-gold-entry {
+  position: absolute;
+  right: 12px;
+  top: 82px;
+  width: 44px;
+  height: 44px;
+  z-index: 3;
+}
+.xm-gold-entry > button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.xm-gold-entry > button:disabled {
+  cursor: default;
+}
+.xm-gbox::before {
+  background: #f2b83a;
+}
+.xm-gold-badge {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 7px;
+  background: #ffd86b;
+  color: #1a0e00;
+  pointer-events: none;
+}
+.xm-gold-badge.is-off {
+  background: #6b7f92;
+  color: #eaf6ff;
+}
+.xm-gold-badge.is-new {
+  background: #ff3b53;
+  color: #ffffff;
+}
 .xm-panel {
   position: absolute;
   left: 12px;
@@ -390,7 +440,8 @@
   .xm-root.is-dock .xm-head {
     right: 412px;
   }
-  .xm-root.is-dock .xm-zoom {
+  .xm-root.is-dock .xm-zoom,
+  .xm-root.is-dock .xm-gold-entry {
     right: 412px;
   }
 }

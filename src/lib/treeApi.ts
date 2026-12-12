@@ -1011,7 +1011,8 @@ export interface SeasonEventState {
   /** Message in a Bottle のノードの札（mode = 'bottle' で開催中のとき）*/
   bottle?: BottleNode | null;
   /** クリスマスのノード（mode = 'xmas' で開催中のとき・?c=6）: 科目ごとの今日の残り回数（赤い「!」）*/
-  xmas?: { todayLeft: Record<string, number> } | null;
+  /** goldPass = 金のおすそわけで選んだ科目（解き始めるまで・ノードに金のしるし・12-12 追加）*/
+  xmas?: { todayLeft: Record<string, number>; goldPass?: string | null } | null;
 }
 
 /** 提出（/tree/session/submit）の event */
@@ -1587,6 +1588,8 @@ export interface XmasState {
   /** unsent = 手元に残っている箱の数・sent = 贈った相手全員（古い Proxy には無い）・to = 最初に贈った相手 */
   gift?: { state: 'unsent' | 'sent' | 'expired'; unsent?: number; sent?: (XmasWho & { key: string })[]; to?: XmasWho | null } | null;
   received?: { id: string; note: number | null; opened: boolean; item: XmasGiftItem | null; sentAt: number }[];
+  /** 金のおすそわけ（ボード G01/G02・12-12 追加・開催中の生徒だけ）: golds = 送るのに使える金・recv = 届いてまだ使っていない 1 つ（started = 選んだ科目を解き始めた）*/
+  goldGift?: { golds: number; cost: number; line: number; recv: { id: string; from: XmasWho; subject: XmasSubject | null; started: boolean } | null } | null;
   /** seen = ライブを見た人数（ライブが終わってから・12-04 追加）*/
   live?: { from: number; until: number; now: boolean; here: boolean; seen?: number };
   ceremony?: boolean;
@@ -1636,6 +1639,8 @@ export type XmasNoticeItem =
   | { key: string; type: 'boss'; by: XmasWho | null }
   | { key: string; type: 'lottery'; winners: number; won: XmasTicketInfo | null }
   | { key: string; type: 'gift'; id: string }
+  /** 金のおすそわけが届いた（12-12 追加）*/
+  | { key: string; type: 'ggift'; id: string; from: XmasWho | null }
   /** 5 日ごとの AI レポートが届いた（F01 の REPORT・12-05 追加）*/
   | { key: string; type: 'report'; period: number; label: string };
 export interface XmasNotices {
@@ -1741,6 +1746,10 @@ export const submitXmasBoss = (answers: { qid: string; value: PartValue[]; timeM
   postEnded<XmasBossResult>(`/tree/xmas/boss/submit${xq()}`, qid ? { answers, qid } : { answers }, opts);
 export const fetchXmasGiftTargets = () => get<{ targets: { key: string; grade: string; nickname: string; full?: boolean }[] }>(`/tree/xmas/gift/targets${xq()}`);
 export const sendXmasGift = (to: string, note: number) => post<{ ok: boolean }>(`/tree/xmas/gift/send${xq()}`, { to, note });
+export const fetchXmasGoldTargets = () => get<{ targets: { key: string; grade: string; nickname: string; full?: boolean }[] }>(`/tree/xmas/goldgift/targets${xq()}`);
+/** id = 送る id（確認画面で作る・押し直しても同じ id なら金は 1 回分）*/
+export const sendXmasGold = (to: string, id: string) => post<{ ok: boolean; golds: number }>(`/tree/xmas/goldgift/send${xq()}`, { to, id });
+export const chooseXmasGold = (id: string, subject: XmasSubject) => post<{ ok: boolean; subject: XmasSubject }>(`/tree/xmas/goldgift/use${xq()}`, { id, subject });
 export const openXmasGift = (id: string) => post<{ item: XmasGiftItem }>(`/tree/xmas/gift/open${xq()}`, { id });
 export const sendXmasInvite = (to: string) => post<{ ok: boolean; sentToday: number; daily: number }>(`/tree/xmas/invite${xq()}`, { to });
 export const markXmasInvited = (token: string) => post<{ ok: boolean }>(`/tree/xmas/invited${xq()}`, { token });

@@ -89,7 +89,7 @@ export interface ToastItem {
   moreTrophies?: { subject: string; id: string }[];
 }
 
-export type XmasToastIcon = 'trophy' | 'star' | 'bell' | 'box' | 'door' | 'boss' | 'gift' | 'thread' | 'live' | 'ticket' | 'report';
+export type XmasToastIcon = 'trophy' | 'star' | 'bell' | 'box' | 'door' | 'boss' | 'gift' | 'thread' | 'live' | 'ticket' | 'report' | 'ggift';
 
 const GRADE_RANK: Record<ToastGrade, number> = { F: 0, P: 1, G: 2, S: 3, B: 4, Z: 6, E: 8 };
 /** 畳まずに最後に 1 件ずつ出す通知（LEVEL 30 → EVENT CLEAR!! → TICKET GET!）*/

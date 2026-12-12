@@ -182,13 +182,13 @@ function Phr({ text }: { text: string }) {
   );
 }
 
-/** R02 の 6 種 + F01 の REPORT（re = 第1〜3回・rl = 第4回）*/
-type Fx = 'ev' | 'se' | 'fi' | 'oo' | 'li' | 'pr' | 're' | 'rl' | 'pa';
+/** R02 の 6 種 + F01 の REPORT（re = 第1〜3回・rl = 第4回）+ 金のおすそわけ（gg・ボード G01）*/
+type Fx = 'ev' | 'se' | 'fi' | 'oo' | 'li' | 'pr' | 're' | 'rl' | 'pa' | 'gg';
 const fxOf = (t: ToastItem): Fx | null => {
   // PA = チケットの節目の PARTY（12-06 23:25 先生「トーストのアニメーションを豪華に」）
   if (isPartyToast(t)) return 'pa';
   if (t.kind === 'xmasTrophy') return t.grade === 'F' ? 'fi' : t.grade === 'Z' ? 'oo' : t.xmas?.stamp === 'SECRET' ? 'se' : 'ev';
-  if (t.kind === 'xmasNote') return t.xmas?.icon === 'ticket' ? 'pr' : t.xmas?.icon === 'star' && t.xmas.stamp === '100%' ? 'li' : null;
+  if (t.kind === 'xmasNote') return t.xmas?.icon === 'ticket' ? 'pr' : t.xmas?.icon === 'ggift' ? 'gg' : t.xmas?.icon === 'star' && t.xmas.stamp === '100%' ? 'li' : null;
   if (t.kind === 'xmasReport') return t.xmas?.stamp === '第4回' ? 'rl' : 're';
   return null;
 };
@@ -204,6 +204,8 @@ const FX: Record<Fx, { frame: string; body: string; glow: string; beamTop: numbe
   rl: { frame: 'linear-gradient(120deg,#FFF0B0 0%,#FFD86B 38%,#F2B83A 66%,#9FE6F2 100%)', body: 'linear-gradient(180deg,#0B2A4C,#040B1A)', glow: '0 0 12px rgba(255,216,107,.55)', beamTop: 34, beamBg: '#FFFFFF', beamSh: '0 0 8px #FFD86B,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,236,170,.45),#040B1A 72%)', sheen: 'rgba(216,250,255,.8)', flash: '#D8FAFF', timer: ['#55BDCE', '#FFD86B', '7s steps(14)'], sub: '#FFF0B0', pt: '#FFFFFF' },
   // PARTY: 金・珊瑚・水色の枠と強い光・点線は登場の終わりまで
   pa: { frame: 'linear-gradient(120deg,#FFF0B0 0%,#FFD86B 28%,#FF8A98 58%,#9FE6F2 100%)', body: 'linear-gradient(180deg,#123A66,#040B1A)', glow: '0 0 18px rgba(255,216,107,.7)', beamTop: 36, beamBg: '#FFFFFF', beamSh: '0 0 10px #FFD86B,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,236,170,.55),#040B1A 72%)', sheen: 'rgba(255,240,176,.9)', flash: '#FFF7D6', timer: ['#FFD86B', '#FF8A98', `${PARTY_TOAST_SECS - 1}s steps(${(PARTY_TOAST_SECS - 1) * 2})`], sub: '#FFF0B0', pt: '#FFFFFF' },
+  // 金のおすそわけ（ボード G01 の 3 の値のまま）
+  gg: { frame: 'linear-gradient(120deg,#FFD86B 0%,#FFF0B0 30%,#F2B83A 65%,#55BDCE 100%)', body: 'linear-gradient(180deg,#0B2A4C,#040B1A)', glow: '0 0 12px rgba(255,216,107,.45)', beamTop: 36, beamBg: '#FFFFFF', beamSh: '0 0 8px #FFD86B,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,216,107,.42),#040B1A 72%)', sheen: 'rgba(255,240,176,.8)', flash: '#FFF7D6', timer: ['#FFD86B', '#55BDCE', '7s steps(14)'], sub: '#C4DDEC', pt: '#FFFFFF' },
   pr: { frame: 'linear-gradient(120deg,#FFD86B 0%,#FFF0B0 30%,#F57AAF 65%,#55BDCE 100%)', body: 'linear-gradient(180deg,#0B2A4C,#040B1A)', glow: '0 0 12px rgba(255,216,107,.45)', beamTop: 36, beamBg: '#FFFFFF', beamSh: '0 0 8px #FFD86B,0 0 2px #FFFFFF', well: 'radial-gradient(circle,rgba(255,216,107,.42),#040B1A 72%)', sheen: 'rgba(255,240,176,.8)', flash: '#FFF7D6', timer: ['#FFD86B', '#F57AAF', '7s steps(14)'], sub: '#C4DDEC', pt: '#FFFFFF' },
 };
 /** 泡 [left, top, 小さい, 遅れ秒]（R02 の座標・通知の左上から）。右側の泡は通知の幅 w から */
@@ -214,6 +216,7 @@ const BUBS: Record<Fx, (w: number) => [number, number, boolean, number][]> = {
   oo: () => [[46, 14, false, 1.5]],
   li: () => [[24, 14, false, 2.25], [38, 10, true, 2.4], [52, 16, false, 2.55]],
   pr: () => [],
+  gg: () => [],
   pa: () => [[22, 14, false, 1.3], [36, 10, true, 1.45], [50, 18, false, 1.6], [30, 24, true, 1.9]],
   // 封筒が沈む間の泡（F01）
   re: () => [[30, 22, false, 0.8], [44, 16, true, 0.98], [38, 12, false, 1.36]],
@@ -272,7 +275,7 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
   const secs = sea != null ? SEA_SECS[sea]! : party ? PARTY_TOAST_SECS : null;
   const timer = f ? f.timer : secs != null ? ['#55BDCE', '#FFD86B', `${secs - 1}s steps(${Math.round((secs - 1) * 2)})`] : ['#55BDCE', '#FFD86B', ''];
   const report = fx === 're' || fx === 'rl';
-  const tap = item.xmas?.open === 'tickets' ? 'タップでチケット' : trophy ? 'タップで詳細' : report ? 'タップでレポート' : 'タップでツリー';
+  const tap = item.xmas?.open === 'tickets' ? 'タップでチケット' : fx === 'gg' ? 'タップで科目をえらぶ' : trophy ? 'タップで詳細' : report ? 'タップでレポート' : 'タップでツリー';
   const aria = `${item.head}。${item.main.replace(/\|/g, '')}。${item.sub ?? ''}。${tap}`;
   const Icon = x && x.icon !== 'trophy' && x.icon !== 'ticket' ? ICON[x.icon] : null;
   const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
@@ -315,6 +318,15 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
           <path fill="#FFD86B" d="M6 2h2v3H6z" />
         </svg>
       </span>
+    ) : fx === 'gg' ? (
+      <span className="tt-pop">
+        <svg viewBox="0 0 3 4" width="24" height="32" shapeRendering="crispEdges" aria-hidden="true" style={{ display: 'block', filter: 'drop-shadow(1px 0 0 #FFFFFF) drop-shadow(-1px 0 0 #FFFFFF) drop-shadow(0 1px 0 #FFFFFF) drop-shadow(0 -1px 0 #FFFFFF)' }}>
+          <path fill="#96A0AA" d="M1 0h1v1H1z" />
+          <path fill="#FFD86B" d="M0 1h3v3H0z" />
+          <path fill="#FFFFFF" fillOpacity=".75" d="M0 1h1v1H0z" />
+          <path fill="#B07A1E" d="M2 3h1v1H2z" />
+        </svg>
+      </span>
     ) : fx === 'oo' ? (
       <span className="xn-a xn-tilt">
         <TrophyIcon grade="Z" size={34} />
@@ -349,7 +361,7 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
               {icon}
             </span>
             <span className="tt-text" style={{ gap: 5 }}>
-              <span className="tt-arc tt-chrome tt-head" style={{ backgroundImage: oops ? TIN : fx === 're' ? AQUA : GOLD, fontSize: fx === 'pr' ? 8 : 7, lineHeight: 1 }}>
+              <span className="tt-arc tt-chrome tt-head" style={{ backgroundImage: oops ? TIN : fx === 're' ? AQUA : GOLD, fontSize: fx === 'pr' || fx === 'gg' ? 8 : 7, lineHeight: 1 }}>
                 {item.head}
               </span>
               {fx === 'se' ? (
@@ -446,6 +458,8 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
             </span>
           </>
         )}
+        {fx === 'gg' &&
+          SPARKS.map(([l, t, d], i) => <span key={`gs${i}`} className="xn-a xn-spark" aria-hidden="true" style={{ left: l, top: t, ...delay(d) }} />)}
         {fx === 'rl' &&
           REPORT_SPARKS.map(([l, t, d], i) => <span key={`rs${i}`} className="xn-a xn-spark" aria-hidden="true" style={{ left: l, top: t, ...delay(d) }} />)}
         {fx &&

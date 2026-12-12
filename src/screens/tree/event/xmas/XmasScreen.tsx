@@ -58,6 +58,8 @@ interface Props {
   onDoor?: () => void;
   /** パネルに足すもの（謎・ボス・贈り物・誘う・ふりかえり・先生用への入口）。各機能の画面が入れる */
   extras?: ReactNode;
+  /** 右上（拡大の上）の入口（金のおすそわけ・ボード G02）。あるときは拡大を 1 つ下へ */
+  corner?: ReactNode;
   /** 場面に重ねるもの（演出）*/
   overlay?: ReactNode;
   /** 最初から遊び方を開く（予告のノードから）*/
@@ -73,7 +75,7 @@ interface Props {
   onParty?: (n: number, demo?: boolean) => void;
 }
 
-export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, overlay, rulesFirst, decorate, onDecorated, peal, onSeaArrive, onParty }: Props) {
+export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox, onDoor, extras, corner, overlay, rulesFirst, decorate, onDecorated, peal, onSeaArrive, onParty }: Props) {
   const now = useEvNow();
   const ev = state.event!;
   const cfg = state.config;
@@ -446,7 +448,8 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
         </button>
       </div>
 
-      <button type="button" className="xm-box xm-zoom" onClick={() => setZoom((z) => !z)} aria-label={zoom ? '元の大きさに戻す' : '拡大する'} aria-pressed={zoom}>
+      {corner}
+      <button type="button" className={`xm-box xm-zoom${corner ? ' is-low' : ''}`} onClick={() => setZoom((z) => !z)} aria-label={zoom ? '元の大きさに戻す' : '拡大する'} aria-pressed={zoom}>
         <PxZoom zoomed={zoom} />
       </button>
 

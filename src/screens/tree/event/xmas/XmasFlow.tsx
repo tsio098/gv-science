@@ -19,6 +19,7 @@ import { XmasScreen } from './XmasScreen';
 import { XmasBoxScreen, XmasDoorScreen, puzzleEntry } from './XmasPuzzles';
 import { XmasBossScreen, bossEntry } from './XmasBoss';
 import { XmasGiftScreen, XmasInviteScreen, XmasThankYou, XmasWelcome, socialEntry } from './XmasSocial';
+import { GoldGiftButton, XmasGoldGiftScreen, XmasGoldRecvScreen } from './XmasGoldGift';
 import { XmasCeremonyScreen, XmasLiveScreen, XmasRecapScreen, ceremonyEntry } from './XmasCeremony';
 import type { XmasSub, XmasSubProps } from './xmasTypes';
 import '../../../../styles/tree-xmas.css';
@@ -332,6 +333,8 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
       recap: XmasRecapScreen,
       ceremony: XmasCeremonyScreen,
       live: XmasLiveScreen,
+      goldgift: XmasGoldGiftScreen,
+      goldrecv: XmasGoldRecvScreen,
     }[stage.sub];
     // 各画面は hooks を使うので要素として描く（関数として呼ばない）
     return <S {...sp} />;
@@ -365,6 +368,7 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
       }}
       onDoor={() => open('door')}
       extras={entries}
+      corner={state.goldGift && state.event.phase === 'open' && !state.staff ? <GoldGiftButton state={state} open={open} /> : null}
       rulesFirst={initialSub == null && state.event.phase === 'soon'}
       decorate={decorate}
       onDecorated={() => setDecorate(null)}

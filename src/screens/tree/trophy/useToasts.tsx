@@ -100,7 +100,7 @@ export function xmasToastSeqFor(t: ToastItem): XmasNote[] | null {
   if (isPartyToast(t)) return XT.toastParty;
   if (t.kind === 'xmasNote') {
     const i = t.xmas?.icon;
-    return i === 'ticket' ? XT.toastPresent : i === 'star' && t.xmas?.stamp === '100%' ? XT.toastFull : i === 'boss' ? XT.bossNotice : i === 'thread' ? XT.toastThread : i === 'star' ? msSeq(t) : null;
+    return i === 'ticket' || i === 'ggift' ? XT.toastPresent : i === 'star' && t.xmas?.stamp === '100%' ? XT.toastFull : i === 'boss' ? XT.bossNotice : i === 'thread' ? XT.toastThread : i === 'star' ? msSeq(t) : null;
   }
   return null;
 }

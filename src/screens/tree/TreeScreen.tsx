@@ -455,6 +455,7 @@ export function TreeScreen(props: Props) {
             {showEvent && (
               <EventNode
                 state={props.seasonEvent!}
+                subject={manifest.subject}
                 x={evX}
                 y={evY}
                 onOpen={() => {

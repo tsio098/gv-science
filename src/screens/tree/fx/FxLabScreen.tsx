@@ -226,6 +226,10 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
       label: 'クリスマス 箱が届いた・光の糸・ライブを見逃した',
       items: () => [xmasNoticeToast({ key: 'xmas_gift:lab', type: 'gift', id: 'lab' })!, xmasNoticeToast({ key: 'xmas_thread:1', type: 'thread' })!, xmasNoticeToast({ key: 'xmas_live_missed:1', type: 'live_missed' })!],
     },
+    {
+      label: 'クリスマス 金のおすそわけが届いた（G01）',
+      items: () => [xmasNoticeToast({ key: 'xmas_ggift:lab', type: 'ggift', id: 'lab', from: { grade: '高3', nickname: 'ガザミ' } })!],
+    },
   ];
 
   /** 確認用: 既読（/tree/events/seen・トロフィー）を送らない・キーを毎回変える */

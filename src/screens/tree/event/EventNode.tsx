@@ -51,18 +51,20 @@ export function eventNodeState(s: SeasonEventState): EventNodeState | null {
 
 interface Props {
   state: SeasonEventState;
+  /** いま開いている科目のツリー（クリスマスの金のおすそわけのしるし・12-12）*/
+  subject?: string;
   /** ツリーの座標（ノードの左上）*/
   x: number;
   y: number;
   onOpen: () => void;
 }
 
-export function EventNode({ state, x, y, onOpen }: Props) {
+export function EventNode({ state, subject, x, y, onOpen }: Props) {
   const now = useEvNow();
   const st = eventNodeState(state);
   if (!st || !state.event) return null;
   if (isBottleEvent(state)) return <BottleNode state={state} st={st} x={x} y={y} onOpen={onOpen} />;
-  if (isXmasEvent(state)) return <XmasNode state={state} st={st} x={x} y={y} onOpen={onOpen} />;
+  if (isXmasEvent(state)) return <XmasNode state={state} st={st} subject={subject} x={x} y={y} onOpen={onOpen} />;
   const ev = state.event;
   const a = EV_ASSET(ev.kind);
   const c = evColor(ev.kind);
@@ -207,13 +209,15 @@ function XmasStar({ size, dim }: { size: number; dim?: boolean }) {
  * クリスマスのノード（ボード T01・72×72）: 予告 = 灰色の星と開始日（押すと遊び方）/ 開催中 = 金の縁と光の筋（今日まだのとき右上に赤い「!」）/
  * 終了（12/24 0:00〜12/25）= 頂上の星の絵。下にロゴ「LET THERE BE / LIGHT」と「あと n 日」
  */
-function XmasNode({ state, st, x, y, onOpen }: Props & { st: EventNodeState }) {
+function XmasNode({ state, st, subject, x, y, onOpen }: Props & { st: EventNodeState }) {
   const now = useEvNow();
   const ev = state.event!;
   const soon = st === 'soon';
   const done = st === 'done';
   const label = soon ? `${evMd(ev.startAt)} から` : done ? '完成' : evLeftText(ev.endAt, now);
-  const aria = soon ? `LET THERE BE LIGHT（${evMd(ev.startAt)} から）の遊び方を開く` : `LET THERE BE LIGHT（${done ? '完成したツリー' : `${st === 'todo' ? '今日まだ挑戦していません・' : ''}${evLeftText(ev.endAt, now)}`}）を開く`;
+  // 金のおすそわけで選んだ科目のツリーなら、解き始めるまで左上に金のしるし（ボード G01 の 3・12-12）
+  const goldPass = !soon && !done && !!subject && state.xmas?.goldPass === subject;
+  const aria = soon ? `LET THERE BE LIGHT（${evMd(ev.startAt)} から）の遊び方を開く` : `LET THERE BE LIGHT（${done ? '完成したツリー' : `${st === 'todo' ? '今日まだ挑戦していません・' : ''}${goldPass ? '金のおすそわけ: 次の 1 回は 80% 以上で金・' : ''}${evLeftText(ev.endAt, now)}`}）を開く`;
   const rays = 'repeating-conic-gradient(from 0deg,rgba(255,226,140,.25) 0deg 10deg,rgba(255,226,140,0) 10deg 30deg)';
   // A07-8: 押すとへこんで戻り（0.3 秒）、ツリーの「ピッ」→ 開く。続けて押しても 1 回だけ
   const [press, setPress] = useState(0);
@@ -240,6 +244,16 @@ function XmasNode({ state, st, x, y, onOpen }: Props & { st: EventNodeState }) {
             <XmasStar size={soon ? 30 : 40} dim={soon} />
           )}
           {soon && <span className="ev-arc" style={{ position: 'absolute', bottom: 6, fontSize: 6, color: '#EAF6FF' }}>{evMd(ev.startAt)}</span>}
+          {goldPass && (
+            <span className="ev-xm-gold" aria-hidden="true">
+              <svg viewBox="0 0 3 4" width="12" height="16" shapeRendering="crispEdges" style={{ display: 'block', filter: 'drop-shadow(0 0 4px rgba(255,216,107,.9))' }}>
+                <path fill="#96A0AA" d="M1 0h1v1H1z" />
+                <path fill="#FFD86B" d="M0 1h3v3H0z" />
+                <path fill="#FFFFFF" fillOpacity=".75" d="M0 1h1v1H0z" />
+                <path fill="#B07A1E" d="M2 3h1v1H2z" />
+              </svg>
+            </span>
+          )}
           {st === 'todo' && (
             <span className="ev-xm-bang" aria-hidden="true">
               <span className="ev-arc">!</span>

@@ -1160,6 +1160,12 @@ div.ev-node {
   height: 112px;
   margin: -56px 0 0 -56px;
 }
+/* 金のおすそわけで選んだ科目（解き始めるまで・12-12）*/
+.ev-xm-gold {
+  position: absolute;
+  left: 5px;
+  top: 4px;
+}
 .ev-xm-bang {
   position: absolute;
   right: 3px;

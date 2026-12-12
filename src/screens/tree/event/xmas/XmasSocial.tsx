@@ -560,14 +560,17 @@ function SocialEntry({
 }
 
 /* ── 共通: 見出し・相手の一覧 ── */
-function Head({
+export function Head({
   en,
   ja,
   onBack,
+  color = "#FF8A98",
 }: {
   en: string;
   ja: string;
   onBack: () => void;
+  /** 英字の色（金のおすそわけは金）*/
+  color?: string;
 }) {
   return (
     <div className="xm-page-head">
@@ -580,7 +583,7 @@ function Head({
         <PxBack />
       </button>
       <span style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-        <span className="xm-arc" style={{ fontSize: 8, color: "#FF8A98" }}>
+        <span className="xm-arc" style={{ fontSize: 8, color }}>
           {en}
         </span>
         <span className="xm-dot" style={{ fontSize: 18 }}>
@@ -592,24 +595,25 @@ function Head({
 }
 
 type Target = { key: string; grade: string; nickname: string; full?: boolean };
-function useTargets() {
+/** 相手の一覧（fetcher = 贈り物・誘う / 金のおすそわけ）*/
+export function useTargets(fetcher: () => Promise<{ targets: Target[] }> = fetchXmasGiftTargets) {
   const [list, setList] = useState<Target[] | null>(null);
   const [err, setErr] = useState(false);
   const [n, setN] = useState(0);
   useEffect(() => {
     let alive = true;
     setErr(false);
-    fetchXmasGiftTargets()
+    fetcher()
       .then((r) => alive && setList(r.targets ?? []))
       .catch(() => alive && setErr(true));
     return () => {
       alive = false;
     };
-  }, [n]);
+  }, [n, fetcher]);
   return { list, err, retry: () => setN((x) => x + 1) };
 }
 
-function TargetPicker({
+export function TargetPicker({
   list,
   err,
   retry,
@@ -625,7 +629,7 @@ function TargetPicker({
   pick: string | null;
   onPick: (k: string) => void;
   done?: Set<string>;
-  /** 箱を 3 個受け取った人を灰色に（シークレットサンタだけ・12-07 先生）*/
+  /** 箱を 3 個受け取った人を灰色に（シークレットサンタ・12-07 先生／金のおすそわけ = 使っていないおすそわけを持っている人）*/
   showFull?: boolean;
   fullNow?: string[];
 }) {

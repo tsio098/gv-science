@@ -350,6 +350,9 @@ export function xmasNoticeToast(n: XmasNoticeItem): ToastItem | null {
       return base('thread', 'THREAD', '光の糸が|つながった', n.who ? `${who(n.who)} · ${n.side === 'invited' ? '誘ってくれた人' : '初めて挑戦した'}` : '友達を誘う');
     case 'gift':
       return base('gift', 'PRESENT', 'だれかから|プレゼントの箱が|届いた', 'シークレットサンタ', 'gift');
+    case 'ggift':
+      // 金のおすそわけ（ボード G01 の 3・12-12）: タップで科目をえらぶ画面
+      return base('ggift', 'GOLD GIFT', `${xmasWho(n.from)} から|金のおすそわけが|届いた`, '1 回だけ 80% で金', 'goldrecv', '80%');
     case 'report':
       // F01: 第1〜3回は「5 日間の」・第4回（12/20〜12/23 の 4 日間）は「最後の」。タップでふりかえりのその回
       return {

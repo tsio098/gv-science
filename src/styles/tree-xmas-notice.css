@@ -68,6 +68,13 @@
   color: #ffffff;
   box-shadow: 3px 3px 0 #7a0c24, 0 0 12px rgba(255, 90, 110, 0.7);
 }
+/* 金のおすそわけ（ボード G01 の 3）: 金の札「80%」・いつもの 1.14 秒 */
+.xn-stamp.is-gg {
+  right: 30px;
+  top: -12px;
+  font-size: 9px;
+  box-shadow: 3px 3px 0 #7a4a00, 0 0 12px rgba(255, 216, 107, 0.7);
+}
 .tt-toast.is-ev .xn-stamp.is-se { animation-delay: 1.65s; }
 .tt-toast.is-ev .xn-stamp.is-li { animation-delay: 2.12s; }
 .tt-toast.is-ev .xn-stamp.is-pr { animation-delay: 3.62s; }
