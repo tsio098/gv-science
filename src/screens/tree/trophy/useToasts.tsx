@@ -247,6 +247,26 @@ export function useToasts({
     startWin(item);
   }, [startWin]);
 
+  /**
+   * ライブ（12-15）: キューを待たずにいま出す。ふつうに選んだときと同じ扱い（既読・onShown・タップの行き先）。
+   * also = 同じ通知の別のキー（科目ごとの x_live）。キューから外して二度と出さない。表示中の通知は畳まずキューの先頭へ戻す
+   */
+  const showNow = useCallback((item: ToastItem, also: string[] = []) => {
+    if (shown.current.has(item.key)) return; // ライブをもう一度開いても同じ通知は出さない
+    const keys = [item.key, ...also];
+    const back = cur && !closing.current && !cur.item.replay ? cur.consumed : [];
+    if (closing.current) window.clearTimeout(closing.current);
+    closing.current = 0;
+    for (const t of back) shown.current.delete(t.key);
+    for (const k of keys) shown.current.add(k);
+    setQueue((q) => mergeToasts(back, q, shown.current).filter((t) => !keys.includes(t.key)));
+    setOut(false);
+    setCur({ item, more: 0, peek: null, consumed: [item], rest: [], n: ++seq.current });
+    cb.current.onShown?.([item]);
+    playToastSfx(item, toastSpeed());
+    startWin(item);
+  }, [cur, startWin]);
+
   const tap = useCallback(() => {
     if (!cur || out) return;
     if (cur.item.replay) {
@@ -285,5 +305,5 @@ export function useToasts({
     </>
   ) : toast;
 
-  return { layer, push, replay };
+  return { layer, push, replay, showNow };
 }

@@ -30,6 +30,8 @@ interface Props {
   initialSub?: XmasSub | null;
   onBack: () => void;
   pushToasts: (items: ToastItem[]) => void;
+  /** キューを待たずにいま出す（TreeRoot の toasts.showNow・既読もそこで）*/
+  showToastNow?: (item: ToastItem, also?: string[]) => void;
   /** 問題を解いている間（通知を止める）*/
   onSolving: (on: boolean) => void;
   subjectName: (s: string) => string;
@@ -55,7 +57,7 @@ const welcomeSeen = () => {
   }
 };
 
-export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjectName, onReport }: Props) {
+export function XmasFlow({ me, initialSub, onBack, pushToasts, showToastNow, onSolving, subjectName, onReport }: Props) {
   const [state, setState] = useState<XmasState | null>(null);
   const [loadErr, setLoadErr] = useState(false);
   const [stage, setStage] = useState<Stage>(initialSub ? { kind: 'sub', sub: initialSub } : { kind: 'tree' });
@@ -237,7 +239,11 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     setStage({ kind: 'tree' });
     void reload();
   };
-  const open = (sub: XmasSub) => setStage({ kind: 'sub', sub });
+  const open = (sub: XmasSub) => {
+    // 23:00 の数え（CeremonyEntry）から入ったライブも「自動で出した」に数える（戻ったときにもう一度自動で開かない・12-15 Codex）
+    if (sub === 'live') autoOpened.current.add('live');
+    setStage({ kind: 'sub', sub });
+  };
 
   if (!state) {
     return (
@@ -322,7 +328,7 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, onSolving, subjec
     );
   }
 
-  const sp: XmasSubProps = { state, me, reload, onClose: toTree, open, pushToasts, setSolving: onSolving, subjectName, onReport };
+  const sp: XmasSubProps = { state, me, reload, onClose: toTree, open, pushToasts, showToastNow, setSolving: onSolving, subjectName, onReport };
   if (stage.kind === 'sub') {
     const S = {
       box: XmasBoxScreen,

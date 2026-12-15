@@ -5,7 +5,7 @@
  *     贈り主をまだ見ていない子（state.reveal）には 12/24 中に贈り主の場面だけ（ceremony が false のとき）。見た箱は markXmasSeen({ reveal })
  *     state.days が無い（古い Proxy）ときは飾った順を 19 段に等分して灯し、その日の数は出さない
  *   ふりかえり: 成績推移・苦手（科目のタブ・typesBySubject が無ければ種類は全体）・全体の正答率（自分の解答だけ・GET /tree/xmas/recap）。カードを画像で保存（PlayShot と同じ modern-screenshot）。「伸び」は出さない
- *   ライブ: 12/23 23:00〜24:00 に開いている人の画面で同じ演出（ボード A05 の座標・秒数のまま・約 10 秒）。時刻はサーバー（state.event.now）。
+ *   ライブ: 12/23 23:00〜24:00 に開いている人の画面で同じ演出（ボード A05b・約 16 秒・中身は XmasLive.tsx）。時刻はサーバー（state.event.now）。
  *     予告（TONIGHT）は 12/23 5:00 から。22:55〜23:00 に E01 を開いている人は入口の行が数え、23:00 ちょうどに始める（問い合わせない）。
  *     始まったら /tree/xmas を 1 回取り直す（22:55〜23:00 に開いていた人も「ライブを見た」に記録されるように）
  * 動きは transform / opacity だけ。アニメーションが動かない端末でも最後の状態（灯った・着いた）が見える
@@ -40,6 +40,7 @@ import {
 } from "./XmasParts";
 import { dayStep, lightingStep, pctOf, trendXY } from "./xmasRecapMath";
 import { XMAS_SEQ, xmasSfx } from "./xmasSfx";
+import { LiveBack, LiveFront, LiveStage, loadLive } from "./XmasLive";
 import * as SEQ from "./xmasSeqData";
 import type { XmasEntry, XmasSub, XmasSubProps } from "./xmasTypes";
 import { ReportCard, ReportWaiting } from "./XmasReport";
@@ -87,6 +88,8 @@ function useServerNow(state: XmasState, tick = 1000) {
 /* ── E01 の入口（今夜のライブ・ふりかえり）── */
 export const ceremonyEntry: XmasEntry = (p) => <CeremonyEntry {...p} />;
 
+/** 23:00 の数えでライブへ入ったか（画面を作り直しても 1 回だけ・12-15 Codex）*/
+let liveAutoFired = false;
 function CeremonyEntry({
   state,
   open,
@@ -96,13 +99,13 @@ function CeremonyEntry({
 }) {
   const now = useServerNow(state);
   const live = state.live;
-  const fired = useRef(false);
   const before = live ? live.from - now : Infinity;
   // 22:55〜23:00 に開いている人: 23:00 ちょうどにライブへ（1 回だけ）
   useEffect(() => {
-    if (!live || fired.current || state.event?.phase !== "open") return;
-    if (before <= 0 && now < live.until && before > -5000) {
-      fired.current = true;
+    if (!live || liveAutoFired || state.event?.phase !== "open") return;
+    // もう見た（始まりの取り直しで here）子は、5 秒以内に戻っても開き直さない（12-15 Codex）
+    if (before <= 0 && now < live.until && before > -5000 && !live.here) {
+      liveAutoFired = true;
       open("live");
     }
   }, [before, now, live, open, state.event?.phase]);
@@ -183,11 +186,17 @@ function SceneLayer({
   step,
   steps,
   children,
+  back,
+  whole = false,
 }: {
   state: XmasState;
   step: number;
   steps: number;
   children?: ReactNode;
+  /** 場面の絵のすぐ上・飾りの下（ライブの奥の層）*/
+  back?: ReactNode;
+  /** 場面を下まで出して画面の高さにも合わせる（ライブ: 下のウミガメ・カニまで見せる）*/
+  whole?: boolean;
 }) {
   const full = state.config?.full ?? 400;
   const lights = decodeXmasTree(state.tree?.tree ?? "", full);
@@ -198,11 +207,14 @@ function SceneLayer({
   let bub = 0;
   const vw =
     typeof window === "undefined" ? 390 : Math.min(window.innerWidth, 600);
-  const scale = vw / 1074;
+  // whole: 上下の帯（ロゴ・ボタン）の分を残して画面の高さにも収める
+  const scale = whole
+    ? Math.min(vw / 1074, Math.max(240, (typeof window === "undefined" ? 844 : window.innerHeight) - 200) / 1704)
+    : vw / 1074;
   return (
     <div
       className="xmc-scene-wrap"
-      style={{ width: vw, height: Math.round(1704 * scale * 0.62) }}
+      style={{ width: whole ? Math.round(1074 * scale) : vw, height: Math.round(1704 * scale * (whole ? 1 : 0.62)) }}
     >
       <div className="xmc-scene" style={{ transform: `scale(${scale})` }}>
         <img
@@ -218,6 +230,7 @@ function SceneLayer({
           }}
           draggable={false}
         />
+        {back}
         {smalls.map((c, i) => {
           const on = lightingStep(i, smalls.length, steps) <= step;
           const col = xmasColor(c);
@@ -1365,35 +1378,32 @@ export function XmasRecapScreen({ state, onClose }: XmasSubProps) {
   );
 }
 
-/* ── ライブ（A05）── */
-/** 泡の尾 12 粒（ボード A05 の renderVals のまま）*/
-const keyRand = (i: number) => {
-  const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453;
-  return v - Math.floor(v);
-};
-const TRAIL = Array.from({ length: 12 }, (_, i) => ({
-  left: 330 - i * 18 + Math.floor(keyRand(i) * 10),
-  top: -20 + i * 18 + Math.floor(keyRand(i + 30) * 10),
-  size: i % 3 ? 5 : 8,
-  delay: `${(i * 0.32).toFixed(2)}s`,
-}));
-
-export function XmasLiveScreen({ state, reload, onClose }: XmasSubProps) {
+/* ── ライブ（A05b・12-15 先生）── */
+export function XmasLiveScreen({ state, reload, onClose, pushToasts, showToastNow }: XmasSubProps) {
   const now = useServerNow(state, 250);
   const from = state.live?.from ?? 0;
   const until = state.live?.until ?? 0;
   const [t0, setT0] = useState<number | null>(null);
-  // 23:00 より前に開いた（入口の数え）ときは 23:00 ちょうどに始める・後なら開いたときに始める。
-  // 始まったら 1 回だけ取り直す（22:55〜23:00 に開いた人は、この読み込みで「ライブを見た」になる）
+  // 場面の画像を読み終えてから始める（読めなかったら絵なしで始める＝記録の取り直し・トーストは止めない）
+  const [ready, setReady] = useState<boolean | null>(null);
   useEffect(() => {
-    if (t0 != null || now < from) return;
+    let off = false;
+    void loadLive().then((r) => !off && setReady(r));
+    return () => void (off = true);
+  }, []);
+  // 23:00 より前に開いた（入口の数え）ときは 23:00 ちょうどに始める・後なら開いたときに始める。
+  // 始まったら 1 回だけ取り直す（22:55〜23:00 に開いた人は、この読み込みで「ライブを見た」＝ミニチケットになる）
+  useEffect(() => {
+    if (t0 != null || now < from || ready == null) return;
     setT0(Date.now());
-    xmasSfx(XMAS_SEQ.live);
     void reload();
-  }, [now, from, t0, reload]);
+  }, [now, from, t0, ready, reload]);
+  const st = useRef(state);
+  st.current = state;
   const sec = t0 == null ? -1 : (Date.now() - t0) / 1000;
   const words = sec >= 5.4;
   const over = until > 0 && now >= until;
+  const on = t0 != null && !!ready;
   return (
     <div className="xm-root xmc-root">
       <div className="xmc-light-page">
@@ -1401,30 +1411,11 @@ export function XmasLiveScreen({ state, reload, onClose }: XmasSubProps) {
           <XmasLogo size="head" />
           <LiveChip style={{ marginLeft: "auto" }} />
         </div>
-        <SceneLayer state={state} step={DAYS} steps={DAYS}>
-          {/* ボードの電話（390×844・場面を 0.5 倍・-74/-130 ずらし）の座標のまま、場面の上に 2 倍で重ねる */}
-          {t0 != null && (
-            <div className="xmf-live" aria-hidden="true">
-              <span className="xmf-pillar" />
-              <span className="xmf-wave" />
-              <span className="xmf-wave2" />
-              {TRAIL.map((t, i) => (
-                <span
-                  key={i}
-                  className="xmf-tr"
-                  style={{
-                    left: t.left,
-                    top: t.top,
-                    width: t.size,
-                    height: t.size,
-                    animationDelay: t.delay,
-                  }}
-                />
-              ))}
-              <SleighArt />
-            </div>
-          )}
+        <SceneLayer state={state} step={DAYS} steps={DAYS} whole back={on ? <LiveBack /> : null}>
+          {on && <LiveFront />}
         </SceneLayer>
+        {/* ミニチケットは記録できた子だけ（先生・取り直しに失敗した子は投げない）*/}
+        <LiveStage run={t0 != null} mini={() => !st.current.staff && !!st.current.live?.here} pushToasts={pushToasts} showNow={showToastNow} />
         <div
           className="xmc-foot"
           style={{ flexDirection: "column", alignItems: "stretch", gap: 12 }}
@@ -1444,98 +1435,6 @@ export function XmasLiveScreen({ state, reload, onClose }: XmasSubProps) {
           >
             <span className="xm-dot">ツリーへ</span>
           </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** イルカ 2 頭のそりに乗ったサンタ（ボード A05 の .fly のまま・サンタは character.png・そりとイルカはドットの SVG）。基底の位置＝着いた後 */
-const SLED_RED =
-  "M33 3h4v1H33zM32 4h6v1H32zM2 5h31v1H2zM37 5h2v1H37zM2 6h31v1H2zM37 6h2v1H37zM37 7h2v1H37zM2 8h30v1H2zM37 8h2v1H37zM4 9h28v1H4zM33 9h5v1H33zM6 10h26v1H6zM33 10h4v1H33zM8 11h24v1H8z";
-const SLED_GOLD =
-  "M2 4h30v1H2zM39 11h1v1H39zM7 12h1v1H7zM18 12h1v1H18zM28 12h1v1H28zM39 12h1v1H39zM7 13h1v1H7zM18 13h1v1H18zM28 13h1v1H28zM38 13h1v1H38zM7 14h1v1H7zM18 14h1v1H18zM28 14h1v1H28zM37 14h1v1H37zM0 15h37v1H0z";
-const SLED_INK =
-  "M33 2h4v1H33zM2 3h31v1H2zM37 3h1v1H37zM1 4h1v1H1zM38 4h1v1H38zM1 5h1v1H1zM33 5h4v1H33zM39 5h1v1H39zM1 6h1v1H1zM33 6h1v1H33zM36 6h1v1H36zM39 6h1v1H39zM1 7h1v1H1zM32 7h1v1H32zM36 7h1v1H36zM39 7h1v1H39zM1 8h1v1H1zM32 8h5v1H32zM39 8h1v1H39zM2 9h2v1H2zM32 9h1v1H32zM38 9h1v1H38zM4 10h2v1H4zM32 10h1v1H32zM37 10h1v1H37zM39 10h1v1H39zM6 11h2v1H6zM32 11h5v1H32zM38 11h1v1H38zM40 11h1v1H40zM6 12h1v1H6zM8 12h10v1H8zM19 12h9v1H19zM29 12h3v1H29zM38 12h1v1H38zM40 12h1v1H40zM6 13h1v1H6zM8 13h1v1H8zM17 13h1v1H17zM19 13h1v1H19zM27 13h1v1H27zM29 13h1v1H29zM37 13h1v1H37zM39 13h1v1H39zM0 14h7v1H0zM8 14h10v1H8zM19 14h9v1H19zM29 14h8v1H29zM38 14h1v1H38zM37 15h1v1H37zM0 16h37v1H0z";
-const DOL_BODY =
-  "M12 1h1v1H12zM11 2h3v1H11zM1 3h1v1H1zM10 3h5v1H10zM1 4h1v1H1zM6 4h15v1H6zM2 5h1v1H2zM4 5h15v1H4zM20 5h2v1H20zM2 6h24v1H2zM2 7h2v1H2zM1 8h1v1H1zM1 9h1v1H1z";
-const DOL_BELLY = "M5 7h20v1H5zM6 8h15v1H6zM13 9h1v1H13z";
-const DOL_INK =
-  "M12 0h1v1H12zM11 1h1v1H11zM13 1h1v1H13zM1 2h1v1H1zM10 2h1v1H10zM14 2h1v1H14zM0 3h1v1H0zM2 3h1v1H2zM6 3h4v1H6zM15 3h6v1H15zM0 4h1v1H0zM2 4h1v1H2zM4 4h2v1H4zM21 4h1v1H21zM1 5h1v1H1zM3 5h1v1H3zM22 5h4v1H22zM1 6h1v1H1zM26 6h1v1H26zM1 7h1v1H1zM4 7h1v1H4zM25 7h1v1H25zM0 8h1v1H0zM2 8h2v1H2zM5 8h1v1H5zM21 8h4v1H21zM0 9h1v1H0zM2 9h1v1H2zM6 9h7v1H6zM14 9h7v1H14zM1 10h1v1H1zM13 10h1v1H13z";
-function SleighArt() {
-  return (
-    <div className="xmf-fly" role="img" aria-label="イルカのそりに乗ったサンタ">
-      <div style={{ position: "absolute", inset: 0, transform: "scaleX(-1)" }}>
-        <div className="xmf-bv">
-          <svg
-            viewBox="0 0 220 60"
-            width="220"
-            height="60"
-            style={{
-              position: "absolute",
-              left: 0,
-              top: 30,
-              overflow: "visible",
-            }}
-            aria-hidden="true"
-          >
-            <path
-              d="M78 52 L134 34 M78 54 L160 64"
-              stroke="#FFD86B"
-              strokeWidth="2"
-              fill="none"
-            />
-          </svg>
-          <img
-            className="xm-pix"
-            src={`${XMAS_ASSET}character.png`}
-            alt=""
-            style={{
-              position: "absolute",
-              left: -14,
-              top: -8,
-              width: 116,
-              height: 108,
-              filter: "drop-shadow(0 0 10px rgba(255,236,170,.5))",
-            }}
-          />
-          <svg
-            viewBox="0 0 42 18"
-            width="84"
-            height="36"
-            shapeRendering="crispEdges"
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              left: 0,
-              top: 70,
-              filter: "drop-shadow(0 0 6px rgba(255,59,83,.5))",
-            }}
-          >
-            <path fill="#FF3B53" d={SLED_RED} />
-            <path fill="#FFD86B" d={SLED_GOLD} />
-            <path fill="#6A0414" d="M2 7h30v1H2z" />
-            <path fill="#0A1634" d={SLED_INK} />
-          </svg>
-          {[
-            [132, 44],
-            [158, 76],
-          ].map(([x, y]) => (
-            <svg
-              key={x}
-              viewBox="0 0 27 12"
-              width="54"
-              height="24"
-              shapeRendering="crispEdges"
-              aria-hidden="true"
-              style={{ position: "absolute", left: x, top: y }}
-            >
-              <path fill="#6FA8D6" d={DOL_BODY} />
-              <path fill="#CFE6F5" d={DOL_BELLY} />
-              <path fill="#02101E" d="M19 5h1v1H19z" />
-              <path fill="#0A1634" d={DOL_INK} />
-            </svg>
-          ))}
         </div>
       </div>
     </div>

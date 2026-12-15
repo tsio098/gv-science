@@ -387,8 +387,9 @@ export const startTreeSession = (subject: string, field: string, qtype: PlayKind
  * c=6 = クリスマス「LET THERE BE LIGHT」に対応した LIFF（2026-12-03）。付けないと Proxy はクリスマスのトロフィー・ノード・バナー・
  * 抽選のチケットを返さない（古い LIFF が描けずに壊れないように・Proxy src/trophies.js xmasClient）。Proxy を先に出すこと
  */
-/** c=7 = 警告のお知らせ（look: 'warn'・赤い札とオーナメント）を描ける（2026-12-12・Proxy warnClient）*/
-const C2 = 'c=7';
+/** c=7 = 警告のお知らせ（look: 'warn'・赤い札とオーナメント）を描ける（2026-12-12・Proxy warnClient）
+ * c=8 = ライブのミニチケット（event_tickets の subject 'live'・variant 10・通知 xmas_mini:1）を描ける（2026-12-15・Proxy miniClient）*/
+const C2 = 'c=8';
 /**
  * 先生用アカウントの日付の確認（季節イベント・2026-10-20）: LIFF の URL に ?evnow=2026-10-22T09:00+09:00（%2B09:00 でも可）を付けて開くと、
  * イベントの API に now= を付ける（Proxy は先生のときだけ使い、生徒は無視する）。evnow= を空にすると消す。
@@ -1636,6 +1637,8 @@ export type XmasNoticeItem =
   | { key: string; type: 'bells' | 'box' | 'door' | 'full' | 'tower'; /** full: 満点の個数（12-05 追加・古い Proxy は無い）*/ full?: number }
   /** seen = 見た人数（12-04 追加）*/
   | { key: string; type: 'live_missed'; seen?: number }
+  /** ライブのミニチケット（ライブ中に解いていて画面を見なかった子・?c=8）*/
+  | { key: string; type: 'mini' }
   /** 光の糸（A06-8）: who = 相手・side = 自分が誘った側か誘われた側か（12-04 追加・古い Proxy は無い）*/
   | { key: string; type: 'thread'; who?: XmasWho | null; side?: 'inviter' | 'invited' }
   | { key: string; type: 'boss'; by: XmasWho | null }

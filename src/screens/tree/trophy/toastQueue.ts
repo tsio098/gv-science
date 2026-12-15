@@ -91,9 +91,11 @@ export interface ToastItem {
   xmas?: { icon: XmasToastIcon; stamp?: string; open?: string | null; seenKey?: string };
   /** 一緒に既読にするトロフィー（EVENT CLEAR!! を科目ごとにまとめた分・ボトル）*/
   moreTrophies?: { subject: string; id: string }[];
+  /** 表示の長さ（ミリ秒）を決め打ちする（ライブの隠しトロフィー＝ボード A05b の 10.6〜13.0 秒）。無ければ toastMs の決まり */
+  ms?: number;
 }
 
-export type XmasToastIcon = 'trophy' | 'star' | 'bell' | 'box' | 'door' | 'boss' | 'gift' | 'thread' | 'live' | 'ticket' | 'report' | 'ggift';
+export type XmasToastIcon = 'trophy' | 'star' | 'bell' | 'box' | 'door' | 'boss' | 'gift' | 'thread' | 'live' | 'ticket' | 'report' | 'ggift' | 'mini';
 
 const GRADE_RANK: Record<ToastGrade, number> = { F: 0, P: 1, G: 2, S: 3, B: 4, Z: 6, E: 8 };
 /** 畳まずに最後に 1 件ずつ出す通知（LEVEL 30 → EVENT CLEAR!! → TICKET GET!）*/
@@ -170,7 +172,8 @@ export const isPartyToast = (t: Pick<ToastItem, 'kind' | 'key'>) => t.kind === '
 
 /** 表示の長さ（ミリ秒）*/
 export const toastMs = (t: ToastItem) =>
-  seaToastN(t) != null ? SEA_SECS[seaToastN(t)!]! * 1000 - 320
+  t.ms != null ? t.ms
+  : seaToastN(t) != null ? SEA_SECS[seaToastN(t)!]! * 1000 - 320
   : isPartyToast(t) ? PARTY_TOAST_SECS * 1000 - 320
   : (t.kind === 'trophy' || t.kind === 'xmasTrophy') && t.grade === 'F' ? 7000
     : t.kind === 'xmasReport' ? 7000

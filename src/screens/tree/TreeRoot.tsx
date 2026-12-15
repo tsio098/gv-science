@@ -354,7 +354,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
       dropTrophyMemo();
     }
     // LV.30 / LV.50 チケット・イベントのチケットが出た → ヘッダーのチケットの枚数を取り直す（一覧の「LV.50 チケットを見る」も）
-    if (items.some((t) => t.kind === 'level30' || t.kind === 'level50' || t.kind === 'evTicket' || t.xmas?.icon === 'ticket')) {
+    if (items.some((t) => t.kind === 'level30' || t.kind === 'level50' || t.kind === 'evTicket' || t.xmas?.icon === 'ticket' || t.xmas?.icon === 'mini')) {
       dropTrophyMemo();
       loadTicketsRef.current();
     }
@@ -1641,6 +1641,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
               setView({ kind: 'tree' });
             }}
             pushToasts={pushToasts}
+            showToastNow={toasts.showNow}
             onSolving={setXmasSolving}
             subjectName={subjectJa}
             onReport={report}

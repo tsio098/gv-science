@@ -318,6 +318,13 @@ export function xmasPartyToast(n: number, demo = false): ToastItem {
   return { key, kind: 'xmasNote', head: 'TICKET UP!', main: `チケット抽選が|\u00a0${n} 枚に|なった`, sub: '海のみんなでお祝い', xmas: { icon: 'star', stamp: '+1' } }; // open なし＝「TAP ▶」を出さない（右端でサカバンバスピスが跳ねる・タップで移動しない）
 }
 
+/** ライブのミニチケット（ボード A05b の MINI TICKET・12-15 先生）。ライブの画面で渡したとき・あとから知ったとき（/tree/events の mini）で同じキー＝二重に出さない。
+ * icon 'ticket' にしない（当選の場面 XmasWinScene が出てしまう）*/
+export const XMAS_MINI_KEY = 'xmas_mini:1';
+export function xmasMiniToast(): ToastItem {
+  return { key: XMAS_MINI_KEY, kind: 'xmasNote', head: 'MINI TICKET', main: 'ライブを見た人に、|ミニチケット 1 枚', sub: '12/26 に使える · チケットを見る', xmas: { icon: 'mini', stamp: '+1', open: 'tickets', seenKey: XMAS_MINI_KEY } };
+}
+
 export function xmasNoticeToast(n: XmasNoticeItem): ToastItem | null {
   const base = (icon: NonNullable<ToastItem['xmas']>['icon'], head: string, main: string, sub?: string, open: string | null = null, stamp?: string): ToastItem => ({
     key: n.key, kind: 'xmasNote', head, main, sub, xmas: { icon, stamp, open, seenKey: n.key },
@@ -343,6 +350,8 @@ export function xmasNoticeToast(n: XmasNoticeItem): ToastItem | null {
         ? // 小さい行はボード L02（抽選の日 = 使える日の前の日）・札は使える日（R02）・variant は当選の演出（A07）のチケットの絵
           Object.assign(base('ticket', 'PRESENT', 'サンタさんから|プレゼントが届いた', `チケット抽選 · ${xmasMd(n.won.usableFrom - 86400_000)}`, 'tickets', xmasMd(n.won.usableFrom)), { xmasVariant: n.won.variant })
         : base('star', 'THANK YOU', '抽選が|終わりました', `当たったのは ${n.winners} 人`);
+    case 'mini':
+      return xmasMiniToast();
     case 'live_missed':
       return base('live', 'LIVE', 'ゆうべ 23 時、|サンタが来た', n.seen != null ? `${n.seen} 人が見た` : undefined);
     case 'thread':

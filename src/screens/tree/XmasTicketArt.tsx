@@ -1,8 +1,10 @@
 /**
  * クリスマスの抽選チケットの絵 9 種（ボード L02・K01・実装手順_クリスマス §10）。
  * ①星 ②ベル ③ヒイラギ ④キャンドル ⑤靴下 ⑥トナカイ ⑦雪だるま ⑧プレゼントの箱 ⑨サンタの錨（金の二重の縁・ボスをクリアしたとき）。
- * variant = Proxy の event_tickets.variant（1〜9）。9 種は絵と差し色（BONUS TICKET・半券の矢印・右の切り欠き）だけが違う
+ * variant = Proxy の event_tickets.variant（1〜9）。9 種は絵と差し色（BONUS TICKET・半券の矢印・右の切り欠き）だけが違う。
+ * 10 = ライブのミニチケット（ボード K02・12-15 先生）: 絵は ② ベル・差し色は水色
  */
+export const XMAS_MINI = 10;
 type Art = { w: number; h: number; p: [string, string][] };
 
 const ART: Record<number, Art> = {
@@ -18,15 +20,15 @@ const ART: Record<number, Art> = {
 
 /** 差し色（BONUS TICKET・半券の矢印・切り欠き）*/
 export const XMAS_TICKET_AC: Record<number, string> = {
-  1: '#FFD86B', 2: '#FFE9A0', 3: '#3FD46A', 4: '#FF8A98', 5: '#FF3B53', 6: '#E0B080', 7: '#CFF4FA', 8: '#FF5A6E', 9: '#FFD86B',
+  1: '#FFD86B', 2: '#FFE9A0', 3: '#3FD46A', 4: '#FF8A98', 5: '#FF3B53', 6: '#E0B080', 7: '#CFF4FA', 8: '#FF5A6E', 9: '#FFD86B', 10: '#9FE6F2',
 };
-export const xmasVariant = (v: number | null | undefined) => (v != null && v >= 1 && v <= 9 ? Math.floor(v) : 1);
+export const xmasVariant = (v: number | null | undefined) => (v != null && v >= 1 && v <= XMAS_MINI ? Math.floor(v) : 1);
 
 export function XmasTicketArt({ variant, size = 72, className }: { variant: number; size?: number; className?: string }) {
   if (variant === 9) {
     return <img className={className} src="/tree/brand/ev/xmas/topper_anchor.png" alt="" width={size} height={size} style={{ display: 'block', objectFit: 'contain', imageRendering: 'pixelated' }} />;
   }
-  const a = ART[variant] ?? ART[1]!;
+  const a = ART[variant === XMAS_MINI ? 2 : variant] ?? ART[1]!;
   const px = Math.floor(size / Math.max(a.w, a.h));
   return (
     <svg className={className} viewBox={`0 0 ${a.w} ${a.h}`} width={a.w * px} height={a.h * px} shapeRendering="crispEdges" aria-hidden="true" style={{ display: 'block' }}>

@@ -167,6 +167,8 @@ const ICON: Record<string, () => JSX.Element> = {
   boss: () => <Star size={26} />,
   thread: () => <Thread />,
   live: () => <SantaImg w={46} h={43} />,
+  // ライブのミニチケット（ボード A05b）: 抽選のチケット ② と同じベル
+  mini: () => <XmasTicketArt variant={2} size={32} />,
 };
 
 /** 「|」で区切った文節（塊の間でだけ折り返す）*/
@@ -265,6 +267,8 @@ export function XmasToastCard({ item, more = 0, wide, out = false, onTap }: { it
   const f = fx ? FX[fx] : null;
   const frame = f
     ? f.frame
+    : x?.icon === 'mini'
+      ? 'linear-gradient(120deg,#FFF0B0 0%,#FFD86B 35%,#55BDCE 70%,#1E5AA8 100%)'
     : tone === 'red'
       ? 'linear-gradient(120deg,#FF3B53 0%,#FF8A98 35%,#FFD86B 70%,#F2B83A 100%)'
       : 'linear-gradient(120deg,#55BDCE 0%,#9FE6F2 35%,#FFD86B 70%,#F2B83A 100%)';

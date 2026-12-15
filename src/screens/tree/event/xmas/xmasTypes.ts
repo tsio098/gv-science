@@ -19,6 +19,8 @@ export interface XmasSubProps {
   open: (sub: XmasSub) => void;
   /** 左上の通知（トロフィー・R02 の枠）*/
   pushToasts: (items: ToastItem[]) => void;
+  /** キューを待たずにいま出す（既読も TreeRoot・ライブの時刻どおりのトースト）*/
+  showToastNow?: (item: ToastItem, also?: string[]) => void;
   /** 問題を解いている間（通知を止める・TreeRoot の isSolvingView と同じ）*/
   setSolving: (on: boolean) => void;
   subjectName: (s: string) => string;

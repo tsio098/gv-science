@@ -18,7 +18,7 @@ import { Ico } from './TreeIcons';
 import { rootClass } from './treeTheme';
 import { EV_ASSET } from './event/evTheme';
 import { EvDayTag } from './event/EvParts';
-import { XMAS_TICKET_AC, XmasTicketArt, XmasTicketLogo, xmasVariant } from './XmasTicketArt';
+import { XMAS_MINI, XMAS_TICKET_AC, XmasTicketArt, XmasTicketLogo, xmasVariant } from './XmasTicketArt';
 import { xmasSfx } from './event/xmas/xmasSfx';
 import { ticketUse } from './event/xmas/xmasToastSeq';
 import '../../styles/tree-xmas-notice.css';
@@ -105,7 +105,7 @@ export function ArenaTicketScreen({ tickets, subjectName, onUsed, onBack, demo =
               <div className="tk-cap">
                 {demo
                   ? t.kind === 'abyss' ? 'ABYSS（見本）' : t.kind === 'level30' ? 'LV.30（見本）' : t.kind === 'level50' ? 'LV.50（見本）' : t.kind === 'event' ? 'イベント（見本）' : t.premium ? 'プレミアム（見本）' : '通常（見本）'
-                  : `${subjectName(t.subject)} · ${t.kind === 'abyss' ? 'ABYSS' : t.kind === 'level30' ? 'LV.30' : t.kind === 'level50' ? 'LV.50' : t.kind === 'event' ? (t.eventName ?? 'EVENT') : '総合優勝'}`}
+                  : `${t.subject === 'live' ? 'LIVE' : subjectName(t.subject)} · ${t.kind === 'abyss' ? 'ABYSS' : t.kind === 'level30' ? 'LV.30' : t.kind === 'level50' ? 'LV.50' : t.kind === 'event' ? (t.eventName ?? 'EVENT') : '総合優勝'}`}
               </div>
             )}
             <Ticket ticket={t} wide={wide} onUsed={onUsed} demo={demo} subjectName={subjectName(t.subject)} />
@@ -191,6 +191,8 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
   /** クリスマスの抽選のチケット（①〜⑨の絵・ボード K01）*/
   const xm = ev && ticket.eventKind === 'xmas';
   const xv = xm ? xmasVariant((ticket as { variant?: number | null }).variant) : 0;
+  /** ライブのミニチケット（ボード K02・抽選とは別に 1 枚）*/
+  const mini = xv === XMAS_MINI;
   const premium = ticket.kind === 'grand' && ticket.premium;
   const [s1, s2] = ticket.pair ?? [];
   const title = abyss
@@ -198,7 +200,7 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
     : lv30
       ? `${subjectName} トロフィーレベル ${lv50 ? 50 : 30} 達成`
       : xm
-        ? xv === 9 ? '扉の奥の難問 CLEAR' : 'サンタさんからのプレゼント'
+        ? mini ? 'ライブを見た' : xv === 9 ? '扉の奥の難問 CLEAR' : 'サンタさんからのプレゼント'
       : ev
         ? `${subjectName} CLEAR`
         : `SEASON ${s1?.n ?? ''}–${s2?.n ?? ''} 総合チャンピオン`;
@@ -296,7 +298,7 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
         className={`tk ${wide ? 'tk--h' : 'tk--v'}${premium ? ' is-premium' : ''}${abyss ? ' is-abyss' : ''}${lv30 ? ' is-lv30' : ''}${ev ? ' is-event' : ''}${xm ? ` is-xmas${xv === 9 ? ' is-boss' : ''}` : ''}${ev && (evEarly || evExpired) ? ' no-stub' : ''}${used ? ' is-used' : ''}${evExpired ? ' is-expired' : ''}`}
         style={xm ? ({ '--xn-ac': XMAS_TICKET_AC[xv] } as React.CSSProperties) : undefined}
         role="group"
-        aria-label={`${abyss ? 'ABYSS チケット' : lv30 ? `LV.${lv50 ? 50 : 30} チケット` : ev ? 'イベントのボーナスチケット' : 'ボーナスチケット'} ${title}${used ? '（使用済み）' : evExpired ? '（期限切れ）' : ''}`}
+        aria-label={`${abyss ? 'ABYSS チケット' : lv30 ? `LV.${lv50 ? 50 : 30} チケット` : mini ? 'ミニチケット' : ev ? 'イベントのボーナスチケット' : 'ボーナスチケット'} ${title}${used ? '（使用済み）' : evExpired ? '（期限切れ）' : ''}`}
       >
         <div className="tk-main">
           <div className="tk-face">
@@ -306,7 +308,14 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
             <div className="tk-content">
               <div className="tk-brand">
                 {xm ? (
-                  <XmasTicketArt variant={xv} size={wide ? 56 : 72} className="tk-crown xn-tart" />
+                  <span style={mini ? { display: 'flex', alignItems: 'center', gap: 10 } : { display: 'contents' }}>
+                    <XmasTicketArt variant={xv} size={wide ? 56 : 72} className="tk-crown xn-tart" />
+                    {mini && (
+                      <span style={{ alignSelf: 'center', padding: '6px 7px', background: '#FF3B53', color: '#1A0004', fontFamily: "'Press Start 2P', monospace", fontSize: 8, lineHeight: 1 }}>
+                        LIVE
+                      </span>
+                    )}
+                  </span>
                 ) : (
                   <img className="tk-crown" src={evAsset ? evAsset.icon2x : BRAND + (abyss ? 'icon_abyss.svg' : lv30 ? 'icon_trophy_platinum.svg' : 'icon_crown.svg')} alt="" />
                 )}
@@ -317,12 +326,17 @@ function Ticket({ ticket, wide, onUsed, demo, subjectName }: { ticket: TreeTicke
                     alt={ev ? ticket.eventName ?? 'EVENT' : abyss ? 'ABYSS' : lv30 ? `LV.${lv50 ? 50 : 30}` : 'CHAMPION'}
                   />}
                   {premium && <img className="tk-premium" src={BRAND + 'text_premium.svg'} alt="PREMIUM" />}
-                  {!used && !(premium && wide) && <div className="tk-bonus">BONUS TICKET</div>}
+                  {!used && !(premium && wide) && <div className="tk-bonus">{mini ? 'MINI TICKET' : 'BONUS TICKET'}</div>}
                 </div>
               </div>
               {!used && premium && wide && <div className="tk-bonus">BONUS TICKET</div>}
               <div className="tk-title">{title}</div>
-              {xm && (xv === 9 || ticket.xmas) && (
+              {mini && (
+                <div className="tk-evline" style={{ color: '#FFE9A0' }}>
+                  LIVE 12/23 · 23:00
+                </div>
+              )}
+              {xm && !mini && (xv === 9 || ticket.xmas) && (
                 // K01: 塾のツリーの完成度とその子の灯りの数（⑨ は BOSS CLEAR を前に）。数が無い（古い Proxy）ときは ⑨ の BOSS CLEAR だけ
                 <div className="tk-evline" style={{ color: XMAS_AC2[xv] }}>
                   {[xv === 9 ? 'BOSS CLEAR' : '', ticket.xmas ? `TREE ${ticket.xmas.tree}%` : '', ticket.xmas && xv !== 9 ? `LIGHT x${ticket.xmas.lights}` : ''].filter(Boolean).join(' · ')}

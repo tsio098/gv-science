@@ -34,6 +34,7 @@ interface Props {
 const DAY = 86400_000;
 // 節目の生き物の登場の見本（xmas のチャンク・押したときだけ読む）
 const SeaPreview = lazy(() => import('../event/xmas/XmasSea').then((m) => ({ default: m.SeaPreview })));
+const LivePreview = lazy(() => import('../event/xmas/XmasLive').then((m) => ({ default: m.LivePreview })));
 const SEA_NS = [10, 25, 50, 80, 100];
 
 /** 見本のシーズン（n 番目・2 週間）。今シーズンが分かればそれを基準にする */
@@ -77,6 +78,8 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
   // n: 同じ演出をもう一度押したときも最初から再生し直す
   const [playing, setPlaying] = useState<{ ev: TreeEvent; n: number } | null>(null);
   const [sea, setSea] = useState<number | null>(null);
+  /** ライブの見本（0 = 閉じている・押すたびに最初から）*/
+  const [live, setLive] = useState(0);
   const who = { subject, grade, nickname };
   const cur = seasonAt(season, 0);
   const prev = seasonAt(season, -1);
@@ -342,6 +345,9 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
           >
             クリスマス チケットの節目（海のみんなとサカバンバスピスの PARTY）
           </button>
+          <button type="button" className="tr-ghost" onClick={() => setLive((n) => n + 1)}>
+            クリスマス ライブ（12/23 23:00・隠しトロフィー → ミニチケット）
+          </button>
           {onTickets && (
             <button type="button" className="tr-ghost" onClick={onTickets}>
               <Ico id="i-ticket" size={16} />
@@ -353,6 +359,11 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
       {sea != null && (
         <Suspense fallback={null}>
           <SeaPreview key={sea} n={sea} onClose={() => setSea(null)} onToast={sea === 0 ? () => demo([xmasPartyToast(3, true)]) : undefined} />
+        </Suspense>
+      )}
+      {live > 0 && (
+        <Suspense fallback={null}>
+          <LivePreview key={live} onClose={() => setLive(0)} onToasts={demo} />
         </Suspense>
       )}
       {playing && <FxScreen key={`${playing.ev.key}:${playing.n}`} event={playing.ev} subjectName={subjectName} onClose={() => setPlaying(null)} />}

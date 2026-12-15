@@ -1,6 +1,6 @@
 /**
  * クリスマスの効果音（ボード A01・A05・E06・P04 の sfx() を写したもの）。音源ファイルなしの WebAudio。
- * 音色: 'bell'（倍音つきの鐘）・'cbell'（教会の鐘）・'jingle'（鈴＝ノイズ・m は鈴の高さ）・'swell'（合唱のように膨らむ）・ほかは波形名（'triangle' など）。
+ * 音色: 'bell'（倍音つきの鐘）・'cbell'（教会の鐘）・'jingle'（鈴＝ノイズ・m は鈴の高さ）・'swell'（合唱のように膨らむ）・'splash' 'whoosh' 'boing' 'bubble'（ライブ A05b）・ほかは波形名（'triangle' など）。
  * 鳴らすかの決まりは trophy/sfx.ts と同じ（効果音 OFF の設定・prefers-reduced-motion で鳴らさない・最初のタップまで鳴らさない）。
  * trophy/sfx.ts は AudioContext を外に出していないので、同じ解錠の仕方でこちらも 1 つ持つ
  * 使い方: xmasSfx(XMAS_SEQ.lighting) / xmasSfx(seq, 0.2)。SEQ はボードの値そのまま
@@ -113,6 +113,43 @@ export function xmasSfx(seq: XmasNote[], delay = 0.05): (() => void) | undefined
         bp.connect(g);
         g.connect(out);
         src.start(t, Math.random() * 0.2, d + 0.05);
+      } else if (type === 'splash' || type === 'whoosh') {
+        // ライブ（ボード A05b）: 水しぶき＝低くなっていくノイズ・ヒュッ＝高くなっていくノイズ。ノイズは 0.5 秒なので繰り返して鳴らす
+        const src = c.createBufferSource();
+        src.buffer = noise;
+        src.loop = true;
+        const f = c.createBiquadFilter();
+        const g = c.createGain();
+        if (type === 'splash') {
+          f.type = 'lowpass';
+          f.frequency.setValueAtTime(3200, t);
+          f.frequency.exponentialRampToValueAtTime(380, t + d);
+          env(g, t, vv * 1.6, d);
+        } else {
+          f.type = 'bandpass';
+          f.Q.value = 1.4;
+          f.frequency.setValueAtTime(600, t);
+          f.frequency.exponentialRampToValueAtTime(5200, t + d);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(vv * 1.4, t + d * 0.7);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        }
+        src.connect(f);
+        f.connect(g);
+        g.connect(out);
+        src.start(t, Math.random() * 0.4, d + 0.05);
+      } else if (type === 'boing' || type === 'bubble') {
+        // ライブ: 跳ねる（三角波で 1 オクターブ上へ）・泡（正弦波で上へ）
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = type === 'boing' ? 'triangle' : 'sine';
+        o.frequency.setValueAtTime(hz(m), t);
+        o.frequency.exponentialRampToValueAtTime(hz(m) * (type === 'boing' ? 2 : 1.8), t + d * 0.8);
+        env(g, t, vv, d);
+        o.connect(g);
+        g.connect(out);
+        o.start(t);
+        o.stop(t + d + 0.03);
       } else if (type === 'jingle') {
         const n = d > 0.2 ? Math.round(d / 0.03) : 3;
         for (let i = 0; i < n; i++) {
@@ -165,17 +202,6 @@ export function xmasSfx(seq: XmasNote[], delay = 0.05): (() => void) | undefined
 }
 
 /* ── ボードの譜面（そのまま）── */
-// ライブ（A05）: 「ジングルベル」の頭（ピアポント 1857）を鐘で・鈴・塔の先で教会の鐘・最後に SECRET の 3 音
-const J: [number, number, number][] = [[76, 0, 0.28], [76, 0.3, 0.28], [76, 0.6, 0.55], [76, 1.2, 0.28], [76, 1.5, 0.28], [76, 1.8, 0.55], [76, 2.4, 0.28], [79, 2.7, 0.28], [72, 3.0, 0.42], [74, 3.45, 0.14], [76, 3.6, 0.9]];
-const LIVE: XmasNote[] = [
-  ...J.map(([m, s, d]): XmasNote => [m + 12, s + 0.2, d + 0.5, 'bell', 0.7]),
-  ...J.map(([m, s, d]): XmasNote => [m, s + 0.2, d + 0.4, 'bell', 0.3]),
-  [48, 0.2, 1.2, 'triangle', 0.35], [43, 1.4, 1.0, 'triangle', 0.35], [48, 2.6, 1.0, 'triangle', 0.35], [43, 3.6, 1.0, 'triangle', 0.35],
-  ...Array.from({ length: 14 }, (_, i): XmasNote => [106, 0.2 + i * 0.3, 0.07, 'jingle', 0.4]),
-  [55, 4.6, 3.4, 'cbell', 0.9], [67, 4.6, 3.0, 'cbell', 0.5], [72, 5.1, 2.8, 'cbell', 0.45], [106, 4.6, 0.6, 'jingle', 0.8],
-  [72, 5.4, 2.2, 'triangle', 0.2], [76, 5.4, 2.2, 'triangle', 0.18], [79, 5.4, 2.2, 'triangle', 0.16], [84, 5.4, 2.2, 'triangle', 0.14],
-  [84, 9.4, 0.5, 'bell', 0.6], [88, 9.55, 0.5, 'bell', 0.5], [91, 9.7, 0.9, 'bell', 0.5],
-];
 // 点灯式（E06）: 1 日 0.35 秒ごとに鐘（17 音）→ 灯り終わりに教会の鐘と和音
 const SN = [79, 81, 79, 76, 79, 81, 79, 76, 86, 86, 83, 84, 84, 79, 81, 81, 84];
 const LIGHTING: XmasNote[] = [
@@ -183,7 +209,7 @@ const LIGHTING: XmasNote[] = [
   [55, 6.4, 3.6, 'cbell', 0.8], [72, 6.4, 3.4, 'cbell', 0.4], [60, 6.6, 2.6, 'triangle', 0.2], [64, 6.6, 2.6, 'triangle', 0.18], [67, 6.6, 2.6, 'triangle', 0.16], [72, 6.6, 2.6, 'triangle', 0.14],
 ];
 // ほかの画面の譜面は xmasSeqData（xmas のチャンク）・通知は xmasToastSeq（TreeRoot）
-export const XMAS_SEQ = { live: LIVE, lighting: LIGHTING } satisfies Record<string, XmasNote[]>;
+export const XMAS_SEQ = { lighting: LIGHTING } satisfies Record<string, XmasNote[]>;
 
 // 鐘（A03）: 押した鐘 i の音・5 人で鳴ったとき（教会の鐘で上り下り → 和音）。音の高さはボードの M
 const BELL_M = [81, 79, 76, 74, 72];
