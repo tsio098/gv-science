@@ -261,17 +261,18 @@ export function bubbleXY(i: number): [number, number] {
 /** ツリーの輪郭（場面の y → 左右の x・余白込み）。小さな光はこの外に置く（12-06 先生「ツリーに被らないように」）*/
 const TREE_EDGE: [number, number, number][] = [[380, 505, 580], [550, 475, 625], [700, 440, 685], [900, 405, 720], [1050, 370, 735], [1200, 340, 765], [1330, 320, 810]];
 function onTree(x: number, y: number): boolean {
+  if (y < 300) return false; // 星の先（y≈410）の真上だけ空け、もっと上の水には置く（12-17 先生）
   const j = TREE_EDGE.findIndex((e) => e[0] >= y);
   const a = TREE_EDGE[Math.max(0, j - 1)]!, b = TREE_EDGE[Math.max(0, j)]!;
   const t = b[0] === a[0] ? 0 : (y - a[0]) / (b[0] - a[0]);
   return x + 12 > a[1] + (b[1] - a[1]) * t && x < a[2] + (b[2] - a[2]) * t;
 }
 const onBell = (x: number, y: number) => BELLS.some((b) => Math.abs(x - b[0] * 6) < 40 && y > b[1] * 6 - 16 && y < b[1] * 6 + 56);
-/** 小さな光（60〜79%）の位置（ツリーの両脇の水・y 380〜1320＝光の泡より下・箱より上）*/
+/** 小さな光（60〜79%）の位置（ツリーの両脇と頂上より上の水・y 190〜1320＝箱より上・190 はスマホで一番上までスクロールしたときぷくの文字がヘッダーに入らない高さ）*/
 export function smallXY(i: number): [number, number] {
   let p: [number, number] = [250, 600];
   for (let k = 0; k < 64; k++) {
-    p = [240 + Math.floor(key(i + 1300 + k * 4000) * 590), 380 + Math.floor(key(i + 1700 + k * 4000) * 940)];
+    p = [240 + Math.floor(key(i + 1300 + k * 4000) * 590), 190 + Math.floor(key(i + 1700 + k * 4000) * 1130)];
     if (!onTree(p[0], p[1]) && !onBell(p[0], p[1])) return p;
   }
   return [250, p[1]]; // 64 回続けて外れることはまず無い（左の端へ）

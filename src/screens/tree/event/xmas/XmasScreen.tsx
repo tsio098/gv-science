@@ -17,7 +17,7 @@ import { PARTY, PARTY_MUSIC, PARTY_TOAST_MS, SEA_MUSIC, SeaBack, SeaFront, loadS
 import { SEA_END } from './seaScenes';
 import { SEA_SECS } from '../../trophy/toastQueue';
 import * as SEQ from './xmasSeqData';
-import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_ASSET, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, decodeColors, decodeThreads, decodeXmasTree, nextTicketText, slotXY, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
+import { PxBack, PxHelp, PxOrnament, PxZoom, XMAS_ASSET, XMAS_SUBJECT_JA, XmasGlowCtx, XmasLogo, decodeColors, decodeThreads, decodeXmasTree, nextTicketText, slotXY, smallXY, xmasColor, xmasPct, type XmasGlow } from './XmasParts';
 import '../../../../styles/tree-xmas.css';
 
 /** その状態になってから次にツリーを開いたとき 1 回（A04-3 星は fullAt・A04-2 箱は鍵のことばで開けた本人が謎の画面で立てる・A06-3 光の糸は本数）*/
@@ -210,13 +210,23 @@ export function XmasScreen({ state, message, busy, onBack, onPlay, onBell, onBox
         const id = window.setTimeout(() => doneDeco.current?.(), 4000);
         return () => window.clearTimeout(id);
       }
+      // 頂上より上の光は縮小の最初の位置だとヘッダーの下に隠れる → ぷくの文字ごと見える所へ寄せる（12-17）
+      // 開いた直後は縮小の初期位置（setTimeout 0 で上から 130px）の後に寄せる
+      const sid = window.setTimeout(() => {
+        const el = vp.current;
+        const sy = smallXY(smallIdx)[1] * (zoom ? 1 : dock ? 2 / 3 : 0.5);
+        if (el && sy < el.scrollTop + 120) el.scrollTo({ top: Math.max(0, sy - 120), behavior: 'smooth' });
+      }, 50);
       setFx({ k: 'small', i: smallIdx });
       xmasSfx(SEQ.fxSmall, 0);
       const id = window.setTimeout(() => {
         setFx(null);
         doneDeco.current?.();
       }, 2300);
-      return () => window.clearTimeout(id);
+      return () => {
+        window.clearTimeout(sid);
+        window.clearTimeout(id);
+      };
     }
     if (!decoXY) {
       const id = window.setTimeout(() => doneDeco.current?.(), 4000); // 取り直しが来なければあきらめる
