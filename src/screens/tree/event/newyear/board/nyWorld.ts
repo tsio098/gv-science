@@ -218,7 +218,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
    * 本陣にいるコマの置き場（本陣の中心からのずれ）。型ごとに建物だけを原点に作り、上から見た 1 単位の格子に塗る（台より上の三角形＋船着き場の旗）。
    * 船着き場の中の格子点から、「建物までの距離」と「もう置いたコマまでの距離の半分」の小さい方がいちばん大きい所を 1 人ずつ選ぶ（建物の中はほかに場所が無いときだけ）
    */
-  const ROOM = new Map(), SPOTS = new Map(), KR = 7.6 * 0.6;   // KR = コマの台の半径（0.6 倍）
+  const ROOM = new Map(), SPOTS = new Map(), KR = 7.6 * 0.4;   // KR = いちばん小さいコマの台の半径（0.4 倍）＝船着き場からはみ出さない範囲
   function roomOf(st) {
     if (ROOM.has(st)) return ROOM.get(st);
     const bb = new B(); baseKeep(bb, new B(), st, 0, 0, 0);
@@ -245,12 +245,14 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   function hqSpots(st, n) {
     const key = st + ':' + n; if (SPOTS.has(key)) return SPOTS.get(key);
     const cand = roomOf(st), out = [];
+    let room = Infinity;   // 選んだ置き場でいちばん狭い所の空き（半径）
     while (out.length < n && out.length < cand.length) {
       let best = null, bs = -1;
       for (const c of cand) { if (out.includes(c)) continue; let r = c[2]; for (const o of out) r = Math.min(r, Math.hypot(o[0] - c[0], o[1] - c[1]) / 2); if (r > bs) { bs = r; best = c; } }
-      out.push(best);
+      out.push(best); room = Math.min(room, bs);
     }
-    const r = out.map((c) => [c[0], c[1]]); SPOTS.set(key, r); return r;
+    // 倍率 = 体と頭（いちばん太い襟の半径 4.6）がその空きに収まる大きさ・0.4〜0.6（台の縁どうしは少し重なることがある）
+    const r = { pts: out.map((c) => [c[0], c[1]]), sc: Math.max(0.4, Math.min(0.6, room / 4.6)) }; SPOTS.set(key, r); return r;
   }
   function baseKeep(b, gb, st, x, z, t) {
     if (st === 0) keep(b, x + 2, 6.5, z - 2, 1, t);
@@ -598,7 +600,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       const c = list[k.cell]; if (!c) return null;
       const j = at.get(k.cell) || 0; at.set(k.cell, j + 1);
       const [x, z] = W3(c.q, c.r), g = komaMesh(k);
-      if (c.kind === 'hq' && c.own >= 0) { const sp = hqSpots(STYLE[c.own], nAt.get(k.cell)), [ox, oz] = sp[j % sp.length]; g.position.set(x + ox, 6.5, z + oz); g.scale.setScalar(0.6); }   // 本陣は建物に埋まらないよう小さく空いた所に（12-18 先生）
+      if (c.kind === 'hq' && c.own >= 0) { const sp = hqSpots(STYLE[c.own], nAt.get(k.cell)), [ox, oz] = sp.pts[j % sp.pts.length]; g.position.set(x + ox, 6.5, z + oz); g.scale.setScalar(sp.sc); }   // 本陣は建物に埋まらないよう小さく空いた所に（12-18 先生）
       else { const base = c.mk === 'fort' ? [-7, 9, -8] : c.mk === 'toride' ? [6, 7.6, -6] : [0, 0, 0], off = [[0, 0], [10, 5], [-10, 5], [0, -11]][j % 4]; g.position.set(x + base[0] + off[0], base[1], z + base[2] + off[1]); }
       g.rotation.y = Math.atan2(-g.position.x, -g.position.z); dyn.add(g);
       return { ...k, g, ph: n * 1.3 };
