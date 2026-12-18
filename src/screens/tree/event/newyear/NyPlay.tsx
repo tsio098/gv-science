@@ -32,6 +32,13 @@ const tint = (a: string, b: string, t: number) => {
 };
 /** チームの色の文字（M04 のスコア）: 明るい色から暗い色へ */
 const chromeOf = (c: string) => `linear-gradient(180deg,#FFFFFF 0%,${tint(c, '#FFFFFF', 0.75)} 30%,${tint(c, '#FFFFFF', 0.3)} 52%,${tint(c, '#000000', 0.45)} 52%,${c} 74%,${tint(c, '#FFFFFF', 0.6)} 100%)`;
+/** 奪取に要る最小のスコア（0.1 刻み）: Proxy nyJudge と同じ式 round(round1(s × 倍率) × 10) > 守り × 10 を下から探す */
+export function needAtk(def: number, mult: number) {
+  const r1 = (x: number) => Math.round(x * 10) / 10, d10 = Math.round(def * 10);
+  const s0 = Math.max(0, Math.floor((d10 / mult) - 3));
+  for (let k = s0; k <= 10000; k++) if (Math.round(r1((k / 10) * mult) * 10) > d10) return k / 10;
+  return 1000.1;
+}
 const f1 = (v: number) => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : v.toFixed(1));
 const Px = ({ d, c, s = 11 }: { d: string; c: string; s?: number }) => (
   <svg viewBox="0 0 7 7" width={s} height={s} aria-hidden="true" style={{ flex: 'none' }}><path shapeRendering="crispEdges" d={d} fill={c} /></svg>
@@ -118,7 +125,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
   const kind = c?.kind ?? (support ? 'sup' : 'neu');
   const ownC = c && c.own >= 0 ? teamColor(c.own) : '#3C6FA8';
   const mult = c ? Math.min(1.5, c.mult) : 1;
-  const need = c && kind === 'atk' ? Math.floor((c.def * 10) / mult + 1e-6) / 10 + 0.1 : c ? c.def + 0.1 : 0;
+  const need = c && kind === 'atk' ? needAtk(c.def, c.mult) : c ? Math.round(c.def * 10 + 1) / 10 : 0;
   const q10 = (k: number) => Array.from({ length: 10 }, (_, i) => (i >= k - 1 ? { bg: i === k - 1 ? '#55BDCE' : 'rgba(85,189,206,.3)', bd: '#55BDCE' } : { bg: 'rgba(234,246,255,.06)', bd: '#3D74B8' }));
   const needQ = c ? Math.ceil(c.thr * 10 - 1e-9) : 6;
   const showQ = kind === 'atk' || kind === 'neu', showG = kind === 'atk' || kind === 'rei', showSup = kind === 'sup';
@@ -212,7 +219,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
                       {c.bonus.map((a) => (
                         <div key={a.t} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <Px d={a.t === '孤立' ? PIX.iso : a.t === '支援' ? PIX.shield : PIX.hasami} c={teamColor(b.slot)} />
-                          <span style={{ flex: 1, fontSize: 12 }}>{a.t}</span><span className="arc" style={{ fontSize: 8, color: teamColor(b.slot) }}>+{a.p}%</span>
+                          <span style={{ flex: 1, fontSize: 12 }}>{a.t}</span><span className="arc" style={{ fontSize: 8, color: teamColor(b.slot) }}>+{f1(Math.round(a.p * 10) / 10)}%</span>
                         </div>
                       ))}
                       <span style={{ fontSize: 10, color: '#9FC3DA' }}>上限 ×1.5</span>
@@ -297,6 +304,7 @@ export function NyResultScreen({ result, session, marked, teamName, onBoard, onR
       case 'hold': return { kindK, n: 'NEXT', head: 'KEEP GOING', msg: ['守りは', 'そのまま'], sub: [`スコア ${f1(sm.score)}`, `守り ${f1(c.def)}`] };
       case 'miss': return { kindK, n: 'NEXT', head: 'KEEP GOING', msg: result.kind === 'sup' ? ['今回は', '支援なし'] : ['今回は', '占領なし'], sub: result.kind === 'sup' ? ['正解 5 問から支援'] : [`あと ${Math.max(1, Math.ceil(c.thr * 10 - 1e-9) - sm.correct)} 問で ${Math.ceil(c.thr * 10 - 1e-9)} 問`] };
       case 'marked': return { kindK, n: 'NEXT', head: 'ALREADY SET', msg: ['支援マークは', 'もう付いていた'], sub: [] };
+      case 'late': return { kindK, n: 'NEXT', head: 'TOO LATE', msg: ['時間が', 'たちすぎた'], sub: ['始めて 40 分より後の提出は', '盤面を変えない'] };
       case 'changed': return { kindK, n: 'NEXT', head: 'BOARD MOVED', msg: ['挑戦の間に', '盤面が変わった'], sub: ['このマスには効かなかった'] };
       default: return { kindK, n: 'END', head: 'TIME UP', msg: ['海戦は', '終わっていた'], sub: ['盤面は変わらない'] };
     }

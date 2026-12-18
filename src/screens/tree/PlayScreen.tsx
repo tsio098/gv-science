@@ -456,7 +456,9 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   // 開始から 25 秒（セットは 20 秒 × 小問の数）は満点、その後は制限時間まで直線で 0 へ（Proxy の bonusSpeed と同じ・2026-10-17 先生決定・2026-11-03 セット）
   const unitGraceMs = unit.graceSec != null && Number.isFinite(unit.graceSec) ? Math.max(0, unit.graceSec) * 1000 : BONUS_GRACE_MS;
   const graceMs = limitMs > unitGraceMs ? unitGraceMs : 0;
-  const bonus = Math.round(bonusMax * Math.min(1, Math.max(0, (limitMs - elapsed) / (limitMs - graceMs))));
+  // お正月: 陣形・速攻の解答時間の足し引き（秒/問 × 小問の数）をタイムに入れる（Proxy nyGrade と同じ）
+  const bonusElapsed = Math.max(0, elapsed + (nyInfo ? (nyInfo.cond.dt || 0) * 1000 * unit.qids.length : 0));
+  const bonus = Math.round(bonusMax * Math.min(1, Math.max(0, (limitMs - bonusElapsed) / (limitMs - graceMs))));
   const doneQ = units.slice(0, idx).reduce((s, u) => s + u.qids.length, 0);
   // アリーナの全体の時間: 決定した問題の時間の合計 + いまの問題の時計（決定した問題はもう数えない）
   const arenaLimitMs = arenaLike ? units.reduce((s, u) => s + u.limitSec * 1000, 0) + ARENA_EXTRA_MS : 0;

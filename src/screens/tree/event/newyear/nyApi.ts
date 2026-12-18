@@ -88,6 +88,8 @@ export interface NyBoardView {
   left?: number;
   /** 出し終えたマス（1 マス 1 人 1 回・取られて挑み直せるマスは入らない）*/
   done?: number[];
+  /** 始めて出していない挑戦のマス（いまの盤面で挑めなくても続きから）*/
+  going?: number[];
   boss?: number;
   items?: number;
 }

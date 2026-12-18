@@ -473,7 +473,7 @@ export interface NySession extends TreeSession {
   ended: boolean;
   ny: { cell: number; kind: NyCond['kind']; cond: NyCond; title?: string };
 }
-export type NyEffect = 'take' | 'steal' | 'reinforce' | 'hold' | 'support' | 'marked' | 'miss' | 'fail' | 'changed' | 'closed';
+export type NyEffect = 'take' | 'steal' | 'reinforce' | 'hold' | 'support' | 'marked' | 'miss' | 'fail' | 'changed' | 'closed' | 'late';
 export interface NyPlayResult {
   sessionId: string;
   ny: true;

@@ -98,6 +98,8 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
   const act = (a: NyBoardAct, cell: number | null = null) => onAct?.(a, cell);
   const ok = (a: string) => !!onAct && (!can || can(a as NyBoardAct));
   const spent = !!sh && CHALLENGE.has(sh.act) && !!v?.done?.includes(sh.i);
+  // 途中の挑戦: いまの盤面で挑めなくても（隣の自軍が取られた等）続きから開ける
+  const going = !!sh && !!v?.going?.includes(sh.i);
   const pips = v?.left != null ? Array.from({ length: 6 }, (_, i) => i < (v.left ?? 0)) : null;
 
   return (
@@ -109,7 +111,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
       <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 120, background: 'linear-gradient(180deg,rgba(2,5,14,.85),rgba(2,5,14,0))', pointerEvents: 'none' }} />
 
       <div className="ny-head">
-        <button type="button" className="ny-x" aria-label="ツリーへ戻る" onClick={onClose}><I16 d={['M10 3L5 8l5 5']} w={1.6} /></button>
+        <button type="button" className="ny-x" aria-label="ツリーへ戻る" onClick={capOn ? onCaptured : onClose}><I16 d={['M10 3L5 8l5 5']} w={1.6} /></button>
         <h1 aria-label="RULE THE WAVES 紅白お年玉チャレンジ" style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 7, fontWeight: 400 }}>
           <span className="px" style={{ fontSize: 10, lineHeight: 1, letterSpacing: '.14em', color: '#E8EEFF' }}>RULE THE WAVES</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, lineHeight: 1, color: '#8A9AC8' }}>
@@ -187,7 +189,9 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
                 <span style={{ fontSize: 12, lineHeight: 1.45, color: sh.condC }}>{sh.cond}</span>
               </div>
             )}
-            {sh.act && !spent ? (
+            {going ? (
+              <button type="button" className="ny-cta" disabled={!ok('attack')} onClick={() => act('attack', sh.i)}>続きから</button>
+            ) : sh.act && !spent ? (
               <div style={{ display: 'grid', gridTemplateColumns: `repeat(${sh.sup ? 2 : 1},minmax(0,1fr))`, gap: 8 }}>
                 <button type="button" className="ny-cta" disabled={!ok(sh.act)} onClick={() => act(sh.act as NyBoardAct, sh.i)} style={ok(sh.act) ? undefined : { background: '#050B1C', color: '#5A6A96', boxShadow: 'none' }}>{sh.btn}</button>
                 {sh.sup && <button type="button" className="ny-cta2" disabled={!ok('support')} onClick={() => act('support', sh.i)} style={{ borderColor: ok('support') ? '#00E5FF' : '#2A3A66', color: ok('support') ? '#E8EEFF' : '#5A6A96', fontSize: 15 }}>支援</button>}
