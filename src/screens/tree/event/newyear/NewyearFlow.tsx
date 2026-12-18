@@ -23,7 +23,6 @@ import { NyDuelBattle, NyDuelEntry, NyDuelListScreen, NyDuelResult, newsDate, ne
 import type { NyStaffGo } from './NyStaff';
 import { NyStaffHub, NyStaffTeams } from './NyStaff';
 import type { NyItemId } from './nyApi';
-import { nyItems } from './nyApi';
 import { NyItems } from './NyItems';
 import '../../../../styles/tree-newyear.css';
 
@@ -211,7 +210,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport }: Props) 
         <NyItems
           myTeam={teamName(view.me.slot)}
           onBack={() => { setItems(null); setBoardKey((x) => x + 1); }}
-          onPick={(id: NyItemId) => nyItems().then((r) => setItems({ k: 'pick', id, n: r.items.find((x) => x.item === id)?.n ?? 0 })).catch(() => setItems({ k: 'pick', id, n: 1 }))}
+          onPick={(id: NyItemId, n: number) => setItems({ k: 'pick', id, n })}
         />
       )}
       {sc === 'board' && (!play || play.k === 'capture') && !duel && !news?.length && items?.k !== 'list' && (

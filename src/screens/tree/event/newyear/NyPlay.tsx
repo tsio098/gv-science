@@ -128,7 +128,8 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
   const kind = c?.kind ?? (support ? 'sup' : 'neu');
   const ownC = c && c.own >= 0 ? teamColor(c.own) : '#3C6FA8';
   const aoOn = ao && !!b?.allout && kind === 'atk';
-  const mult = c ? Math.min(1.5, c.mult) + (aoOn ? 0.2 : 0) : 1;   // 総攻撃は上限 ×1.5 の外（Proxy NY_ALLOUT）
+  const aoIn = !!c?.bonus.some((x) => x.t === '総攻撃');   // 総攻撃を付けて始めた挑戦の続き（倍率は Proxy の値のまま）
+  const mult = !c ? 1 : aoIn ? c.mult : Math.min(1.5, c.mult) + (aoOn ? 0.2 : 0);   // 総攻撃は上限 ×1.5 の外（Proxy NY_ALLOUT）
   const need = c && kind === 'atk' ? needAtk(c.def, mult) : c ? Math.round(c.def * 10 + 1) / 10 : 0;
   const q10 = (k: number) => Array.from({ length: 10 }, (_, i) => (i >= k - 1 ? { bg: i === k - 1 ? '#55BDCE' : 'rgba(85,189,206,.3)', bd: '#55BDCE' } : { bg: 'rgba(234,246,255,.06)', bd: '#3D74B8' }));
   const needQ = c ? Math.ceil(c.thr * 10 - 1e-9) : 6;
@@ -229,7 +230,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
                           </div>
                         );
                       })}
-                      <span style={{ fontSize: 10, color: '#9FC3DA' }}>{aoOn ? '総攻撃は上限 ×1.5 を超える' : '上限 ×1.5'}</span>
+                      <span style={{ fontSize: 10, color: '#9FC3DA' }}>{aoOn || aoIn ? '総攻撃は上限 ×1.5 を超える' : '上限 ×1.5'}</span>
                     </div>
                   </div>
                   <div className="px2 box">

@@ -88,7 +88,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   useEffect(() => {
     if (!v?.ready || !v.cells || !stageRef.current) return;
     names.current = new Map(v.teams.map((t) => [t.slot, t.name]));
-    const data = { map: v.map, day: v.day, cells: v.cells, slot: v.slot, isolated: v.isolated ?? [], marks: v.marks ?? [], koma: v.koma ?? [] };
+    const data = { map: v.map, day: v.day, cells: v.cells, slot: v.slot, isolated: v.isolated ?? [], marks: v.marks ?? [], koma: v.koma ?? [], done: v.done ?? [] };
     if (!world.current) {
       try {
         world.current = bootWorld(stageRef.current, NY_ASSET, { onSelect: setSh, teamName: (s) => names.current.get(s) ?? '' });
@@ -129,12 +129,12 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   const it = item ? nyItem(item.id) : null;
   const pc = item && sh && w ? w.cellInfo(sh.i) : null;
   const tname = (o: number) => (o < 0 ? '中立' : o === v?.slot ? '自軍' : names.current.get(o) ?? '');
-  const pickV = pc ? (pc.own < 0 ? '中立のマス' : `${tname(pc.own)} のマス · 守備スコア ${pc.def}`) : '';
+  const pickV = pc ? (pc.fog ? '霧の中のマス' : pc.own < 0 ? '中立のマス' : `${tname(pc.own)} のマス · 守備スコア ${pc.def}`) : '';
   const prevV = !pc || !item ? '' : item.id === 'torpedo' ? `守備スコア ${pc.def} → ${Math.round(pc.def * 7) / 10}`
     : item.id === 'mine' ? '次にこのマスを攻めた敵の攻めのスコアが 20% 下がります'
     : item.id === 'fortress' ? `${mdhm(now + 48 * H)} まで取られません`
     : item.id === 'toride' ? `守備スコア ${pc.def} → ${Math.round(pc.def * 12) / 10}（${mdhm(now + 24 * H)} まで）`
-    : item.id === 'bombard' ? (() => { const me = pc.rng.filter((o) => o === v?.slot).length, foe = pc.rng.filter((o) => o >= 0 && o !== v?.slot).length; return `敵 ${foe} マス・自軍 ${me} マス・中立 ${pc.rng.length - me - foe} マスが中立になります`; })()
+    : item.id === 'bombard' ? (() => { const me = pc.rng.filter((o) => o === v?.slot).length, foe = pc.rng.filter((o) => o != null && o >= 0 && o !== v?.slot).length, fog = pc.rng.filter((o) => o == null).length; return `敵 ${foe} マス・自軍 ${me} マス・中立 ${pc.rng.length - me - foe - fog} マス${fog ? `・霧の中 ${fog} マス` : ''}が中立になります`; })()
     : '';
   const useItem = async () => {
     if (!item || !sh || iBusy) return;
@@ -146,7 +146,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
         : r.item === 'mine' ? '機雷を置きました。ほかのチームには見えません。'
         : r.item === 'fortress' ? `要塞化しました。${mdhm(r.until ?? now)} まで取られません。`
         : r.item === 'toride' ? `砦化しました。${mdhm(r.until ?? now)} まで守備スコアが 20% 上がります。`
-        : `${r.cells?.length ?? 7} マスが中立に戻りました。`);
+        : `${r.neutral ?? 0} マスが中立に戻りました。`);
       w?.select(null);
       setN((x) => x + 1);
     } catch (e) {

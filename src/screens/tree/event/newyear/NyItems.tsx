@@ -15,7 +15,7 @@ const BACK = 'M4 0h1v1H4zM3 1h1v1H3zM2 2h1v3H2zM1 3h1v1H1zM3 5h1v1H3zM4 6h1v1H4z
 const pick = (on: boolean) => ({ background: on ? '#FFD86B' : '#3D74B8', inner: on ? '#1A2A44' : '#071630' });
 const Img = ({ id, s = 40 }: { id: NyItemId; s?: number }) => <img src={nyItemImg(id)} alt="" width={s} height={s} className="pix" style={{ display: 'block', flex: 'none' }} />;
 
-export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: () => void; onPick: (item: NyItemId) => void }) {
+export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: () => void; onPick: (item: NyItemId, n: number) => void }) {
   const [v, setV] = useState<NyItemsView | null>(null);
   const [err, setErr] = useState(false);
   const [n, setN] = useState(0);
@@ -23,6 +23,7 @@ export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: ()
   const [team, setTeam] = useState<number | string | null>(null);
   const [who, setWho] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [fail, setFail] = useState<string | null>(null);   // 使えなかった（選び直せる）
   const [busy, setBusy] = useState(false);
   const [news, setNews] = useState<string[]>([]);
   useEffect(() => {
@@ -46,12 +47,14 @@ export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: ()
   const cnt = (id: NyItemId) => v?.items.find((x) => x.item === id)?.n ?? 0;
   const cur = held.find((x) => x.id === sel) ?? held[0] ?? null;
   const total = v ? v.items.reduce((a, x) => a + x.n, 0) : 0;
-  const choose = (id: NyItemId) => { setSel(id); setTeam(null); setWho(null); setDone(null); };
+  const choose = (id: NyItemId) => { if (busy) return; setSel(id); setTeam(null); setWho(null); setDone(null); setFail(null); };
 
   const peopleTeams = [...new Set((v?.people ?? []).map((p) => p.team))];
   const ready = !!cur && !done && !busy && (cur.how === 'now' || (cur.how === 'team' && team != null) || (cur.how === 'member' && !!who));
   const use = async () => {
     if (!cur || !ready) return;
+    setSel(cur.id);   // 使い切っても、知らせはこのアイテムの所に出す
+    setFail(null);
     setBusy(true);
     try {
       const body = cur.how === 'team' ? { item: cur.id, team: Number(team) } : cur.how === 'member' ? { item: cur.id, nick: who ?? '' } : { item: cur.id };
@@ -65,7 +68,7 @@ export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: ()
     } catch (e) {
       const code = e instanceof TreeApiError ? e.code : '';
       const tn = v?.teams?.find((t) => t.slot === Number(team))?.name ?? '';
-      setDone(code === 'EMPTY' ? `${tn} は何も持っていませんでした。拿捕は使われずに残ります。` : ITEM_WHY[code] || '使えませんでした。もう一度試してください。');
+      setFail(code === 'EMPTY' ? `${tn} は何も持っていませんでした。拿捕は使われずに残ります。` : ITEM_WHY[code] || '使えませんでした。もう一度試してください。');
       if (code === 'NO_ITEM' || code === 'BAD_TARGET') setN((x) => x + 1);
     }
     setBusy(false);
@@ -145,7 +148,7 @@ export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: ()
                       {(v.teams ?? []).map((t) => {
                         const on = team === t.slot, p = pick(on);
                         return (
-                          <button key={t.slot} type="button" role="radio" aria-checked={on} onClick={() => setTeam(t.slot)} className="px2" style={{ height: 44, border: 0, margin: 0, padding: 2, background: p.background, cursor: 'pointer' }}>
+                          <button key={t.slot} type="button" role="radio" aria-checked={on} onClick={() => { setTeam(t.slot); setFail(null); }} className="px2" style={{ height: 44, border: 0, margin: 0, padding: 2, background: p.background, cursor: 'pointer' }}>
                             <span className="px2" style={{ height: '100%', boxSizing: 'border-box', padding: '0 10px', background: p.inner, display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#EAF6FF' }}>
                               <span style={{ width: 10, height: 10, flex: 'none', background: teamColor(t.slot) }} />{t.name}
                             </span>
@@ -174,7 +177,7 @@ export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: ()
                         {(v.people ?? []).filter((x) => x.team === team).map((x) => {
                           const on = who === x.nick, p = pick(on);
                           return (
-                            <button key={x.nick} type="button" role="radio" aria-checked={on} onClick={() => setWho(x.nick)} className="px2" style={{ height: 40, border: 0, margin: 0, padding: 2, background: p.background, cursor: 'pointer' }}>
+                            <button key={x.nick} type="button" role="radio" aria-checked={on} onClick={() => { setWho(x.nick); setFail(null); }} className="px2" style={{ height: 40, border: 0, margin: 0, padding: 2, background: p.background, cursor: 'pointer' }}>
                               <span className="px2" style={{ height: '100%', boxSizing: 'border-box', padding: '0 6px', background: p.inner, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#EAF6FF', whiteSpace: 'nowrap', overflow: 'hidden' }}>{x.nick}</span>
                             </button>
                           );
@@ -183,12 +186,12 @@ export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: ()
                     </div>
                   )}
 
-                  {done && <div role="status" className="px2" style={{ minHeight: 44, boxSizing: 'border-box', padding: '10px 12px', background: 'rgba(255,216,107,.12)', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#FFD86B' }}>{done}</div>}
+                  {(done || fail) && <div role="status" className="px2" style={{ minHeight: 44, boxSizing: 'border-box', padding: '10px 12px', background: 'rgba(255,216,107,.12)', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#FFD86B' }}>{done ?? fail}</div>}
 
                   {cur.how === 'brief' && <div style={{ height: 52, boxSizing: 'border-box', border: '1.5px dashed #2A3A66', color: '#9FC3DA', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>攻撃を始める前の BRIEFING で付けます</div>}
                   {cur.how === 'cell' && (
                     <span style={{ filter: 'drop-shadow(3px 3px 0 #1F5A7A) drop-shadow(0 0 10px rgba(85,189,206,.45))' }}>
-                      <button type="button" className="nyp-cta px2" style={{ background: '#55BDCE' }} onClick={() => onPick(cur.id)}>マスを選ぶ</button>
+                      <button type="button" className="nyp-cta px2" style={{ background: '#55BDCE' }} onClick={() => onPick(cur.id, cnt(cur.id))}>マスを選ぶ</button>
                     </span>
                   )}
                   {(cur.how === 'now' || cur.how === 'team' || cur.how === 'member') && (
