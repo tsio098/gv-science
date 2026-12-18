@@ -1,0 +1,66 @@
+/**
+ * お正月「RULE THE WAVES」の API（Proxy src/newyear*.js・/tree/newyear/*）。先生用アカウントは Proxy が練習の盤面（event_id newyear-2027:staff）にする
+ */
+import { nyGet, nyPost } from '../../../../lib/treeApi';
+
+export type NyPhase = 'before' | 'apply' | 'closed' | 'draft' | 'play' | 'end';
+export type NyBuff = 'speed' | 'wall' | 'link' | 'flank' | 'pioneer' | 'logi';
+
+export interface NyTeam {
+  slot: number;
+  name: string;
+  color: number;
+  count: number;
+  perDay: number;
+  checked: boolean;
+  lv: number | null;
+  /** ドラフトの順番（0 = 最初）*/
+  no: number | null;
+  buff: NyBuff | null;
+  auto: boolean;
+  /** バフを選んだ時刻 */
+  at: number | null;
+  start: number | null;
+  lim: number | null;
+  est: boolean | null;
+  /** 先生だけ */
+  power?: number | null;
+}
+
+export interface NyTeamView {
+  ok: true;
+  phase: NyPhase;
+  /** 先生用の練習の盤面 */
+  practice: boolean;
+  times: { open: string; close: string; draft: string; start: string; end: string };
+  eligible: boolean;
+  /** how: apply / wait（おまかせの候補）/ fill（12/24 0:00 の補充）/ join */
+  me: { slot: number | null; how: string; lead: boolean; deco: string | null } | null;
+  teams: NyTeam[];
+  can: 'apply' | 'join' | null;
+  /** おまかせの候補の人数 */
+  pool: number;
+  mine?: { name: string; lead: boolean; me: boolean; how: string }[];
+  draft?: { turn: number | null; myTurn: boolean; canPick: boolean; repUntil: number | null; buffs: { id: NyBuff; by: number | null }[] };
+  /** 先生だけ（?staff=1）*/
+  staff?: { slot: number; how: string; name: string; lead: boolean }[];
+  fixed?: boolean;
+}
+
+export type NyCheck = 'ok' | 'none' | 'grade' | 'taken' | 'self' | 'dup';
+
+/** staff = 先生の一覧・real = 先生が本番のチームを見る（ふだんの先生は練習の盤面）*/
+export const nyTeam = (staff = false, real = false) => nyGet<NyTeamView>(`team?x=1${staff ? '&staff=1' : ''}${real ? '&real=1' : ''}`);
+export const nyCheckNick = (n: string) => nyGet<{ ok: true; st: NyCheck; name: string | null }>(`team/check?n=${encodeURIComponent(n)}`);
+export const nyApply = (name: string, members: string[]) => nyPost<{ ok: true; slot: number }>('team/apply', { name, members });
+export const nyAddMembers = (members: string[]) => nyPost<{ ok: true; added: number }>('team/add', { members });
+export const nyJoin = () => nyPost<{ ok: true; slot?: number; wait?: boolean; how?: string }>('team/join');
+export const nyDraftPick = (buff: NyBuff) => nyPost<{ ok: true; buff: NyBuff }>('draft/pick', { buff });
+export type NyStaffOp =
+  | { op: 'check'; slot: number; name?: string }
+  | { op: 'lv'; slot: number; lv: number }
+  | { op: 'order'; slots: number[] }
+  | { op: 'fix' }
+  | { op: 'demo' }
+  | { op: 'reset' };
+export const nyTeamStaff = (body: NyStaffOp, real = false) => nyPost<{ ok: true }>(`team/staff${real ? '?real=1' : ''}`, body);

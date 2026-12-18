@@ -4,7 +4,7 @@
  * LIFF 内は「…」から ID / URL のモーダル（別のブラウザで使う）を開ける。
  */
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { importAiScreen, importXmasFlow } from '../../lib/lazyImports';
+import { importAiScreen, importNewyearFlow, importXmasFlow } from '../../lib/lazyImports';
 import type {
   ArenaInfo,
   BottleFragment,
@@ -64,7 +64,7 @@ import { BottleLetter } from './event/BottleLetter';
 import { BottleResult } from './event/BottleResult';
 import { InviteScreen } from './event/InviteScreen';
 import { InviteResult } from './event/InviteResult';
-import { isBottleEvent, isXmasEvent } from './event/EventNode';
+import { isBottleEvent, isNewyearEvent, isXmasEvent } from './event/EventNode';
 import type { XmasSub } from './event/xmas/xmasTypes';
 import { EventScreen } from './event/EventScreen';
 import { EventTestResult } from './event/EventTestResult';
@@ -127,6 +127,7 @@ const PENDING_GAP_MS = 30_000;
 /** 問題を解いている画面（ここにいる間は通知を取りに行かない）*/
 const AiScreen = lazy(() => importAiScreen().then((m) => ({ default: m.AiScreen })));
 const XmasFlow = lazy(() => importXmasFlow().then((m) => ({ default: m.XmasFlow })));
+const NewyearFlow = lazy(() => importNewyearFlow().then((m) => ({ default: m.NewyearFlow })));
 /** LINE の通知「AI塩谷βから返事が届いたよ」のリンク（?open=tree&ai=<質問 ID>）。ツリーを開いた後に 1 回だけ使う */
 function takeAiParam(): string | null {
   try {
@@ -222,7 +223,8 @@ type View =
   | { kind: 'ai'; qid: string | null; openId: string | null; back: View }
   // クリスマス「LET THERE BE LIGHT」（別チャンク・2026-12-05〜）。sub = 最初に開く画面（予告のノード → 遊び方 など）
   /** n: REPORT のトーストから開くたびに変える（クリスマスの画面を開いたままでも、その回を開き直す）*/
-  | { kind: 'xmas'; sub?: XmasSub | null; n?: number };
+  | { kind: 'xmas'; sub?: XmasSub | null; n?: number }
+  | { kind: 'newyear' };
 
 /**
  * 演出を止めるフラグ（LIFF WebView でアニメーションが固まったとき用）。
@@ -1239,6 +1241,11 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
           onEvent={() => {
             setEventMessage(null);
             if (subject) loadSeasonEvent(subject);
+            // お正月は塾全体で 1 つの盤面（科目に関係なく 1 つの画面・別チャンク）
+            if (isNewyearEvent(seasonEvent)) {
+              setView({ kind: 'newyear' });
+              return;
+            }
             // クリスマスは塾全体で 1 本のツリー（科目に関係なく 1 つの画面・別チャンク）
             if (isXmasEvent(seasonEvent)) {
               setView({ kind: 'xmas' });
@@ -1645,6 +1652,18 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
             onSolving={setXmasSolving}
             subjectName={subjectJa}
             onReport={report}
+          />
+        </Suspense>
+      )}
+      {view.kind === 'newyear' && (
+        <Suspense fallback={<div className={rootClass()}><div className="tr-center"><div className="tr-spinner" /></div></div>}>
+          <NewyearFlow
+            me={me}
+            onBack={() => {
+              if (subject) loadSeasonEvent(subject);
+              setView({ kind: 'tree' });
+            }}
+            onXmas={me.grade === '先生' ? () => setView({ kind: 'xmas' }) : undefined}
           />
         </Suspense>
       )}

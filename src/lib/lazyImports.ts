@@ -28,3 +28,6 @@ export const importAiScreen = () => import('../screens/tree/ai/AiScreen');
 
 /** クリスマス「LET THERE BE LIGHT」の画面（ツリーの中で開く別チャンク・vault 実装手順_クリスマス §14-4）*/
 export const importXmasFlow = () => import('../screens/tree/event/xmas/XmasFlow');
+
+/** お正月「RULE THE WAVES」の画面（ツリーの中で開く別チャンク・three.js もこの中だけ）*/
+export const importNewyearFlow = () => import('../screens/tree/event/newyear/NewyearFlow');

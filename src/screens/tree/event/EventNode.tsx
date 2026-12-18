@@ -24,8 +24,13 @@ export const isBottleEvent = (s: SeasonEventState | null | undefined) => !!s?.ev
 /** クリスマス「LET THERE BE LIGHT」（mode 'xmas'・2026-12-05〜・ボード T01）*/
 export const isXmasEvent = (s: SeasonEventState | null | undefined) => !!s?.event && (s.event.mode === 'xmas' || s.event.kind === 'xmas');
 
+/** お正月「RULE THE WAVES」（mode 'newyear'・2026-12-18 から先生用アカウントにだけ・?c=9）*/
+export const isNewyearEvent = (s: SeasonEventState | null | undefined) => !!s?.event && (s.event.mode === 'newyear' || s.event.kind === 'newyear');
+
 export function eventNodeState(s: SeasonEventState): EventNodeState | null {
   const ev = s.event;
+  // お正月: いつも出す（申請の前・受付中・開催中・終わりは画面の中で分ける）
+  if (ev && isNewyearEvent(s)) return 'open';
   // クリスマス: 予告（押すと遊び方）/ 開催中（今日まだ挑戦していないときは赤い「!」）/ 終了（12/25 まで完成したツリー・頂上の星）
   if (ev && isXmasEvent(s)) {
     if (ev.phase === 'soon') return 'soon';
@@ -65,6 +70,7 @@ export function EventNode({ state, subject, x, y, onOpen }: Props) {
   if (!st || !state.event) return null;
   if (isBottleEvent(state)) return <BottleNode state={state} st={st} x={x} y={y} onOpen={onOpen} />;
   if (isXmasEvent(state)) return <XmasNode state={state} st={st} subject={subject} x={x} y={y} onOpen={onOpen} />;
+  if (isNewyearEvent(state)) return <NewyearNode x={x} y={y} onOpen={onOpen} />;
   const ev = state.event;
   const a = EV_ASSET(ev.kind);
   const c = evColor(ev.kind);
@@ -272,6 +278,27 @@ function XmasNode({ state, st, subject, x, y, onOpen }: Props & { st: EventNodeS
         </span>
       </span>
       <span className="ev-dot ev-node-days" style={{ color: soon ? 'rgba(234,251,255,.6)' : '#FFF3C4' }}>{label}</span>
+    </button>
+  );
+}
+
+/**
+ * お正月のノード（ボード T01b の小さな版: 太陽・水平線・RULE THE WAVES）。
+ * shortcut: T01b の作り込み（六角の海・海を制す・状態ごとの札）は束 I（12/26 0:00 の切り替え）で入れる。いまは先生用の入口
+ */
+function NewyearNode({ x, y, onOpen }: { x: number; y: number; onOpen: () => void }) {
+  return (
+    <button type="button" className="ev-node nd is-newyear" aria-label="RULE THE WAVES を開く" style={{ left: x, top: y }} onClick={onOpen}>
+      <span style={{ display: 'block', width: 72, height: 72, boxSizing: 'border-box', padding: 2, background: '#00E5FF', boxShadow: '0 0 14px rgba(0,229,255,.55)' }}>
+        <span style={{ position: 'relative', display: 'block', width: '100%', height: '100%', overflow: 'hidden', background: 'linear-gradient(180deg,#0A1636 0%,#050B1C 55%,#02050E 100%)' }}>
+          <span aria-hidden="true" style={{ position: 'absolute', left: 17, top: 12, width: 34, height: 34, borderRadius: '50%', background: '#E8323C', boxShadow: '0 0 12px rgba(255,138,60,.5)' }} />
+          <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 36, bottom: 0, background: 'linear-gradient(180deg,#0B2A5A,#02050E)', borderTop: '1px solid #00E5FF' }} />
+        </span>
+      </span>
+      <span role="img" aria-label="RULE THE WAVES" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, marginTop: 4 }}>
+        <span className="ev-arc" style={{ fontSize: 5, lineHeight: 1, letterSpacing: '.6em', marginRight: '-.6em', color: '#FFF3C4', whiteSpace: 'nowrap' }}>RULE THE</span>
+        <span className="ev-arc" style={{ fontSize: 12, lineHeight: 1, color: '#E8EEFF', textShadow: '0 0 6px rgba(0,229,255,.6)' }}>WAVES</span>
+      </span>
     </button>
   );
 }

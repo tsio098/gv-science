@@ -388,8 +388,9 @@ export const startTreeSession = (subject: string, field: string, qtype: PlayKind
  * 抽選のチケットを返さない（古い LIFF が描けずに壊れないように・Proxy src/trophies.js xmasClient）。Proxy を先に出すこと
  */
 /** c=7 = 警告のお知らせ（look: 'warn'・赤い札とオーナメント）を描ける（2026-12-12・Proxy warnClient）
- * c=8 = ライブのミニチケット（event_tickets の subject 'live'・variant 10・通知 xmas_mini:1）を描ける（2026-12-15・Proxy miniClient）*/
-const C2 = 'c=8';
+ * c=8 = ライブのミニチケット（event_tickets の subject 'live'・variant 10・通知 xmas_mini:1）を描ける（2026-12-15・Proxy miniClient）
+ * c=9 = お正月「RULE THE WAVES」のノード・バナー・画面を描ける（2026-12-18・Proxy newyearClient）*/
+const C2 = 'c=9';
 /**
  * 先生用アカウントの日付の確認（季節イベント・2026-10-20）: LIFF の URL に ?evnow=2026-10-22T09:00+09:00（%2B09:00 でも可）を付けて開くと、
  * イベントの API に now= を付ける（Proxy は先生のときだけ使い、生徒は無視する）。evnow= を空にすると消す。
@@ -439,6 +440,18 @@ export function clearSeasonEventNow() {
 }
 /** 先生の確認用の日付（?evnow）。画面の「あと n 日」なども合わせる */
 export const seasonEventNowParam = evNow;
+/** 先生の確認用の日付を入れる（お正月の先生用の画面の「日付を進める」・30 分まで覚える＝evNow と同じ）。null で消す */
+export function setSeasonEventNow(v: string | null) {
+  try {
+    if (v) sessionStorage.setItem(EVNOW_KEY, JSON.stringify({ v, at: Date.now() }));
+    else clearSeasonEventNow();
+  } catch {
+    /* sessionStorage が使えない */
+  }
+}
+/** お正月（RULE THE WAVES）の道 /tree/newyear/*。型と呼び方は screens/tree/event/newyear/nyApi.ts（別チャンク）*/
+export const nyGet = <T>(p: string) => get<T>(`/tree/newyear/${p}${p.includes('?') ? '&' : '?'}${C2}${evQ()}`);
+export const nyPost = <T>(p: string, body: unknown = {}) => post<T>(`/tree/newyear/${p}${p.includes('?') ? '&' : '?'}${C2}${evQ()}`, body);
 const evQ = () => {
   const n = evNow();
   return n ? `&now=${encodeURIComponent(n)}` : '';
@@ -967,7 +980,7 @@ export interface SeasonEventInfo {
   id: string;
   kind: string;
   /** 遊び方（2026-10-25）: 'challenge' = 70 題（ハロウィン）/ 'bottle' = Message in a Bottle。古い Proxy は無し（= challenge）*/
-  mode?: 'challenge' | 'bottle' | 'xmas';
+  mode?: 'challenge' | 'bottle' | 'xmas' | 'newyear';
   name: string;
   startAt: number;
   endAt: number;
@@ -1016,6 +1029,8 @@ export interface SeasonEventState {
   /** クリスマスのノード（mode = 'xmas' で開催中のとき・?c=6）: 科目ごとの今日の残り回数（赤い「!」）*/
   /** goldPass = 金のおすそわけで選んだ科目（解き始めるまで・ノードに金のしるし・12-12 追加）*/
   xmas?: { todayLeft: Record<string, number>; goldPass?: string | null } | null;
+  /** お正月のノード（mode = 'newyear'・?c=9）。practice = 先生用の練習の盤面 */
+  newyear?: { practice: boolean } | null;
 }
 
 /** 提出（/tree/session/submit）の event */
