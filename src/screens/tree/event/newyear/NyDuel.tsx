@@ -468,7 +468,12 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   };
 
   const nextRound = (v.done ? v.rnd : v.rnd + 1) || 1;
-  const reload = () => nyDuelGet(v.id).then((g) => { stale.current = false; setV(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); if (g.done) setEnd(g); }).catch((e) => { stale.current = true; setErr(whyOf(e)); });
+  // 選べなくなったわざ（封じ）・防御を選べないラウンドに合わせて枠を直す
+  const fixPicks = (r: NyDuelView) => {
+    const m0 = r.moves[0] ?? 'tackle';
+    setPicks((p) => p.map((m) => (m === 'guard' ? (r.slots?.guard === false ? m0 : 'guard') : r.moves.includes(m) ? m : m0)));
+  };
+  const reload = () => nyDuelGet(v.id).then((g) => { stale.current = false; setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); if (g.done) setEnd(g); }).catch((e) => { stale.current = true; setErr(whyOf(e)); });
   const engage = async () => {
     if (busy || end) return;
     setBusy(true); setOpen(0); setErr(null);
@@ -489,9 +494,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     const sc = S.current;
     sc.hp = { me: r.hp.me, foe: r.hp.foe }; sc.poison = { ...r.poison }; sc.cs = {}; sc.pw = {}; sc.act = ''; sc.ek = [null, null];
     setV(r);
-    // 選べなくなったわざ（封じ）・枠の数の変化に合わせる
-    const m0 = r.moves[0] ?? 'tackle';
-    setPicks((p) => p.map((m) => (m === 'guard' ? (r.slots?.guard === false ? m0 : 'guard') : r.moves.includes(m) ? m : m0)));
+    fixPicks(r);
     setBusy(false);
     if (r.done) setEnd(r);
   };
