@@ -513,23 +513,23 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
         act: c.ch ? 'boss' : '', btn: 'ボス戦', why: c.ch ? '' : 'まだ包囲していない' });
     }
     if (c.kind === 'hq') return Object.assign(s, { title: (c.own >= 0 ? OPT.teamName(c.own) : '空き') + ' の本陣', g: TG[c.base], c: c.own >= 0 ? TEAM[c.own][0] : '#6E7896', why: c.own === M ? '奪えない · 隣のマスに挑める' : '奪えない' });
-    if (c.own < 0) return Object.assign(s, { title: '中立のマス', condK: '条件', cond: '正解 6 問以上（正答率 60%）· スコアがそのまま守りに', act: c.ch ? 'capture' : '', btn: '占領', why: c.ch ? '' : 'まだ隣に自軍のマスがない' });
+    if (c.own < 0) return Object.assign(s, { title: '中立のマス', condK: '条件', cond: '正解 6 問以上（正答率 60%）· スコアがそのまま守備スコアに', act: c.ch ? 'capture' : '', btn: '占領', why: c.ch ? '' : 'まだ隣に自軍のマスがない' });
     const t = TEAM[c.own][0], isoTag = iso.has(c.i) ? [tg('孤立', 'iso', false, c.own === M ? null : c.own)] : [];
     if (c.own === M) {
-      if (isFort(c)) return Object.assign(s, { title: '自軍のマス · 要塞', g: TG[M], c: t, numK: '守り', num: shown(c.def), tags: [tg('要塞 · 取られない', 'tower', true)], why: '要塞は補強できない' });
-      return Object.assign(s, { title: '自軍のマス' + (c.mk === 'toride' ? ' · 砦' : ''), g: TG[M], c: t, numK: '守り', num: shown(c.mk === 'toride' ? c.def * 1.2 : c.def), numSub: c.mk === 'toride' ? '（' + shown(c.def) + '）' : '',
-        tags: isoTag.concat(c.mk === 'toride' ? [tg('砦 守り +20%', 'tower', true)] : []),
-        condK: '補強', cond: 'スコア ' + shown(c.def) + ' を超えれば守りを書き換え · 低ければそのまま', act: 'reinforce', btn: '補強' });
+      if (isFort(c)) return Object.assign(s, { title: '自軍のマス · 要塞', g: TG[M], c: t, numK: '守備スコア', num: shown(c.def), tags: [tg('要塞 · 取られない', 'tower', true)], why: '要塞は補強できない' });
+      return Object.assign(s, { title: '自軍のマス' + (c.mk === 'toride' ? ' · 砦' : ''), g: TG[M], c: t, numK: '守備スコア', num: shown(c.mk === 'toride' ? c.def * 1.2 : c.def), numSub: c.mk === 'toride' ? '（' + shown(c.def) + '）' : '',
+        tags: isoTag.concat(c.mk === 'toride' ? [tg('砦 守備スコア +20%', 'tower', true)] : []),
+        condK: '補強', cond: 'スコア ' + shown(c.def) + ' を超えれば守備スコアを書き換え · 低ければそのまま', act: 'reinforce', btn: '補強' });
     }
     const tn = OPT.teamName(c.own);
-    if (isFort(c)) return Object.assign(s, { title: tn + ' のマス · 要塞', g: TG[c.own], c: t, numK: '守り', num: shown(c.def), tags: [tg('要塞 · 取られない', 'tower', false, c.own)], why: '要塞は奪えない' });
-    if (M == null) return Object.assign(s, { title: tn + ' のマス', g: TG[c.own], c: t, numK: '守り', num: shown(c.def), tags: isoTag });
+    if (isFort(c)) return Object.assign(s, { title: tn + ' のマス · 要塞', g: TG[c.own], c: t, numK: '守備スコア', num: shown(c.def), tags: [tg('要塞 · 取られない', 'tower', false, c.own)], why: '要塞は奪えない' });
+    if (M == null) return Object.assign(s, { title: tn + ' のマス', g: TG[c.own], c: t, numK: '守備スコア', num: shown(c.def), tags: isoTag });
     const f = fxOf(c), need = f.need, no = need > 1000;
     const tags = f.atk.map((a) => tg(a[0] + ' +' + a[1] + '%', a[2], true)).concat(f.tm.map((x) => x[1] < 0 ? tg(x[0] + ' ' + x[1] + ' 秒', x[2], true) : tg(x[0] + ' +' + x[1] + ' 秒', x[2], false, c.own)));
-    if (c.mk === 'toride') tags.push(tg('砦 守り +20%', 'tower', false, c.own));
-    return Object.assign(s, { title: tn + ' のマス', g: TG[c.own], c: t, numK: '守り', num: shown(f.def), numSub: c.mk === 'toride' ? '（' + shown(c.def) + '）' : '', tags,
+    if (c.mk === 'toride') tags.push(tg('砦 守備スコア +20%', 'tower', false, c.own));
+    return Object.assign(s, { title: tn + ' のマス', g: TG[c.own], c: t, numK: '守備スコア', num: shown(f.def), numSub: c.mk === 'toride' ? '（' + shown(c.def) + '）' : '', tags,
       condK: '条件', cond: '正解 6 問以上 · スコア ' + (no ? '満点でも届かない' : need.toFixed(1) + ' 以上') + (f.mult > 1 ? '（×' + f.mult.toFixed(2) + '）' : ''), condC: no ? '#FFB4C0' : '#E8EEFF',
-      act: c.ch && !no ? 'attack' : '', btn: '攻撃', sup: !!c.ch && !no, why: no ? '満点でも守りに届かない' : c.ch ? '' : '隣に自軍のマスがない' });
+      act: c.ch && !no ? 'attack' : '', btn: '攻撃', sup: !!c.ch && !no, why: no ? '満点でも守備スコアに届かない' : c.ch ? '' : '隣に自軍のマスがない' });
   }
 
   // ---------- 盤面を入れ替える

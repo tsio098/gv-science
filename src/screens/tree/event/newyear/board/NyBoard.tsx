@@ -17,7 +17,7 @@ export type NyBoardAct = 'attack' | 'capture' | 'reinforce' | 'support' | 'boss'
 export interface NyCapture { cell: number; from: { own: number; def: number }; to: { own: number; def: number } }
 const CHALLENGE = new Set(['attack', 'capture', 'reinforce']);
 // shortcut: 書き終えたことは書き終えた 1 回の読み込みでしか知らせない（そこで通信が切れたら出ない）。困ったら ny_plays に確認済みの列を足す
-const REC_JA: Record<string, string> = { take: '占領', steal: '奪取', reinforce: '補強', support: '支援マーク', hold: '守りはそのまま', fail: '奪取ならず', miss: '届かず', marked: '支援マークは付いていた', changed: '盤面が変わっていた', late: '採点だけ', closed: '終了後' };
+const REC_JA: Record<string, string> = { take: '占領', steal: '奪取', reinforce: '補強', support: '支援マーク', hold: '守備スコアはそのまま', fail: '奪取ならず', miss: '届かず', marked: '支援マークは付いていた', changed: '盤面が変わっていた', late: '採点だけ', closed: '終了後' };
 
 const START = Date.parse('2026-12-25T00:00:00+09:00'), H = 3600_000;
 const dayStart = (d: number) => (d <= 1 ? START : START + 5 * H + (d - 2) * 24 * H);
@@ -148,7 +148,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
           <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               <span style={{ fontSize: 14, lineHeight: 1.3 }}>どこに挑む？</span>
-              <span style={{ fontSize: 11, lineHeight: 1.4, color: '#8A9AC8' }}>光る点線のマスに挑める · 1 マスに 1 人 1 回 · 角の灯 = 守り</span>
+              <span style={{ fontSize: 11, lineHeight: 1.4, color: '#8A9AC8' }}>光る点線のマスに挑める · 1 マスに 1 人 1 回 · 角の灯 = 守備スコア</span>
             </div>
             {/* 途中の挑戦（そのマスが霧の中になっていても入れる）*/}
             {!!v?.going?.length && ok('attack') && (

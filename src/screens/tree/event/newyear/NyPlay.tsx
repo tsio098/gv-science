@@ -138,7 +138,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
     ...(kind === 'atk' ? [{ t: '始めた時点の盤面で条件が決まる', c: '#FFD86B' }] : []),
     { t: '画面を離れたら終了 · 決定した問題だけで採点', c: '#FFD86B' },
     { t: '正誤は 10 問のあとにまとめて', c: '#00E5FF' },
-    { t: kind === 'sup' ? '重ねがけなし · 使われなければ次の 5:00 に消える · このマスの 1 人 1 回を使う' : kind === 'rei' ? '超えたら守りをそのスコアに書き換え · 低ければそのまま（1 回は使う）' : kind === 'atk' ? `スコア × ${fm(mult)} が守り ${c ? f1(c.def) : ''} を超えれば奪取 · 同点は守る側` : `正答率 ${Math.round((c?.thr ?? 0.6) * 100)}% 以上で占領`, c: '#9FC3DA' },
+    { t: kind === 'sup' ? '重ねがけなし · 使われなければ次の 5:00 に消える · このマスの 1 人 1 回を使う' : kind === 'rei' ? '超えたら守備スコアをそのスコアに書き換え · 低ければそのまま（1 回は使う）' : kind === 'atk' ? `スコア × ${fm(mult)} が守備スコア ${c ? f1(c.def) : ''} を超えれば奪取 · 同点は守る側` : `正答率 ${Math.round((c?.thr ?? 0.6) * 100)}% 以上で占領`, c: '#9FC3DA' },
   ];
   const noLeft = b != null && b.left === 0 && !b.going;
   return (
@@ -167,7 +167,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
                       </div>
                       {c.own >= 0 && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                          <span style={{ fontSize: 12, color: '#9FC3DA' }}>守り{c.defUp ? ` （砦 +${Math.round(c.defUp * 100)}%）` : ''}</span>
+                          <span style={{ fontSize: 12, color: '#9FC3DA' }}>守備スコア{c.defUp ? ` （砦 +${Math.round(c.defUp * 100)}%）` : ''}</span>
                           <span className="arc chrome" style={{ fontSize: 28, lineHeight: 1, backgroundImage: SEAC }}>{f1(c.def)}</span>
                         </div>
                       )}
@@ -298,12 +298,12 @@ export function NyResultScreen({ result, session, marked, teamName, onBoard, onR
   const band = (() => {
     const kindK = `${KIND_JA[result.kind]} · ${result.kind === 'neu' ? '中立' : result.kind === 'rei' ? '自軍' : ownName}`;
     switch (o.effect) {
-      case 'steal': return { kindK, n: 'CAPTURE', head: 'CAPTURED!', msg: [`${ownName}のマスを`, '奪った'], sub: [`攻撃 ${f1(atk)}`, `守り ${f1(c.def)}`], flag: true };
-      case 'take': return { kindK, n: 'CLEAR', head: 'TERRITORY GET!', msg: ['中立のマスを', '占領した'], sub: [`守り ${f1(o.after?.def ?? sm.score)}`], flag: true };
-      case 'reinforce': return { kindK, n: 'GUARD', head: 'DEFENSE UP!', msg: ['守りを', '書き換えた'], sub: [`${f1(o.before?.def ?? c.def)} → ${f1(o.after?.def ?? sm.score)}`], flag: true };
+      case 'steal': return { kindK, n: 'CAPTURE', head: 'CAPTURED!', msg: [`${ownName}のマスを`, '奪った'], sub: [`攻撃 ${f1(atk)}`, `守備スコア ${f1(c.def)}`], flag: true };
+      case 'take': return { kindK, n: 'CLEAR', head: 'TERRITORY GET!', msg: ['中立のマスを', '占領した'], sub: [`守備スコア ${f1(o.after?.def ?? sm.score)}`], flag: true };
+      case 'reinforce': return { kindK, n: 'GUARD', head: 'DEFENSE UP!', msg: ['守備スコアを', '書き換えた'], sub: [`${f1(o.before?.def ?? c.def)} → ${f1(o.after?.def ?? sm.score)}`], flag: true };
       case 'support': return { kindK, n: 'SUPPORT', head: 'SUPPORT SET!', msg: ['支援マーク', `×${fm(1 + ((j.s ?? 0) * (result.supP ?? 20)) / 100)}`], sub: [], flag: true, mark: true };
-      case 'fail': return { kindK, n: 'OOPS', head: 'SO CLOSE...', msg: sm.correct < 6 ? [`あと ${6 - sm.correct} 問で`, '6 問'] : [`あと ${f1(Math.max(0.1, c.def - atk + 0.1))} で`, '奪取'], sub: [`攻撃 ${f1(atk)}`, `守り ${f1(c.def)}`], oops: true };
-      case 'hold': return { kindK, n: 'NEXT', head: 'KEEP GOING', msg: ['守りは', 'そのまま'], sub: [`スコア ${f1(sm.score)}`, `守り ${f1(c.def)}`] };
+      case 'fail': return { kindK, n: 'OOPS', head: 'SO CLOSE...', msg: sm.correct < 6 ? [`あと ${6 - sm.correct} 問で`, '6 問'] : [`あと ${f1(Math.max(0.1, c.def - atk + 0.1))} で`, '奪取'], sub: [`攻撃 ${f1(atk)}`, `守備スコア ${f1(c.def)}`], oops: true };
+      case 'hold': return { kindK, n: 'NEXT', head: 'KEEP GOING', msg: ['守備スコアは', 'そのまま'], sub: [`スコア ${f1(sm.score)}`, `守備スコア ${f1(c.def)}`] };
       case 'miss': return { kindK, n: 'NEXT', head: 'KEEP GOING', msg: result.kind === 'sup' ? ['今回は', '支援なし'] : ['今回は', '占領なし'], sub: result.kind === 'sup' ? ['正解 5 問から支援'] : [`あと ${Math.max(1, Math.ceil(c.thr * 10 - 1e-9) - sm.correct)} 問で ${Math.ceil(c.thr * 10 - 1e-9)} 問`] };
       case 'marked': return { kindK, n: 'NEXT', head: 'ALREADY SET', msg: ['支援マークは', 'もう付いていた'], sub: [] };
       case 'pending': return { kindK, n: 'NEXT', head: 'MORNING', msg: ['朝の集計中'], sub: ['5:00 の集計が終わったら', '盤面を開くと反映される'] };
