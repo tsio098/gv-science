@@ -321,7 +321,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const [, setTick] = useState(0);
   const paint = useCallback(() => setTick((x) => x + 1), []);
   const timers = useRef(new Set<number>());
-  const dead = useRef(false);   // 画面を離れたら、届いた応答の再生を始めない
+  const dead = useRef(false);
+  const stale = useRef(false);   // 失敗のあと状態を取り直せていない → 次の ENGAGE は取り直しだけ   // 画面を離れたら、届いた応答の再生を始めない
   const fastRef = useRef(false);
   const rm = useRef(typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const pid = useRef(0);
@@ -467,16 +468,18 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   };
 
   const nextRound = (v.done ? v.rnd : v.rnd + 1) || 1;
+  const reload = () => nyDuelGet(v.id).then((g) => { stale.current = false; setV(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); if (g.done) setEnd(g); }).catch((e) => { stale.current = true; setErr(whyOf(e)); });
   const engage = async () => {
     if (busy || end) return;
     setBusy(true); setOpen(0); setErr(null);
+    if (stale.current) { await reload(); setBusy(false); return; }
     const mine = picks.slice(0, v.slots?.n ?? 2);
     let r: NyDuelView;
     try { r = await nyDuelStep(v.id, mine); }
     catch (e) {
       setErr(whyOf(e));
-      // 取り直し終わるまで押せない（保存済みのラウンドの上に古い画面の選択で進めない）
-      await nyDuelGet(v.id).then((g) => { setV(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); if (g.done) setEnd(g); }).catch(() => {});
+      // 取り直し終わるまで押せない（保存済みのラウンドの上に古い画面の選択で進めない）・取り直せなければ次の ENGAGE も取り直し
+      await reload();
       setBusy(false);
       return;
     }
