@@ -162,7 +162,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport }: Props) 
       {sc === 'board' && !play && news && news.length > 0 && view.me?.slot != null && (
         <NyDuelResult
           kind={newsKind(news[0])}
-          who={`${newsDate(news[0].day)} · ${news[0].name}（${teamName(news[0].slot)}）`}
+          who={`${newsDate(news[0].at)} · ${news[0].name}（${teamName(news[0].slot)}）`}
           mySlot={view.me.slot}
           foeSlot={news[0].slot}
           foeName={news[0].name}

@@ -190,7 +190,7 @@ export interface NyDuelView {
   /** GET ?id= のときだけ */
   foe?: { name: string; slot: number; top: boolean };
 }
-export interface NyDuelNews { id: string; day: number; name: string; slot: number; res: 0 | 1; took: number[]; info: NyDuelInfo | null }
+export interface NyDuelNews { id: string; day: number; /** 終えた時刻 */ at: number; name: string; slot: number; res: 0 | 1; took: number[]; info: NyDuelInfo | null }
 export const nyDuelList = () => nyGet<NyDuelList>('duel');
 export const nyDuelGet = (id: string) => nyGet<NyDuelView>(`duel?id=${encodeURIComponent(id)}`);
 export const nyDuelStart = (h: string, kind: 'duel' | 'spar') => nyPost<NyDuelView>('duel/start', { h, kind });

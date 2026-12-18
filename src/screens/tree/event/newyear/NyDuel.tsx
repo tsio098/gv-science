@@ -474,8 +474,10 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     let r: NyDuelView;
     try { r = await nyDuelStep(v.id, mine); }
     catch (e) {
-      setErr(whyOf(e)); setBusy(false);
-      nyDuelGet(v.id).then((g) => { setV(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); if (g.done) setEnd(g); }).catch(() => {});
+      setErr(whyOf(e));
+      // 取り直し終わるまで押せない（保存済みのラウンドの上に古い画面の選択で進めない）
+      await nyDuelGet(v.id).then((g) => { setV(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); if (g.done) setEnd(g); }).catch(() => {});
+      setBusy(false);
       return;
     }
     if (dead.current) return;
@@ -778,7 +780,7 @@ export function NyDuelResult({ kind, who, mySlot, foeSlot, foeName, info, next, 
   type Row = { k: string; s?: string; a?: string; v: string; num?: boolean; c?: string };
   const D = (x: number) => String(Math.round(x / 10));
   const cells = info?.cells ?? [], kTook = !!info?.map?.took[0];
-  const tomorrow = next ? (Math.floor((next + 9 * 3600_000) / 86400_000) > Math.floor((now + 9 * 3600_000) / 86400_000) ? 'あす ' : '') + hm(next) : '';
+  const tomorrow = next && next <= now ? 'いま' : next ? (Math.floor((next + 9 * 3600_000) / 86400_000) > Math.floor((now + 9 * 3600_000) / 86400_000) ? 'あす ' : '') + hm(next) : '';
   const rows: Row[] = (() => {
     switch (kind) {
       case 'win': return [
@@ -852,8 +854,8 @@ export function NyDuelResult({ kind, who, mySlot, foeSlot, foeName, info, next, 
 }
 /** 翌朝の知らせ（I09）の 1 件 */
 export const newsKind = (n: NyDuelNews): RKind => (n.res === 1 ? 'mheld' : 'mlost');
-/** 知らせの日付（日 1 = 12/25）*/
-export const newsDate = (day: number) => {
-  const d = new Date(Date.parse('2026-12-25T00:00:00+09:00') + (day - 1) * 86400_000 + 9 * 3600_000);
+/** 知らせの日付（対戦を終えた日・JST）*/
+export const newsDate = (at: number) => {
+  const d = new Date(at + 9 * 3600_000);
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
 };
