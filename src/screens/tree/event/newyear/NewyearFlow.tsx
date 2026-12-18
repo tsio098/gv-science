@@ -4,7 +4,7 @@
  *   先生: 先生用の入口（NyStaffHub）から。先生の申請・挑戦は Proxy が練習の盤面（newyear-2027:staff）にする
  * 状態は GET /tree/newyear/team。開いたとき・画面から戻ったとき・送った後に取り直す（締め切り〜ドラフト中だけ 30 秒ごとにも）
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { TreeMe } from '../../../../lib/treeApi';
 import { seasonEventNowParam } from '../../../../lib/treeApi';
 import { useEvNow } from '../evTheme';
@@ -12,6 +12,8 @@ import type { NyTeamView } from './nyApi';
 import { nyTeam } from './nyApi';
 import { NyApply, NyChoose, NyJoin } from './NyEntry';
 import { NyDraft } from './NyDraft';
+// 盤面は three.js ごと別チャンク（申請・ドラフトの画面では読まない）
+const NyBoard = lazy(() => import('./board/NyBoard').then((m) => ({ default: m.NyBoard })));
 import type { NyStaffGo } from './NyStaff';
 import { NyStaffHub, NyStaffTeams } from './NyStaff';
 import '../../../../styles/tree-newyear.css';
@@ -23,7 +25,7 @@ interface Props {
   onXmas?: () => void;
 }
 
-type Screen = 'hub' | 'auto' | 'choose' | 'apply' | 'join' | 'draft' | 'teams' | 'teamsReal';
+type Screen = 'hub' | 'auto' | 'choose' | 'apply' | 'join' | 'draft' | 'teams' | 'teamsReal' | 'board';
 
 /** 生徒の画面（時期と状態から）*/
 function studentScreen(v: NyTeamView): Screen {
@@ -34,8 +36,8 @@ function studentScreen(v: NyTeamView): Screen {
     return 'choose';
   }
   if (v.phase === 'closed' || v.phase === 'draft') return inTeam ? 'draft' : 'join';
-  // 開催中・終わり（盤面は束 C）: いまはチームの札
-  return inTeam ? 'apply' : 'join';
+  // 開催中・終わり = 盤面（束 C）
+  return inTeam ? 'board' : 'join';
 }
 
 export function NewyearFlow({ me, onBack, onXmas }: Props) {
@@ -113,6 +115,11 @@ export function NewyearFlow({ me, onBack, onXmas }: Props) {
       {sc === 'draft' && <NyDraft view={view} now={now} onClose={back} onDone={reload} />}
       {sc === 'teams' && <NyStaffTeams real={false} now={now} onClose={back} />}
       {sc === 'teamsReal' && <NyStaffTeams real now={now} onClose={back} />}
+      {sc === 'board' && (
+        <Suspense fallback={<div className="tr-center"><div className="tr-spinner" /></div>}>
+          <NyBoard now={now} onClose={back} />
+        </Suspense>
+      )}
     </div>
   );
 }

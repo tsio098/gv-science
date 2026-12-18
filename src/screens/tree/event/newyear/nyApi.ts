@@ -64,3 +64,28 @@ export type NyStaffOp =
   | { op: 'demo' }
   | { op: 'reset' };
 export const nyTeamStaff = (body: NyStaffOp, real = false) => nyPost<{ ok: true }>(`team/staff${real ? '?real=1' : ''}`, body);
+
+/** 盤面（GET /tree/newyear/board・霧の外は ??????・先生は練習の盤面）*/
+export interface NyBoardView {
+  ok: true;
+  /** 盤面ができる前（12/25 0:00 の cron まで）は false */
+  ready: boolean;
+  day: number;
+  ver?: number;
+  slot: number | null;
+  teams: { slot: number; name: string; color: number }[];
+  map: string;
+  mapSha: string;
+  cells?: string;
+  top?: number[];
+  isolated?: number[];
+  marks?: { cell: number; kind: string; slot: number; until: number | null }[];
+  koma?: { cell: number; slot: number; name: string; me: boolean }[];
+  me?: { cell: number | null; moves: number } | null;
+  morning?: { day: number; counts: number[]; scores: number[] } | null;
+  /** 今日の挑戦の残り・ボス・アイテム（束 D・F・G で Proxy が返す）*/
+  left?: number;
+  boss?: number;
+  items?: number;
+}
+export const nyBoard = () => nyGet<NyBoardView>('board');

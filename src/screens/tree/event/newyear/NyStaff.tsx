@@ -94,7 +94,7 @@ const JUMPS: [string, string][] = [
   ['1/7 チケット', '2027-01-07T10:00:00+09:00'],
 ];
 
-export type NyStaffGo = 'entry' | 'draft' | 'teams' | 'teamsReal' | 'xmas';
+export type NyStaffGo = 'entry' | 'draft' | 'teams' | 'teamsReal' | 'board' | 'xmas';
 
 export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload }: { practice: NyTeamView | null; real: NyTeamView | null; now: number; evnow: string | null; onClose: () => void; onGo: (g: NyStaffGo) => void; onReload: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -154,6 +154,7 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
           <div className="ny-staffbar">
             <button type="button" className="ny-chipbtn" onClick={() => onGo('entry')}>参加・申請</button>
             <button type="button" className="ny-chipbtn" onClick={() => onGo('draft')}>ドラフト</button>
+            <button type="button" className="ny-chipbtn" onClick={() => onGo('board')}>盤面</button>
           </div>
         </div>
         <div className="ny-card">

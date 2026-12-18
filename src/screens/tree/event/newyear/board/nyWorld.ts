@@ -1,0 +1,610 @@
+// @ts-nocheck — ボード M01 の描画コード（three.js r128・素の JS）をほぼそのまま移したもの。型は付けない
+/**
+ * お正月の立体の盤面（束 C・ボード M01／見本 9rE5Kd1aGZmLfeQZhpv2ix・コマ 6jAJWD6cnDR4zKN3ETb7z6）
+ *   - 色・形・水面・低い解像度の描き方・操作は M01 のまま。見本の 61 マスの代わりに Proxy GET /tree/newyear/board の盤面を描く
+ *   - 霧（自軍から 2 マスより先）= 暗い水と枠だけ・建物も岩も出さない／まだ開いていないマスは格子なし
+ *   - 盤面を取り直したら update(data) で建物・コマ・印を作り直す（カメラはそのまま）
+ * Claude の仮（やること.md に 1 行）: 近くのボス x0〜x5 = §9 の表の順／本陣の型は 天守・西洋の城 を交互（6 つの型のうちコードにあるのは 2 つ）／占領されたボスは渦とボスを消してチームの色のマス（錨はまだ）
+ */
+import * as THREE from 'three';
+
+export interface NyWorldData {
+  map: string;
+  day: number;
+  /** 553 × 6 文字（霧・まだ開いていないマスは ??????）*/
+  cells: string;
+  slot: number | null;
+  isolated: number[];
+  marks: { cell: number; kind: string; slot: number }[];
+  koma: { cell: number; slot: number; name: string; me: boolean }[];
+}
+export interface NySheet {
+  i: number;
+  title: string; g: string; c: string; numK: string; num: string; numSub: string; numC: string;
+  tags: { t: string; i: string; c: string; bd: string; bg: string }[];
+  condK: string; cond: string; condC: string;
+  /** 押せるボタン（attack / capture / reinforce / boss）と支援 */
+  act: string; btn: string; sup: boolean; why: string;
+}
+
+export const NY_BOSS_NAMES = ['ダイオウイカ', 'ミツクリザメ', 'リュウグウノツカイ', 'ダイオウグソクムシ', 'チョウチンアンコウ', 'デメニギス', 'フクロウナギ'];
+const BOSS_BUFF = ['占領した子の 1 日の挑戦 +1', 'チームの攻めの解答時間 −2 秒/問', '毎朝 チームの 1 人に 魚雷・偵察・機雷のどれか', '占領した子に要塞化 1', 'チームの守る側の支援 +3 秒/マス', '味方の支援 ×1.3', '挟撃・鶴翼 +15%'];
+const BOSS_IMG = ['boss_squid', 'boss_goblin', 'boss_oarfish', 'boss_isopod_v2_side', 'boss_anglerfish', 'boss_barreleye', 'boss_gulper'];
+
+export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s: NySheet | null) => void; teamName: (slot: number) => string }) {
+  const T = THREE;
+  // ---------- 色（48 色。この中にない色は出さない）
+  const TEAM = [ // 明るい・中・暗い・海（明）・海（暗）
+   ['#FF5068','#C8304A','#8E2238','#45142E','#2A0C22'], ['#EAF0FF','#C6CEDF','#6E7896','#2E3552','#1C2238'], ['#FFD84A','#C9952E','#8A6A1C','#3A2E1A','#241C12'],
+   ['#4F8BFF','#3460C0','#24407A','#142C66','#0C1C45'], ['#3DF29A','#22B070','#1A7A52','#0E3A3A','#0A2628'], ['#C77DFF','#7A44B0','#3A1F5C','#2A1648','#1A0E30']];
+  const PAL = [...new Set(['#02050F','#050B1E','#0A1530','#0F1F45','#16305E','#1E4A7A','#2A6E9A','#3FA7C9','#7FE3F0','#00E5FF',
+   '#3A0F2A','#6E1430','#B01E36','#E8364A','#FF5A3C','#FF8A3A','#FFC15A','#FFE9A8',
+   '#4A5373','#98A2BC','#EEF2FA','#2A1A16','#4A2E22','#6E4630','#9A6A44','#FFFFFF', ...TEAM.flat()])];
+  while (PAL.length < 64) PAL.push(PAL[0]);
+  const W3 = (q, r) => [43.30127 * (q + r / 2), 37.5 * r];
+  const K = (q, r) => q + ',' + r;
+  const DIRS = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+  const N = 36, OFF = 18;   // マスの表（地図は q, r = −17〜17）
+
+  // ---------- 地図（形は固定・中身は update で）
+  let cells = new Map(), list = [], M = null, iso = new Set(), KOMA = [], dayNow = 1;
+  function parseMap(map) {
+    list = map.split(';').map((s, i) => { const [q, r, t, d] = s.split(','); return { i, q: +q, r: +r, t, day: +d,
+      kind: t === 's' ? '' : t === 'r' ? 'rock' : t[0] === 'b' ? 'hq' : 'boss', base: t[0] === 'b' ? +t.slice(1) : -1, boss: t === 'c' ? 0 : t[0] === 'x' ? +t.slice(1) + 1 : -1,
+      own: -1, def: 0, vis: 0, ch: 0, mk: '' }; });
+    cells = new Map(list.map((c) => [K(c.q, c.r), c]));
+  }
+  const nb = (c, k) => cells.get(K(c.q + DIRS[k][0], c.r + DIRS[k][1])) || null;
+  const nbrs = (c, f) => DIRS.map((_, k) => nb(c, k)).filter((n) => n && f(n));
+
+  // ---------- 形を作る道具（色つき・平らな面）
+  const M4 = (x, y, z, ry, rx, rz, s, sy, sz) => new T.Matrix4().compose(new T.Vector3(x || 0, y || 0, z || 0), new T.Quaternion().setFromEuler(new T.Euler(rx || 0, ry || 0, rz || 0, 'YXZ')), new T.Vector3(s == null ? 1 : s, sy == null ? (s == null ? 1 : s) : sy, sz == null ? (s == null ? 1 : s) : sz));
+  const LAMB = new T.MeshLambertMaterial({ vertexColors: true });
+  class B {
+    constructor() { this.p = []; this.c = []; }
+    add(g, col, m) { const gg = g.index ? g.toNonIndexed() : g; if (m) gg.applyMatrix4(m); const a = gg.attributes.position.array, c = new T.Color(col); for (let i = 0; i < a.length; i += 3) { this.p.push(a[i], a[i + 1], a[i + 2]); this.c.push(c.r, c.g, c.b); } return this; }
+    mesh() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, LAMB); m.castShadow = m.receiveShadow = true; return m; }
+  }
+  const box = (w, h, d) => new T.BoxGeometry(w, h, d).translate(0, h / 2, 0);
+  const cyl = (rt, rb, h, seg) => new T.CylinderGeometry(rt, rb, h, seg || 6).translate(0, h / 2, 0);
+  const cone = (r, h, seg) => new T.ConeGeometry(r, h, seg || 4).translate(0, h / 2, 0);
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+
+  function keep(b, x, y, z, s, t) {
+    const tc = TEAM[t];
+    b.add(cyl(11 * s, 14.5 * s, 7 * s, 4), '#98A2BC', M4(x, y, z, Math.PI / 4));
+    b.add(cyl(14.6 * s, 14.9 * s, 1.2 * s, 4), '#6E7896', M4(x, y, z, Math.PI / 4));
+    let yy = y + 7 * s; const tiers = [[17, 8, 14], [12.5, 6.5, 10.5], [8.5, 5.5, 7]];
+    tiers.forEach(([w, h, d], i) => {
+      b.add(box(w * s, h * s, d * s), '#EEF2FA', M4(x, yy, z));
+      for (let k = -1; k <= 1; k += 2) { b.add(box(1.6 * s, 2.2 * s, 0.4 * s), '#1C2238', M4(x + k * w * s * 0.24, yy + h * s * 0.45, z + d * s / 2)); b.add(box(0.4 * s, 2.2 * s, 1.6 * s), '#1C2238', M4(x + w * s / 2, yy + h * s * 0.45, z + k * d * s * 0.24)); }
+      yy += h * s;
+      const rw = Math.hypot(w + 5, d + 5) / 2 * s;
+      b.add(cyl(i === 2 ? 0.8 * s : rw * 0.45, rw, (i === 2 ? 6 : 4.2) * s, 4), '#2E3552', M4(x, yy - 0.6 * s, z, Math.PI / 4, 0, 0, 1, 1, (d + 5) / (w + 5)));
+      b.add(cyl(rw * 1.02, rw * 1.02, 0.7 * s, 4), '#4A5373', M4(x, yy - 0.9 * s, z, Math.PI / 4, 0, 0, 1, 1, (d + 5) / (w + 5)));
+      if (i === 0) for (let k = -1; k <= 1; k += 2) b.add(box(2.6 * s, 5 * s, 0.4 * s), tc[0], M4(x + k * 4.5 * s, yy - 6.4 * s, z + d * s / 2 + 0.3 * s));
+      if (i < 2) yy += 2.2 * s;
+      else { b.add(box(1.2 * s, 2 * s, 1.2 * s), '#FFD84A', M4(x - 2.6 * s, yy + 4 * s, z)); b.add(box(1.2 * s, 2 * s, 1.2 * s), '#FFD84A', M4(x + 2.6 * s, yy + 4 * s, z)); }
+    });
+    return yy;
+  }
+  function flag(b, x, y, z, h, t) {
+    b.add(cyl(0.45, 0.45, h, 5), '#C6CEDF', M4(x, y, z));
+    b.add(box(7, 4.4, 0.5), TEAM[t][0], M4(x + 3.7, y + h - 4.8, z));
+    b.add(box(7, 1.2, 0.55), TEAM[t][1], M4(x + 3.7, y + h - 4.8, z));
+    b.add(new T.IcosahedronGeometry(0.9, 0), '#FFD84A', M4(x, y + h + 0.4, z));
+  }
+  function dock(b, x, z, t) {
+    b.add(cyl(21.8, 23, 4, 6), '#2E3552', M4(x, -3, z));
+    b.add(cyl(20.6, 21.8, 5.5, 6), '#6E7896', M4(x, 1, z));
+    b.add(new T.CircleGeometry(20.6, 6, Math.PI / 2).rotateX(-Math.PI / 2), '#98A2BC', M4(x, 6.52, z));
+    for (let k = 0; k < 3; k++) b.add(box(10, 1.8, 3), k % 2 ? '#6E7896' : '#4A5373', M4(x, 4.7 - k * 1.8, z + 19 + k * 2.6));
+    for (let i = 0; i < 6; i++) { const a = (-90 + 60 * i + 30) * Math.PI / 180; b.add(cyl(1.1, 1.3, 2.4, 6), '#1C2238', M4(x + Math.cos(a) * 16.5, 6.5, z + Math.sin(a) * 16.5)); }
+    flag(b, x - 15.5, 6.5, z + 6, 20, t);
+  }
+  function beam(b, x0, y0, z0, x1, y1, z1, r, col, seg) {
+    const d = new T.Vector3(x1 - x0, y1 - y0, z1 - z0), L = d.length();
+    const g = new T.CylinderGeometry(r, r, L, seg || 4).translate(0, L / 2, 0);
+    const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize());
+    b.add(g, col, new T.Matrix4().compose(new T.Vector3(x0, y0, z0), q, new T.Vector3(1, 1, 1)));
+  }
+  let GLOWS = [], BEAMS = [];
+  function lightFort(b, x, z, t) {
+    const tc = TEAM[t];
+    b.add(cyl(17.5, 19, 4, 12), '#2E3552', M4(x, -3, z));
+    b.add(cyl(16, 17.5, 8, 12), '#6E7896', M4(x, 1, z));
+    b.add(new T.CircleGeometry(15.8, 12).rotateX(-Math.PI / 2), '#98A2BC', M4(x, 9.02, z));
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; if (i % 2) b.add(box(2.6, 2.2, 1.6), '#98A2BC', M4(x + Math.cos(a) * 15.6, 9, z + Math.sin(a) * 15.6, -a + Math.PI / 2)); }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 8; b.add(new T.CylinderGeometry(0.8, 1, 5, 6).rotateZ(Math.PI / 2), '#1C2238', M4(x + Math.cos(a) * 15.2, 10.2, z + Math.sin(a) * 15.2, -a)); }
+    for (let k = 0; k < 2; k++) { const a = k ? 2.2 : 0.9; b.add(box(3.6, 5.4, 0.4), tc[0], M4(x + Math.cos(a) * 17.2, 2.6, z + Math.sin(a) * 17.2, -a + Math.PI / 2)); }
+    b.add(box(8, 4.6, 6.4), '#C6CEDF', M4(x - 7.5, 9, z + 5)); b.add(new T.CylinderGeometry(3.6, 3.6, 8.6, 3).rotateZ(Math.PI / 2).rotateX(Math.PI), '#4A5373', M4(x - 7.5, 15.3, z + 5, 0, 0, 0, 1, 0.65, 1));
+    b.add(box(1.8, 2.8, 0.3), '#2A1A16', M4(x - 7.5, 9, z + 8.3));
+    const tx = x + 2.5, tz = z - 2.5; let y = 9;
+    [[7.4, 6.8, 10, '#EEF2FA'], [6.8, 6.5, 2.6, tc[0]], [6.5, 5.8, 10, '#EEF2FA'], [5.8, 5.6, 2, '#98A2BC']].forEach(([rb, rt, h, col]) => { b.add(cyl(rt, rb, h, 10), col, M4(tx, y, tz)); y += h; });
+    for (let k = 0; k < 3; k++) b.add(box(1.3, 2, 0.4), '#1C2238', M4(tx, 12 + k * 7, tz + 7 - k * 0.6));
+    b.add(cyl(7.2, 7.2, 1.2, 10), '#1C2238', M4(tx, y, tz)); y += 1.2;
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; b.add(box(0.45, 2.2, 0.45), '#1C2238', M4(tx + Math.cos(a) * 6.8, y, tz + Math.sin(a) * 6.8)); }
+    GLOWS.push([tx, y + 2.6, tz, 3.8, 5.2]); BEAMS.push([tx, y + 2.6, tz, 90]);
+    b.add(cyl(4.6, 4.6, 0.8, 10), '#2E3552', M4(tx, y + 5.2, tz)); b.add(cone(5, 3.8, 10), '#2E3552', M4(tx, y + 6, tz));
+    b.add(new T.IcosahedronGeometry(0.9, 0), '#FFD84A', M4(tx, y + 10.2, tz));
+    flag(b, x + 11, 9, z + 8, 12, t);
+  }
+  function lightToride(b, x, z, t) {
+    const tc = TEAM[t];
+    for (let i = 0; i < 7; i++) { const a = (i * 60 + 30) * Math.PI / 180, rr = i === 6 ? 0 : 12.5; b.add(cyl(1.3, 1.5, 11, 6), '#4A5373', M4(x + Math.cos(a) * rr, -4, z + Math.sin(a) * rr)); }
+    for (let k = -3; k <= 3; k++) b.add(box(3.2, 1.6, 27 - Math.abs(k) * 2.6), k % 2 ? '#98A2BC' : '#6E7896', M4(x + k * 3.3, 6, z));
+    for (const i of [0, 3, 4]) { const a0 = (-90 + 60 * i) * Math.PI / 180, a1 = (-90 + 60 * (i + 1)) * Math.PI / 180, rr = 13;
+      for (let k = 0; k < 4; k++) { const f = (k + 0.5) / 4; b.add(cyl(0.8, 0.9, 3.4, 5), '#6E7896', M4(x + Math.cos(a0) * rr * (1 - f) + Math.cos(a1) * rr * f, 7.6, z + Math.sin(a0) * rr * (1 - f) + Math.sin(a1) * rr * f)); } }
+    const cx = x - 1.5, cz = z - 1.5, H = 17, y0 = 7.6, R0 = 5.4, R1 = 2.4;
+    const leg = (i, h) => { const a = Math.PI / 4 + i * Math.PI / 2, r = R0 + (R1 - R0) * h / H; return [cx + Math.cos(a) * r, y0 + h, cz + Math.sin(a) * r]; };
+    for (let i = 0; i < 4; i++) { const [a0, b0, c0] = leg(i, 0), [a1, b1, c1] = leg(i, H); beam(b, a0, b0, c0, a1, b1, c1, 0.7, '#6E7896');
+      const [p0, q0, r0] = leg(i, 1.5), [p1, q1, r1] = leg((i + 1) % 4, 9), [p2, q2, r2] = leg((i + 1) % 4, 1.5), [p3, q3, r3] = leg(i, 9);
+      beam(b, p0, q0, r0, p1, q1, r1, 0.35, '#98A2BC'); beam(b, p2, q2, r2, p3, q3, r3, 0.35, '#98A2BC'); }
+    b.add(box(6.6, 1, 6.6), '#C6CEDF', M4(cx, y0 + H, cz));
+    b.add(box(5.8, 1.4, 0.4), tc[1], M4(cx, y0 + H - 1.4, cz + 3.4));
+    GLOWS.push([cx, y0 + H + 2.2, cz, 1.9, 2.6, tc[0]]);
+    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; b.add(box(0.5, 2.8, 0.5), '#4A5373', M4(cx + Math.cos(a) * 2.6, y0 + H + 1, cz + Math.sin(a) * 2.6)); }
+    b.add(cone(4.4, 2.8, 4), tc[1], M4(cx, y0 + H + 3.8, cz, Math.PI / 4));
+    flag(b, x + 8, 7.6, z + 5, 14, t);
+  }
+  function euroCastle(b, x, y, z, t) {
+    const tc = TEAM[t];
+    b.add(box(18, 9, 18), '#98A2BC', M4(x, y, z));
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { const a = i * Math.PI / 2, f = (k - 1.5) * 4.2; b.add(box(2, 2, 1.6), '#C6CEDF', M4(x + Math.cos(a) * 8.6 - Math.sin(a) * f, y + 9, z + Math.sin(a) * 8.6 + Math.cos(a) * f, -a + Math.PI / 2)); }
+    b.add(box(10, 14, 10), '#C6CEDF', M4(x - 1, y + 9, z - 1));
+    for (let k = 0; k < 3; k++) { b.add(box(1.4, 2.4, 0.4), '#1C2238', M4(x - 4 + k * 3, y + 17, z + 4.1)); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; b.add(box(1.8, 1.8, 1.8), '#EEF2FA', M4(x - 1 + Math.cos(a) * 5, y + 23, z - 1 + Math.sin(a) * 5, -a)); }
+    b.add(cone(5.8, 7, 8), '#2E3552', M4(x - 1, y + 24.8, z - 1));
+    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, px = x + Math.cos(a) * 11.5, pz = z + Math.sin(a) * 11.5;
+      b.add(cyl(3.4, 3.8, 15, 8), '#C6CEDF', M4(px, y, pz)); b.add(cyl(4, 4, 1, 8), '#98A2BC', M4(px, y + 15, pz)); b.add(cone(4.4, 6.5, 8), '#2E3552', M4(px, y + 16, pz));
+      b.add(box(0.9, 1.8, 0.3), '#1C2238', M4(px + Math.cos(a) * 3.6, y + 10, pz + Math.sin(a) * 3.6, -a + Math.PI / 2)); }
+    b.add(box(5, 6.4, 0.6), '#2A1A16', M4(x, y, z + 9)); b.add(cyl(2.5, 2.5, 0.6, 8).rotateX(Math.PI / 2), '#2A1A16', M4(x, y + 6.4, z + 9.3));
+    for (let k = -1; k <= 1; k += 2) b.add(box(2.6, 5.4, 0.4), tc[0], M4(x + k * 5.5, y + 2.5, z + 9.2));
+    flag(b, x - 1, y + 31.8, z - 1, 8, t);
+  }
+  function rocks(b, x, z, seed) {
+    sd = seed; for (let i = 0; i < 6; i++) { const a = rnd() * 6.28, rr = i ? 5 + rnd() * 10 : 0, h = i ? 0.6 + rnd() * 0.8 : 1.6, s = i ? 3 + rnd() * 4 : 7.5;
+      b.add(new T.DodecahedronGeometry(s, 0), rnd() > 0.5 ? '#4A5373' : '#2E3552', M4(x + Math.cos(a) * rr, -1, z + Math.sin(a) * rr, rnd() * 6, rnd() * 0.6, rnd() * 0.6, 1, h * 1.4, 1)); }
+  }
+
+  // ---------- three.js の準備
+  const renderer = new T.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(3, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.BasicShadowMap;
+  stage.appendChild(renderer.domElement); Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', touchAction: 'none' });
+  const scene = new T.Scene(); scene.background = new T.Color('#050B1E'); scene.fog = new T.Fog('#0A1530', 900, 2600);
+  const camera = new T.PerspectiveCamera(30, 1, 10, 6000);
+  const SUN = new T.Vector3(-0.42, 0.34, -0.84).normalize();
+  const KEY = new T.Vector3(-0.5, 0.78, 0.38).normalize();
+  scene.add(new T.HemisphereLight('#8EA4DA', '#241A3A', 0.62));
+  const rim = new T.DirectionalLight('#FF6A4A', 0.55); rim.position.copy(SUN).multiplyScalar(400); scene.add(rim);
+  const sun = new T.DirectionalLight('#FFE6D0', 0.72); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 10, far: 1200 }); sun.shadow.bias = -0.0015; scene.add(sun); scene.add(sun.target);
+  const sky = new T.Mesh(new T.SphereGeometry(4000, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
+    uniforms: { sun: { value: SUN } },
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec3 vD; uniform vec3 sun;
+    void main(){ float h = vD.y; vec2 a = normalize(vD.xz), s = normalize(sun.xz); float az = max(dot(a,s),0.);
+      vec3 c = mix(vec3(.04,.08,.19), vec3(.008,.02,.06), smoothstep(0.,.5,h));
+      float g = pow(az, 18.) * exp(-max(h,0.)*16.); c = mix(c, vec3(.69,.12,.21), clamp(g*1.4,0.,1.)); c = mix(c, vec3(1.,.35,.24), clamp(g*g*1.3,0.,1.));
+      float st = step(.5, fract(h*90.)); c = mix(c, vec3(.43,.08,.19), g*.5*st*step(.01,h));
+      if (h < 0.) c = vec3(.02,.04,.12);
+      gl_FragColor = vec4(c,1.); }` }));
+  sky.renderOrder = -1; scene.add(sky);
+
+  // ---------- 海（マス・持ち主・霧・波・泡・渦の穴はここで描く）
+  // マスの表: r = 持ち主 + 1（霧は 0）・g = 挑める・b = 岩礁 1／コマを動かせる 2／一騎打ちで取れる 3・a = 255 見える／128 霧／0 地図の外・まだ開いていない
+  const OWN_D = new Uint8Array(N * N * 4);
+  const ownTex = new T.DataTexture(OWN_D, N, N, T.RGBAFormat); ownTex.magFilter = ownTex.minFilter = T.NearestFilter;
+  const NF = 64, NH = 7;   // shortcut: 泡は 64 か所まで（霧なしの先生の画面では遠くの岩礁の泡が出ないことがある）
+  const FOAM = Array.from({ length: NF }, () => new T.Vector4(0, 0, -99, 0));
+  const HOLES = Array.from({ length: NH }, () => new T.Vector4(0, 0, 0, 0));
+  const U = { uT: { value: 0 }, uOwn: { value: ownTex }, uSun: { value: SUN }, uFoam: { value: FOAM }, uHole: { value: HOLES },
+    uTeamA: { value: TEAM.map((t) => new T.Color(t[0])) }, uTeamM: { value: TEAM.map((t) => new T.Color(t[2])) }, uTeamS: { value: TEAM.map((t) => new T.Color(t[3])) }, uTeamD: { value: TEAM.map((t) => new T.Color(t[4])) } };
+  const waterMat = new T.MeshLambertMaterial({ color: '#0A1530' });
+  waterMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+  varying vec3 vW; uniform float uT; uniform sampler2D uOwn; uniform vec3 uSun; uniform vec4 uFoam[${NF}]; uniform vec4 uHole[${NH}]; uniform vec3 uTeamA[6]; uniform vec3 uTeamM[6]; uniform vec3 uTeamS[6]; uniform vec3 uTeamD[6];
+  float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+  float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
+  vec2 hround(vec2 a){ vec3 c=vec3(a.x,-a.x-a.y,a.y), rc=floor(c+.5), d=abs(rc-c); if(d.x>d.y&&d.x>d.z) rc.x=-rc.y-rc.z; else if(d.y>d.z) rc.y=-rc.x-rc.z; else rc.z=-rc.x-rc.y; return vec2(rc.x,rc.z); }
+  vec4 cellAt(vec2 h){ vec2 uv=(h+${OFF}.5)/${N}.; if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))) return vec4(0.); return texture2D(uOwn, uv)*255.; }
+  vec3 wCol; vec3 wGlint;`).replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( diffuse, opacity );
+  { vec2 p = vW.xz; float t = uT;
+    for (int i = 0; i < ${NH}; i++) if (uHole[i].z > 0. && length(p - uHole[i].xy) < uHole[i].z) discard;
+    vec2 hf = vec2((0.57735*p.x - p.y/3.)/25., (2./3.*p.y)/25.); vec2 h = hround(hf);
+    vec2 cc = vec2(43.30127*(h.x+h.y/2.), 37.5*h.y), l = p - cc;
+    float a0 = l.x, a1 = dot(l, vec2(.5,.8660254)), a2 = dot(l, vec2(-.5,.8660254));
+    float m = max(abs(a0), max(abs(a1), abs(a2))); float ed = 21.6506 - m;
+    vec2 nd = abs(a0)>=m-1e-4 ? vec2(sign(a0),0.) : abs(a1)>=m-1e-4 ? vec2(0.,sign(a1)) : vec2(-sign(a2), sign(a2));
+    vec4 me = cellAt(h), nb = cellAt(h + nd);
+    float fw = max(fwidth(ed), .02);
+    float inB = step(254., me.a), inF = step(100., me.a) * (1. - inB);
+    float dist = length(cameraPosition - vW);
+    float sw = n2(p*.011 + vec2(t*.02, -t*.015)) * .6 + n2(p*.045 - vec2(t*.05, 0.)) * .4;
+    int ow = int(me.r + .5) - 1;
+    vec3 tA = vec3(0.), tM = vec3(0.), tS = vec3(0.), tD = vec3(0.);
+    for (int i = 0; i < 6; i++) if (i == ow) { tA = uTeamA[i]; tM = uTeamM[i]; tS = uTeamS[i]; tD = uTeamD[i]; }
+    vec3 c = sw < .42 ? vec3(.020,.043,.118) : sw < .7 ? vec3(.039,.082,.188) : vec3(.059,.122,.271);
+    if (ow >= 0) c = sw < .64 ? tD : tS;
+    if (inB < .5) c = sw < .62 ? vec3(.020,.043,.118) : vec3(.039,.082,.188);
+    if (inF > .5) c = vec3(.008,.02,.059);
+    float fz = max(fwidth(p.y), .05), ln = p.y / 8.;
+    float lane = floor(ln), ly = (fract(ln) - .5) * 8.;
+    float ph = h21(vec2(lane, 3.));
+    float segx = fract(p.x / 46. + ph * 9. + t * (.035 + ph * .05) + sin(lane * .9 + t * .5) * .08);
+    float wmask = (1. - step(fz * .9, abs(ly - sin(p.x*.05 + lane)*1.2))) * step(.74, segx) * step(.35, n2(vec2(p.x*.02 - t*.1, lane*1.3))) * (1. - inF);
+    vec3 crest = ow >= 0 ? tM : (n2(vec2(lane, p.x*.01)) > .5 ? vec3(.118,.29,.478) : vec3(.165,.431,.604));
+    c = mix(c, crest, wmask * (1. - step(1300., dist)));
+    int no = int(nb.r + .5) - 1;
+    float fade = 1. - step(1500., dist);
+    if (inF > .5) c = mix(c, vec3(.039,.082,.188), (1. - step(fw*1.05, ed)) * fade);   // 霧: 暗い枠だけ
+    if (inB > .5) {
+      float edgeL = 1. - step(fw*1.05, ed);
+      vec3 lc = ow >= 0 ? (no == ow ? tS : tM) : vec3(.059,.122,.271);
+      c = mix(c, lc, edgeL * fade);
+      if (ow >= 0 && no != ow) { float gl = 1. - smoothstep(0., 7., ed); c = mix(c, tM, step(.5, gl) * fade); c = mix(c, tA, (1. - step(fw*1.05, ed)) * fade); }   // にじむ帯（12-07 13:34 先生）
+      if (me.g > .5) { float ang = atan(l.y, l.x); float dsh = step(.5, fract(ang * 3.8197 - t*.35));
+        float band = step(fw*2.2, ed) * (1. - step(fw*4.2, ed)); c = mix(c, vec3(0.,.898,1.), band * dsh); }
+      if (me.b > 1.5) { float ang = atan(l.y, l.x); float dsh = step(.5, fract(ang * 3.8197 + (me.b > 2.5 ? -t : t)*.5));
+        float band = step(fw*2.2, ed) * (1. - step(fw*4.8, ed)); c = mix(c, me.b > 2.5 ? vec3(1.,.757,.353) : vec3(.239,.949,.604), band * dsh); }
+    }
+    float fo = 0.;
+    for (int i = 0; i < ${NF}; i++) { vec4 f = uFoam[i]; if (f.z < 0.) continue; float d = length(p - f.xy) - f.z; if (abs(d) > 16.) continue;
+      float wdt = f.w > .5 ? 1.4 : 2.2; float br = step(.5, n2(vec2(atan(p.y-f.y, p.x-f.x)*(f.w>.5?2.:7.), t*.8) + p*.06));
+      fo = max(fo, (1. - step(wdt, d)) * step(-.6, d) * br);
+      if (f.w < .5) { float rp = fract(t*.18 + float(i)*.37); fo = max(fo, step(abs(d - 4. - rp*10.), .7) * (1. - rp) * step(.55, n2(vec2(atan(p.y-f.y,p.x-f.x)*9., float(i))))); } }
+    c = mix(c, vec3(.867,.957,1.), fo * .95);
+    vec2 vd = normalize(vW.xz - cameraPosition.xz); float al = dot(vd, normalize(uSun.xz));
+    float col = smoothstep(.93, .995, al) * smoothstep(80., 420., dist);
+    float dash = step(.62, fract(p.x*.06 + h21(vec2(floor(p.y/3.), 9.))*5. + t*.25)) * step(.5, h21(vec2(floor(p.y/3.), floor(t*1.5))));
+    wGlint = col * dash * mix(vec3(.69,.12,.21), vec3(1.,.54,.23), smoothstep(.97,.995,al));
+    vec2 sg = floor(p / 7.); float sk = h21(sg); vec2 sl = (fract(p / 7.) - .5) * 7.; float on = step(.93, sk) * step(.7, fract(t*.5 + sk*13.)) * (1. - step(max(fwidth(p.x), fz) * .7, max(abs(sl.x), abs(sl.y))));
+    wGlint += on * (1. - smoothstep(300., 1200., dist)) * (sk > .993 ? vec3(.9) : vec3(.3,.75,.85)) * (1. - inF);
+    wCol = c; }`).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'gl_FragColor = vec4( wCol * mix(.6, 1., getShadowMask()) + wGlint, 1. );');
+  };
+  waterMat.extensions = { derivatives: true };
+  const water = new T.Mesh(new T.PlaneGeometry(9000, 9000, 1, 1).rotateX(-Math.PI / 2), waterMat); water.receiveShadow = true; scene.add(water);
+
+  // ---------- 作り直す部分（建物・岩・灯浮標・ボス・コマ・札）
+  let dyn = new T.Group(); scene.add(dyn);
+  const ov = new T.Scene(); let ovDyn = new T.Group(); ov.add(ovDyn);
+  const TEXC = new Map();
+  const ctex = (key, w, h, paint) => { let t = TEXC.get(key); if (t) return t; const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); paint(x, w, h); t = new T.CanvasTexture(cv); t.minFilter = T.LinearFilter; t.generateMipmaps = false; TEXC.set(key, t); return t; };
+  const HALO_TEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.22, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+  const imgCache = new Map();
+  const loadImg = (name) => { let p = imgCache.get(name); if (!p) { p = new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = asset + 'board/' + name + '.png'; }); imgCache.set(name, p); } return p; };
+  let beams = [], bosses = [];
+  const freeGroup = (g) => g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== LAMB) [].concat(o.material).forEach((m) => m.dispose()); });
+
+  // ボス: M11 と同じ形 = Codex の渦を漏斗に貼って回す＋ボスのドット絵を縁から厚くした立体。海は渦の所だけくり抜く
+  function makeBoss(c, hole) {
+    const [bx, bz] = W3(c.q, c.r);
+    const g = new T.Group(); g.position.set(bx, 0, bz); dyn.add(g);
+    const vtx = new T.Group(); g.add(vtx);
+    const pts = []; for (let i = 0; i <= 14; i++) { const f = i / 14; pts.push(new T.Vector2(Math.max(0.6, 21.6 * (1 - f)), -16 * Math.pow(f, 1.7) + 0.05)); }
+    const lg = new T.LatheGeometry(pts, 48); { const pa = lg.attributes.position, uv = lg.attributes.uv; for (let i = 0; i < pa.count; i++) uv.setXY(i, 0.5 + pa.getX(i) / 43.2, 0.5 - pa.getZ(i) / 43.2); uv.needsUpdate = true; }
+    const funMat = new T.MeshBasicMaterial({ side: T.DoubleSide, alphaTest: 0.5, fog: false, color: '#050B1E' });
+    const fun = new T.Mesh(lg, funMat); vtx.add(fun);
+    const ring = new T.Mesh(new T.RingGeometry(21.9, 23.6, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#00E5FF', transparent: true, opacity: 0.9 })); ring.position.y = 0.2; vtx.add(ring);
+    const vox = new T.Group(); g.add(vox); let voxH = 40;
+    const spray = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ color: '#FFFFFF' }), 22); spray.frustumCulled = false; g.add(spray);
+    const SP = Array.from({ length: 22 }, (_, i) => ({ a: i / 22 * Math.PI * 2, ph: (i * 0.37) % 1, s: 0.8 + (i % 3) * 0.35 }));
+    const alive = () => bosses.includes(B0);
+    loadImg('vortex64').then((im) => { if (!alive()) return; const tex = new T.Texture(im); tex.magFilter = tex.minFilter = T.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true; funMat.map = tex; funMat.color.set('#FFFFFF'); funMat.needsUpdate = true; }).catch(() => {});
+    loadImg(BOSS_IMG[c.boss]).then((im) => {
+      if (!alive()) return;
+      const W = 48, BS = 0.98, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(im, 0, 0, W, W);
+      const d = x.getImageData(0, 0, W, W).data, on = (i, j) => i >= 0 && j >= 0 && i < W && j < W && d[(j * W + i) * 4 + 3] > 127;
+      const dist = new Int8Array(W * W), q = [];
+      for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (on(i, j) && (!on(i - 1, j) || !on(i + 1, j) || !on(i, j - 1) || !on(i, j + 1))) { dist[j * W + i] = 1; q.push(i, j); }
+      for (let k = 0; k < q.length; k += 2) { const i = q[k], j = q[k + 1], v = dist[j * W + i]; if (v >= 3) continue;
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const ii = i + a, jj = j + b; if (on(ii, jj) && !dist[jj * W + ii]) { dist[jj * W + ii] = v + 1; q.push(ii, jj); } }); }
+      const vv = []; let minY = W, maxY = 0;
+      for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (on(i, j)) { const tt = Math.min(3, dist[j * W + i] || 3), o = (j * W + i) * 4; minY = Math.min(minY, j); maxY = Math.max(maxY, j);
+        for (let z = -tt; z < tt; z++) vv.push([i, j, z, d[o], d[o + 1], d[o + 2]]); }
+      const imh = new T.InstancedMesh(new T.BoxGeometry(BS, BS, BS), new T.MeshLambertMaterial(), vv.length); imh.castShadow = true; const col = new T.Color();
+      vv.forEach(([i, j, z, r, gg, b], k) => { imh.setMatrixAt(k, M4((i - 23.5) * BS, (maxY - j) * BS, (z + 0.5) * BS)); col.setRGB(r / 255, gg / 255, b / 255); imh.setColorAt(k, col); });
+      imh.instanceMatrix.needsUpdate = true; if (imh.instanceColor) imh.instanceColor.needsUpdate = true; vox.add(imh); voxH = (maxY - minY + 1) * BS;
+    }).catch(() => {});
+    hole.set(bx, bz, 21.4, 0);
+    const B0 = { tick(t, dt) {
+      fun.rotation.y -= dt * 0.9; ring.material.opacity = 0.55 + 0.4 * (Math.floor(t * 2.5) % 2);
+      vox.position.y = -voxH * 0.26 + Math.sin(t * 1.3) * 1.2;
+      vox.rotation.y = Math.sin(t * 0.7) * 0.28; vox.rotation.z = Math.sin(t * 1.1) * 0.03;
+      SP.forEach((p, i) => { const u = (t * 0.35 + p.ph) % 1, a = p.a - t * 1.6 - u * 3, rr = 22 * (1 - u * 0.85), y = -14 * Math.pow(u, 1.7) + 0.6 + Math.sin(u * Math.PI) * 2.5;
+        spray.setMatrixAt(i, M4(Math.cos(a) * rr, y, Math.sin(a) * rr, a, 0, 0, p.s * (1 - u * 0.6))); });
+      spray.instanceMatrix.needsUpdate = true; } };
+    return B0;
+  }
+
+  // コマ（ポーン・12-12 18:47 先生）: 基本はグレー・襟の下の環と台の縁は自チームの色・光るのは頭の宝石だけ（あなたはシアン）
+  const PAWN = (() => { const V = (a) => a.map(([x, y]) => new T.Vector2(x, y)); return {
+    base: V([[0, -1.2], [7.4, -1.2], [7.6, 0.2], [7.2, 1.2], [6.6, 1.6]]),
+    skirt: V([[6.6, 1.6], [6.4, 2.6], [5, 3.4], [4.4, 4.4]]),
+    body: V([[4.4, 4.4], [3.4, 6.4], [2.7, 9.5], [2.3, 12.4], [2.3, 13.2]]),
+    collar: V([[2.3, 13.2], [4.3, 13.6], [4.6, 14.6], [3.7, 15.2], [2.2, 15.5], [0, 15.5]]) }; })();
+  function komaMesh(k) {
+    const g = new T.Group(), tc = TEAM[k.slot] || TEAM[1], gem = k.me ? '#00E5FF' : tc[0], halos = [];
+    const b = new B();
+    b.add(new T.LatheGeometry(PAWN.base, 14), '#6E7896');
+    b.add(new T.LatheGeometry(PAWN.skirt, 14), '#C6CEDF');
+    b.add(new T.LatheGeometry(PAWN.body, 14), '#98A2BC');
+    b.add(new T.LatheGeometry(PAWN.collar, 14), '#C6CEDF');
+    b.add(new T.IcosahedronGeometry(4.3, 1), '#C6CEDF', M4(0, 19.6, 0));
+    b.add(new T.TorusGeometry(7.45, 0.42, 4, 20).rotateX(Math.PI / 2), tc[1], M4(0, 0.5, 0));
+    b.add(new T.TorusGeometry(2.75, 0.55, 4, 14).rotateX(Math.PI / 2), tc[1], M4(0, 12.6, 0));
+    g.add(b.mesh());
+    const gm = new T.Mesh(new T.OctahedronGeometry(1.5, 0), new T.MeshBasicMaterial({ color: gem })); gm.position.y = 25.1; g.add(gm);
+    const h = new T.Sprite(new T.SpriteMaterial({ map: HALO_TEX, color: gem, opacity: 1, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+    h.position.set(0, 25.1, 0); h.scale.set(16, 16, 1); h.renderOrder = 5; g.add(h); halos.push(h);
+    g.userData.halos = halos;
+    return g;
+  }
+
+  // 陣形の効果の見せ方（§13-5）
+  const PIXI = { gyorin: 'M3 0h1v1H3zM2 1h3v1H2zM1 2h2v1H1zM4 2h2v1H4zM3 3h1v1H3zM2 4h3v1H2zM1 5h2v1H1zM4 5h2v1H4z', tsuru: 'M0 1h1v1H0zM6 1h1v1H6zM1 2h1v1H1zM5 2h1v1H5zM2 3h3v1H2zM3 4h1v2H3z', hasami: 'M0 1h1v5H0zM1 2h1v3H1zM6 1h1v5H6zM5 2h1v3H5zM2 3h3v1H2z', iso: 'M1 1h2v1H1zM0 2h1v3H0zM1 5h2v1H1zM4 1h2v1H4zM6 2h1v3H6zM4 5h2v1H4z', shield: 'M0 0h7v4H0zM1 4h5v1H1zM2 5h3v1H2zM3 6h1v1H3z', tower: 'M0 0h1v1H0zM2 0h1v1H2zM4 0h1v1H4zM6 0h1v1H6zM0 1h7v1H0zM1 2h5v5H1z', buff: 'M3 0h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2zM3 5h1v2H3z' };
+  const TG = ['M1 0h3v1H1zM0 1h5v3H0zM1 4h3v1H1z', 'M2 0h1v1H2zM1 1h3v1H1zM0 2h5v1H0zM1 3h3v1H1zM2 4h1v1H2z', 'M2 0h1v1H2zM0 1h5v1H0zM1 2h3v1H1zM1 3h1v1H1zM3 3h1v1H3zM0 4h1v1H0zM4 4h1v1H4z', 'M0 0h5v1H0zM0 2h5v1H0zM0 4h5v1H0z', 'M2 0h1v1H2zM1 1h3v2H1zM0 3h5v2H0z', 'M0 0h1v1H0zM2 0h1v1H2zM4 0h1v1H4zM1 2h3v1H1zM0 4h5v1H0z'];
+  const EYE = 'M2 1h3v1H2zM1 2h1v1H1zM5 2h1v1H5zM0 3h1v1H0zM6 3h1v1H6zM1 4h1v1H1zM5 4h1v1H5zM2 5h3v1H2zM3 3h1v1H3zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5z';
+  const PIXR = { tsuru: ['X.....X', 'XX...XX', '.XX.XX.', '..XXX..', '...X...'], hasami: ['X.....X', 'XX...XX', 'XXX.XXX', 'XX...XX', 'X.....X'], gyorin: ['...X...', '..XXX..', '.XX.XX.', '...X...', '..XXX..', '.XX.XX.'],
+    iso: ['.XX.XX.', 'X.....X', '.......', 'X.....X', '.XX.XX.'], shield: ['XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'], tower: ['X.X.X.X', 'XXXXXXX', '.XXXXX.', '.XXXXX.', '.XXXXX.', 'XXXXXXX'], dot: ['.......', '..XXX..', '..XXX..', '..XXX..'] };
+  const pixDraw = (x, rows, ox, oy, px, col) => { x.fillStyle = col; rows.forEach((r, yy) => { for (let xx = 0; xx < r.length; xx++) if (r[xx] === 'X') x.fillRect(ox + xx * px, oy + yy * px, px, px); }); };
+  const iconTex = (kind, col) => ctex('i' + kind + col, 64, 64, (x) => { x.fillStyle = 'rgba(2,5,14,.88)'; x.fillRect(4, 4, 56, 56); x.strokeStyle = col; x.lineWidth = 3; x.strokeRect(5.5, 5.5, 53, 53); const rows = PIXR[kind]; pixDraw(x, rows, 32 - 3.5 * 6, 32 - rows.length * 3, 6, col); });
+  const tagTex = (str, col, kind) => ctex('t' + col + str, 512, 64, (x, w, h) => { x.font = '34px DotGothic16, "Hiragino Sans", sans-serif'; const tw = Math.min(w - 90, x.measureText(str).width), bw = tw + 76, x0 = (w - bw) / 2, rows = PIXR[kind] || PIXR.dot; x.fillStyle = 'rgba(2,5,14,.9)'; x.fillRect(x0, 6, bw, h - 12); x.strokeStyle = col; x.lineWidth = 3; x.strokeRect(x0 + 1.5, 7.5, bw - 3, h - 15); pixDraw(x, rows, x0 + 12, h / 2 - rows.length * 2.5, 5, col); x.fillStyle = col; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(str, x0 + 58, h / 2 + 2, w - 90); });
+  const chevGeo = (() => { const rows = ['...X...', '..XXX..', '.XXXXX.', 'XXXXXXX', '..XXX..', '..XXX..', '..XXX..'], sz = 2.2, v = []; rows.forEach((r, yy) => { for (let xx = 0; xx < 7; xx++) if (r[xx] === 'X') { const x0 = (xx - 3.5) * sz, x1 = x0 + sz, z1 = (3.5 - yy) * sz, z0 = z1 - sz; v.push(x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z0, x1, 0, z1, x0, 0, z1); } }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); return g; })();
+  const chevM = new T.MeshBasicMaterial({ color: '#FFFFFF', side: T.DoubleSide, depthTest: false, depthWrite: false, fog: false });
+  const fillGeo = new T.CircleGeometry(21.2, 6, Math.PI / 2).rotateX(-Math.PI / 2), colGeo = new T.CylinderGeometry(22.6, 20.8, 1, 6, 1, true).translate(0, 0.5, 0), ringGeo = new T.RingGeometry(19.8, 22.4, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2);
+  const FXC = { iso: '#B8C4E8' };
+  const tintH = (a, b, f) => { const A = new T.Color(a), B2 = new T.Color(b); return '#' + A.lerp(B2, f).getHexString(); };
+  let fxObjs = [];
+  function clearFx() { fxObjs.forEach((o) => { if (o.parent) o.parent.remove(o); if (o.material && o.material !== chevM) o.material.dispose(); }); fxObjs = []; }
+  function spr(tex, x, y, z, w, h) { const m = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false })); m.position.set(x, y, z); m.scale.set(w, h, 1); ov.add(m); fxObjs.push(m); }
+  function addTo(par, o) { par.add(o); fxObjs.push(o); return o; }
+  const isFort = (c) => c.mk === 'fort';
+  const fxOf = (c) => {
+    const E = c.own, ns = DIRS.map((_, k) => nb(c, k)), mine = (n) => n && n.vis === 2 && n.own === M && n.kind !== 'boss';
+    const myN = ns.filter(mine).length, tsuru = myN >= 4, hasami = !tsuru && [0, 1, 2].some((i) => mine(ns[i]) && mine(ns[i + 3])), isoC = iso.has(c.i);
+    const atk = [], tm = [];
+    if (tsuru) atk.push(['鶴翼', 10, 'tsuru']); else if (hasami) atk.push(['挟撃', 10, 'hasami']);
+    if (isoC) atk.push(['孤立', 10, 'iso']);
+    const dn = tsuru || isoC ? 0 : ns.filter((n) => n && n.own === E).length;
+    if (dn) tm.push(['守る側の支援', Math.min(10, dn * 2), 'shield']);
+    const lit = [], seen = new Set(), add = (n, kind, to) => { if (n && !seen.has(n)) { seen.add(n); lit.push({ n, kind, to }); } };
+    if (tsuru) ns.forEach((n) => { if (mine(n)) add(n, 'tsuru', c); });
+    else if (hasami) [0, 1, 2].forEach((i) => { if (mine(ns[i]) && mine(ns[i + 3])) { add(ns[i], 'hasami', c); add(ns[i + 3], 'hasami', c); } });
+    let gy = false;
+    DIRS.forEach(([dq, dr], i) => { const n2 = cells.get(K(c.q + 2 * dq, c.r + 2 * dr)); if (mine(ns[i]) && mine(n2)) { gy = true; add(ns[i], 'gyorin', c); add(n2, 'gyorin', ns[i]); } });
+    if (gy) tm.push(['魚鱗', -4, 'gyorin']);
+    if (!isoC && !tsuru) ns.forEach((n) => { if (n && n.own === E) add(n, 'shield', c); });
+    const mult = 1 + Math.min(50, atk.reduce((s, a) => s + a[1], 0)) / 100;
+    const def = c.mk === 'toride' ? Math.round(c.def * 1.2) : c.def;
+    return { atk, tm, mult, def, need: (Math.floor(def / mult + 1e-6) + 1) / 10, lit };   // 守り（内部は 10 倍）を超えるのに要る攻めのスコア（点・0.1 刻み）
+  };
+  function showFx(c) {
+    clearFx();
+    if (M == null || !(c.own >= 0) || c.own === M || c.kind || isFort(c)) return;
+    const f = fxOf(c), [x, z] = W3(c.q, c.r);
+    f.lit.forEach(({ n, kind, to }) => {
+      const [nx, nz] = W3(n.q, n.r), [tx, tz] = W3(to.q, to.r), col = TEAM[n.own][0];
+      const fm = addTo(dyn, new T.Mesh(fillGeo, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.42, depthWrite: false }))); fm.position.set(nx, 0.5, nz); fm.renderOrder = 3;
+      const cm = addTo(dyn, new T.Mesh(colGeo, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false }))); cm.position.set(nx, 0.6, nz); cm.scale.set(1, 16, 1); cm.renderOrder = 4;
+      const rm = addTo(dyn, new T.Mesh(ringGeo, new T.MeshBasicMaterial({ color: tintH(col, '#FFFFFF', 0.45) }))); rm.position.set(nx, 0.7, nz);
+      const ar = addTo(ov, new T.Mesh(chevGeo, chevM)); ar.position.set((nx + tx) / 2, 13, (nz + tz) / 2); ar.rotation.y = Math.atan2(tx - nx, tz - nz); ar.renderOrder = 6;
+      spr(iconTex(kind, col), nx, 21, nz, 8, 8);
+    });
+    const tags = f.atk.map((a) => [a[0] + ' +' + a[1] + '%', a[2], a[2] === 'iso' ? FXC.iso : TEAM[M][0]])
+      .concat(f.tm.map((t) => [t[0] + (t[1] < 0 ? ' ' : ' +') + t[1] + ' 秒', t[2], t[1] < 0 ? TEAM[M][0] : TEAM[c.own][0]]))
+      .concat(c.mk === 'toride' ? [['砦 +20%', 'tower', TEAM[c.own][0]]] : []);
+    tags.forEach(([str, kind, col], i) => spr(tagTex(str, col, kind), x, 34 + i * 8.4, z, 60, 7.5));
+  }
+
+  // ---------- マスのシート（M01 の sheetOf）
+  const tg = (t, i, good, team) => good ? { t, i: PIXI[i] || PIXI.buff, c: TEAM[M ?? 0][0], bd: TEAM[M ?? 0][2], bg: '#1E0E22' } : { t, i: PIXI[i] || PIXI.buff, c: team != null ? TEAM[team][0] : '#FFB4C0', bd: team != null ? TEAM[team][2] : '#6E1430', bg: '#0A1328' };
+  const shown = (d) => { const v = Math.round(d) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };   // 守りは 10 倍で持つ
+  function sheetOf(c) {
+    const s = { i: c.i, title: '', g: 'M0 0h5v5H0z', c: '#3C6FA8', numK: '', num: '', numSub: '', numC: '#FFFFFF', tags: [], condK: '', cond: '', condC: '#E8EEFF', act: '', btn: '', sup: false, why: '' };
+    if (c.kind === 'rock') return Object.assign(s, { title: '岩礁', g: 'M2 0h1v1H2zM1 1h3v1H1zM0 2h5v3H0z', c: '#8A96BC', cond: '島 · 隣の数に入らない', why: '通れない・挑めない' });
+    if (c.kind === 'boss') {
+      const name = NY_BOSS_NAMES[c.boss];
+      if (c.own >= 0) return Object.assign(s, { title: name, g: TG[c.own], c: TEAM[c.own][0], tags: [tg('占領で ' + BOSS_BUFF[c.boss], 'buff', c.own === M, c.own)], condK: '状態', cond: OPT.teamName(c.own) + ' が占領 · 包囲が解けたら占領も解ける', why: c.ch ? '' : 'まだ包囲していない', act: c.ch ? 'boss' : '', btn: 'ボス戦' });
+      return Object.assign(s, { title: name, g: EYE, c: '#B8F6FF', tags: [tg('占領で ' + BOSS_BUFF[c.boss], 'buff', true)], condK: '状態', cond: c.ch ? 'ABYSSからの使者 · 包囲中 · 撃破したチームが占領（5 マス分）' : 'ABYSSからの使者 · 隣 6 マスがすべて自軍のとき挑める', condC: '#C8D2F0',
+        act: c.ch ? 'boss' : '', btn: 'ボス戦', why: c.ch ? '' : 'まだ包囲していない' });
+    }
+    if (c.kind === 'hq') return Object.assign(s, { title: (c.own >= 0 ? OPT.teamName(c.own) : '空き') + ' の本陣', g: TG[c.base], c: c.own >= 0 ? TEAM[c.own][0] : '#6E7896', why: c.own === M ? '奪えない · 隣のマスに挑める' : '奪えない' });
+    if (c.own < 0) return Object.assign(s, { title: '中立のマス', condK: '条件', cond: '正解 6 問以上（正答率 60%）· スコアがそのまま守りに', act: c.ch ? 'capture' : '', btn: '占領', why: c.ch ? '' : 'まだ隣に自軍のマスがない' });
+    const t = TEAM[c.own][0], isoTag = iso.has(c.i) ? [tg('孤立', 'iso', false, c.own === M ? null : c.own)] : [];
+    if (c.own === M) {
+      if (isFort(c)) return Object.assign(s, { title: '自軍のマス · 要塞', g: TG[M], c: t, numK: '守り', num: shown(c.def), tags: [tg('要塞 · 取られない', 'tower', true)], why: '要塞は補強できない' });
+      return Object.assign(s, { title: '自軍のマス' + (c.mk === 'toride' ? ' · 砦' : ''), g: TG[M], c: t, numK: '守り', num: shown(c.mk === 'toride' ? c.def * 1.2 : c.def), numSub: c.mk === 'toride' ? '（' + shown(c.def) + '）' : '',
+        tags: isoTag.concat(c.mk === 'toride' ? [tg('砦 守り +20%', 'tower', true)] : []),
+        condK: '補強', cond: 'スコア ' + shown(c.def) + ' を超えれば守りを書き換え · 低ければそのまま', act: 'reinforce', btn: '補強' });
+    }
+    const tn = OPT.teamName(c.own);
+    if (isFort(c)) return Object.assign(s, { title: tn + ' のマス · 要塞', g: TG[c.own], c: t, numK: '守り', num: shown(c.def), tags: [tg('要塞 · 取られない', 'tower', false, c.own)], why: '要塞は奪えない' });
+    if (M == null) return Object.assign(s, { title: tn + ' のマス', g: TG[c.own], c: t, numK: '守り', num: shown(c.def), tags: isoTag });
+    const f = fxOf(c), need = f.need, no = need > 1000;
+    const tags = f.atk.map((a) => tg(a[0] + ' +' + a[1] + '%', a[2], true)).concat(f.tm.map((x) => x[1] < 0 ? tg(x[0] + ' ' + x[1] + ' 秒', x[2], true) : tg(x[0] + ' +' + x[1] + ' 秒', x[2], false, c.own)));
+    if (c.mk === 'toride') tags.push(tg('砦 守り +20%', 'tower', false, c.own));
+    return Object.assign(s, { title: tn + ' のマス', g: TG[c.own], c: t, numK: '守り', num: shown(f.def), numSub: c.mk === 'toride' ? '（' + shown(c.def) + '）' : '', tags,
+      condK: '条件', cond: '正解 6 問以上 · スコア ' + (no ? '満点でも届かない' : need.toFixed(1) + ' 以上') + (f.mult > 1 ? '（×' + f.mult.toFixed(2) + '）' : ''), condC: no ? '#FFB4C0' : '#E8EEFF',
+      act: c.ch && !no ? 'attack' : '', btn: '攻撃', sup: !!c.ch && !no, why: no ? '満点でも守りに届かない' : c.ch ? '' : '隣に自軍のマスがない' });
+  }
+
+  // ---------- 盤面を入れ替える
+  const selHex = new T.Group(); selHex.visible = false; scene.add(selHex);
+  selHex.add(new T.Mesh(new T.RingGeometry(19.6, 23.2, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2).translate(0, 0.9, 0), new T.MeshBasicMaterial({ color: '#FFFFFF' })));
+  const selGem = new T.Mesh(new T.OctahedronGeometry(3.4, 0), new T.MeshBasicMaterial({ color: '#FFFFFF' })); selGem.scale.set(1, 1.5, 1); selHex.add(selGem);
+  let selC = null;
+  function update(data) {
+    if (!list.length) parseMap(data.map);
+    M = data.slot; dayNow = data.day; iso = new Set(data.isolated);
+    const mk = new Map(data.marks.map((m) => [m.cell, m.kind]));
+    for (const c of list) {
+      const s = data.cells.slice(c.i * 6, c.i * 6 + 6), open = c.day <= Math.min(dayNow, 12);
+      c.vis = !open ? 0 : s === '??????' ? 1 : 2;
+      c.own = c.vis === 2 && s[0] !== '-' ? +s[0] : -1; c.def = c.vis === 2 ? parseInt(s.slice(1, 4), 36) : 0; c.mk = mk.get(c.i) || ''; c.ch = 0;
+    }
+    if (M != null) for (const c of list) {
+      if (c.vis !== 2 || c.own === M || c.kind === 'rock' || c.kind === 'hq' || isFort(c)) continue;
+      if (c.kind === 'boss') c.ch = DIRS.every((_, k) => { const n = nb(c, k); return !n || n.kind === 'rock' || n.own === M; }) ? 1 : 0;
+      else c.ch = nbrs(c, (n) => n.own === M && n.kind !== 'boss').length ? 1 : 0;   // 自軍のマスか本陣の隣（孤立したマスの隣でもよい）
+    }
+    OWN_D.fill(0);
+    for (const c of list) { const o = ((c.r + OFF) * N + (c.q + OFF)) * 4; OWN_D[o] = c.vis === 2 ? c.own + 1 : 0; OWN_D[o + 1] = c.ch; OWN_D[o + 2] = c.kind === 'rock' ? 1 : 0; OWN_D[o + 3] = c.vis === 2 ? 255 : c.vis === 1 ? 128 : 0; }
+    ownTex.needsUpdate = true;
+    // 作り直す
+    clearFx(); freeGroup(dyn); scene.remove(dyn); dyn = new T.Group(); scene.add(dyn);
+    freeGroup(ovDyn); ov.remove(ovDyn); ovDyn = new T.Group(); ov.add(ovDyn);
+    GLOWS = []; BEAMS = []; beams = []; bosses = [];
+    FOAM.forEach((f) => f.set(0, 0, -99, 0)); HOLES.forEach((h) => h.set(0, 0, 0, 0));
+    let nf = 0; const foam = (x, z, rad, w = 0) => { if (nf < NF) FOAM[nf++].set(x, z, rad, w); };
+    const b = new B();
+    for (const c of list) {
+      if (c.vis !== 2) continue;
+      const [x, z] = W3(c.q, c.r);
+      if (c.kind === 'rock') { rocks(b, x, z, 3 + c.i * 7); foam(x, z, 13); }
+      else if (c.kind === 'hq' && c.own >= 0) { dock(b, x, z, c.own); if (c.base % 2) euroCastle(b, x, 6.5, z, c.own); else keep(b, x + 2, 6.5, z - 2, 1, c.own); foam(x, z, 22.6); }   // shortcut: 本陣の型は 2 つを交互・6 つの型がそろったら枠ごとに
+      else if (c.kind === 'boss' && c.own < 0) bosses.push(makeBoss(c, HOLES[c.boss]));
+      else if (c.own >= 0 && c.mk === 'fort') { lightFort(b, x, z, c.own); foam(x, z, 18.6); }
+      else if (c.own >= 0 && c.mk === 'toride') { lightToride(b, x, z, c.own); for (let i = 0; i < 7; i++) { const a = (i * 60 + 30) * Math.PI / 180, rr = i === 6 ? 0 : 12.5; foam(x + Math.cos(a) * rr, z + Math.sin(a) * rr, 1.6, 1); } }
+    }
+    if (b.p.length) dyn.add(b.mesh());
+    // 灯浮標（マスの角に 6 つ。守り 1000 で 6 つ点く）
+    const pts = []; list.forEach((c) => { if (c.vis !== 2 || c.own < 0 || c.kind || isFort(c)) return; const n = Math.round(Math.min(1000, c.def / 10) / 1000 * 6), [x, z] = W3(c.q, c.r);
+      for (let i = 0; i < 6; i++) { const a = (-90 + 60 * i) * Math.PI / 180; pts.push([x + Math.cos(a) * 18.6, z + Math.sin(a) * 18.6, i < n]); } });
+    if (pts.length) {
+      const body = new T.InstancedMesh(new T.CylinderGeometry(1.3, 1.8, 3.6, 6).translate(0, 0.6, 0), new T.MeshLambertMaterial({ color: '#2E3552' }), pts.length);
+      const lamp = new T.InstancedMesh(new T.BoxGeometry(1.7, 1.7, 1.7), new T.MeshBasicMaterial({ color: '#ffffff' }), pts.length);
+      pts.forEach(([x, z, lit], i) => { body.setMatrixAt(i, M4(x, 0, z)); lamp.setMatrixAt(i, M4(x, 3.3, z, Math.PI / 4)); lamp.setColorAt(i, new T.Color(lit ? '#FFC15A' : '#16305E')); });
+      body.castShadow = true; dyn.add(body, lamp);
+    }
+    // 灯台の灯と回る光
+    const lm = new T.MeshBasicMaterial({ color: '#FFE9A8' });
+    GLOWS.forEach(([x, y, z, r, h, col]) => { const g = new T.Mesh(new T.CylinderGeometry(r, r, h, 10), col ? new T.MeshBasicMaterial({ color: col }) : lm); g.position.set(x, y, z); dyn.add(g);
+      if (col) { const m = new T.Sprite(new T.SpriteMaterial({ map: HALO_TEX, color: col, opacity: 0.8, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false })); m.position.set(x, y, z); m.scale.set(14, 14, 1); m.renderOrder = 5; dyn.add(m); } });
+    const bm = new T.MeshBasicMaterial({ color: '#FFE9A8', transparent: true, opacity: 0.12, depthWrite: false, side: T.DoubleSide, fog: false });
+    BEAMS.forEach(([x, y, z, L]) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, L, -6, -7, L, -6, 7, 0, 0, 0, -L, -6, 7, -L, -6, -7], 3));
+      const m = new T.Mesh(g, bm); m.position.set(x, y, z); m.renderOrder = 4; dyn.add(m); beams.push(m); });
+    // 孤立したマスには盤面に「Help!」の札（12-13 先生）
+    iso.forEach((i) => { const c = list[i]; if (!c || c.vis !== 2 || c.own < 0) return; const [x, z] = W3(c.q, c.r), col = TEAM[c.own][0];
+      const m = new T.Sprite(new T.SpriteMaterial({ map: ctex('help' + col, 160, 64, (g, w, h) => { g.fillStyle = 'rgba(2,5,14,.9)'; g.fillRect(4, 6, w - 8, h - 12); g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(5.5, 7.5, w - 11, h - 15); g.font = '34px DotGothic16, sans-serif'; g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Help!', w / 2, h / 2 + 2); }), transparent: true, depthTest: false, depthWrite: false, fog: false }));
+      m.position.set(x, 26, z); m.scale.set(19, 7.6, 1); ovDyn.add(m); });
+    // コマ（同じマスに 4 人まではずらして置く）
+    const at = new Map();
+    KOMA = data.koma.map((k, n) => {
+      const c = list[k.cell]; if (!c) return null;
+      const j = at.get(k.cell) || 0; at.set(k.cell, j + 1);
+      const [x, z] = W3(c.q, c.r), base = c.kind === 'hq' ? [0, 6.5, 0] : c.mk === 'fort' ? [-7, 9, -8] : c.mk === 'toride' ? [6, 7.6, -6] : [0, 0, 0], off = [[0, 0], [10, 5], [-10, 5], [0, -11]][j % 4];
+      const g = komaMesh(k); g.position.set(x + base[0] + off[0], base[1], z + base[2] + off[1]); g.rotation.y = Math.atan2(-g.position.x, -g.position.z); dyn.add(g);
+      return { ...k, g, ph: n * 1.3 };
+    }).filter(Boolean);
+    // 選んでいたマスはそのまま（中身は新しく）
+    if (selC) { const c = list[selC.i]; if (c && c.vis === 2) { selC = c; showFx(c); OPT.onSelect(sheetOf(c)); } else select(null); }
+  }
+  function select(c) {
+    clearFx(); selC = c; selHex.visible = !!c;
+    if (!c) { OPT.onSelect(null); return; }
+    const [x, z] = W3(c.q, c.r); selHex.position.set(x, 0, z);
+    showFx(c); OPT.onSelect(sheetOf(c));
+  }
+  function hexAt(x, z) {
+    const r = z / 37.5, q = x / 43.30127 - r / 2, s = -q - r; let rq = Math.round(q), rr = Math.round(r); const rs = Math.round(s);
+    const dq = Math.abs(rq - q), dr = Math.abs(rr - r), ds = Math.abs(rs - s);
+    if (dq > dr && dq > ds) rq = -rr - rs; else if (dr > ds) rr = -rq - rs;
+    return cells.get(K(rq, rr));
+  }
+  const RC = new T.Raycaster(), NDC = new T.Vector2(), SEA = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  function tapAt(e) {
+    const rr = renderer.domElement.getBoundingClientRect(); NDC.set((e.clientX - rr.left) / rr.width * 2 - 1, -((e.clientY - rr.top) / rr.height) * 2 + 1);
+    applyCam(); camera.updateMatrixWorld(); RC.setFromCamera(NDC, camera);
+    const pt = new T.Vector3(), c = RC.ray.intersectPlane(SEA, pt) ? hexAt(pt.x, pt.z) : null;
+    if (!c || c.vis !== 2 || selC === c) { select(null); return; }   // 霧の中・まだ開いていないマスは選べない
+    select(c);
+  }
+
+  // ---------- 低い解像度で描いて、輪郭と色をそろえて拡大する（ドット 1.5・名前札なし）
+  let rt = null, CW = 1, CH = 1; const PX = 1.5;
+  const post = new T.ShaderMaterial({
+    uniforms: { tC: { value: null }, tD: { value: null }, res: { value: new T.Vector2() }, nf: { value: new T.Vector2(10, 6000) }, pal: { value: PAL.map((h) => new T.Color(h)) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `varying vec2 vUv; uniform sampler2D tC, tD; uniform vec2 res, nf; uniform vec3 pal[64];
+    float lin(vec2 uv){ float z = texture2D(tD, uv).x * 2. - 1.; return 2.*nf.x*nf.y / (nf.y + nf.x - z*(nf.y - nf.x)); }
+    float bay(vec2 p){ int x = int(mod(p.x,4.)), y = int(mod(p.y,4.)); int i = x + y*4; float m[16];
+      m[0]=0.;m[1]=8.;m[2]=2.;m[3]=10.;m[4]=12.;m[5]=4.;m[6]=14.;m[7]=6.;m[8]=3.;m[9]=11.;m[10]=1.;m[11]=9.;m[12]=15.;m[13]=7.;m[14]=13.;m[15]=5.;
+      float v = 0.; for (int k = 0; k < 16; k++) if (k == i) v = m[k]; return v/16.; }
+    void main(){ vec2 px = floor(vUv*res), uv = (px + .5)/res; vec3 c = texture2D(tC, uv).rgb;
+      float d0 = lin(uv), th = max(1.4, d0*.022); vec2 e = 1./res; float far = 0.;
+      far = max(far, lin(uv+vec2(e.x,0.)) - d0); far = max(far, lin(uv-vec2(e.x,0.)) - d0); far = max(far, lin(uv+vec2(0.,e.y)) - d0); far = max(far, lin(uv-vec2(0.,e.y)) - d0);
+      if (far > th && d0 < 3000.) c = mix(c, vec3(.008,.02,.059), .88);
+      c += (bay(px) - .47) * .016; float best = 1e9; vec3 bc = c;
+      for (int i = 0; i < 64; i++) { vec3 d = c - pal[i]; float ee = dot(d*d, vec3(.35,.5,.15)); if (ee < best) { best = ee; bc = pal[i]; } } c = bc;
+      gl_FragColor = vec4(c, 1.); }` });
+  const pScene = new T.Scene(), pCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); pScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), post));
+  function makeRT() {
+    if (rt) { rt.depthTexture.dispose(); rt.dispose(); }
+    const dpr = renderer.getPixelRatio(), blk = Math.max(2, Math.round(PX * dpr)), w = Math.max(60, Math.round(CW * dpr / blk)), h = Math.max(60, Math.round(CH * dpr / blk));
+    rt = new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+    rt.depthTexture = new T.DepthTexture(w, h); rt.depthTexture.type = T.UnsignedIntType;
+    post.uniforms.tC.value = rt.texture; post.uniforms.tD.value = rt.depthTexture; post.uniforms.res.value.set(w, h);
+  }
+  const cam = { tx: 0, tz: 0, az: 0, el: 50, d: 470 };
+  function applyCam() { const e = cam.el * Math.PI / 180, a = cam.az * Math.PI / 180;
+    camera.position.set(cam.tx + Math.sin(a) * Math.cos(e) * cam.d, Math.sin(e) * cam.d, cam.tz + Math.cos(a) * Math.cos(e) * cam.d); camera.lookAt(cam.tx, 0, cam.tz);
+    sun.target.position.set(cam.tx, 0, cam.tz); sun.position.copy(KEY).multiplyScalar(400).add(sun.target.position); }   // 影はいま見ている所のまわりに
+  function resize() { const r = stage.getBoundingClientRect(); CW = Math.max(1, r.width); CH = Math.max(1, r.height); renderer.setSize(CW, CH, false); camera.aspect = CW / CH; camera.updateProjectionMatrix(); makeRT(); }
+  let last = 0; const t0 = performance.now(); let alive = true, raf = 0;
+  function frame(now) {
+    if (!alive) return; raf = requestAnimationFrame(frame);
+    if (document.hidden || now - last < 33) return; last = now;
+    const t = (now - t0) / 1000; U.uT.value = t;
+    bosses.forEach((b) => b.tick(t, 0.033));
+    beams.forEach((m) => { m.rotation.y = t * 0.7; });
+    KOMA.forEach((k) => k.g.userData.halos.forEach((h, i) => { const s = 16 * (1 + 0.12 * Math.sin(t * 2.6 + k.ph + i)); h.scale.set(s, s, 1); }));
+    if (selHex.visible) selGem.position.y = 17 + Math.sin(t * 3) * 1.6;
+    applyCam();
+    renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(pScene, pCam);
+    renderer.autoClear = false; renderer.render(ov, camera); renderer.autoClear = true;
+  }
+  // ---------- 操作（ドラッグ = 動かす・✥ で回すに切り替え／2 本指 = つまんで拡大・ひねって回す・そろえて動かす／右ドラッグ・Shift = 回す）
+  const clampCam = () => { cam.el = Math.max(22, Math.min(88, cam.el)); cam.d = Math.max(220, Math.min(1800, cam.d)); cam.tx = Math.max(-900, Math.min(900, cam.tx)); cam.tz = Math.max(-900, Math.min(900, cam.tz)); };
+  let tw = 0; const fly = (to) => { const from = { ...cam }, s = performance.now(); cancelAnimationFrame(tw);
+    // 止まった WebView でも時間で最後の位置になる（§13-3）
+    const step = (n) => { const f = Math.min(1, (n - s) / 320), e = 1 - Math.pow(1 - f, 3); for (const k in to) cam[k] = from[k] + (to[k] - from[k]) * e; clampCam(); if (f < 1) tw = requestAnimationFrame(step); }; tw = requestAnimationFrame(step);
+    setTimeout(() => { if (performance.now() - s >= 340) { Object.assign(cam, to); clampCam(); } }, 360); };
+  const ptr = new Map(); let pinch = null, btn = 0, dragMode = 'pan', down = null;
+  const el = renderer.domElement;
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  const pinchOf = () => { const [p1, p2] = [...ptr.values()]; return { d: Math.hypot(p1[0] - p2[0], p1[1] - p2[1]), ang: Math.atan2(p2[1] - p1[1], p2[0] - p1[0]), mx: (p1[0] + p2[0]) / 2, my: (p1[1] + p2[1]) / 2 }; };
+  const panBy = (dx, dy) => { const a = cam.az * Math.PI / 180, k = cam.d / 900; cam.tx -= (Math.cos(a) * dx - Math.sin(a) * dy * 1.2) * k; cam.tz -= (-Math.sin(a) * dx - Math.cos(a) * dy * 1.2) * k; };
+  el.addEventListener('pointerdown', (e) => { cancelAnimationFrame(tw); try { el.setPointerCapture(e.pointerId); } catch (er) { /* 古い WebView */ } ptr.set(e.pointerId, [e.clientX, e.clientY]); btn = e.button; down = ptr.size === 1 ? [e.clientX, e.clientY, performance.now()] : null; pinch = ptr.size === 2 ? pinchOf() : null; });
+  el.addEventListener('pointermove', (e) => { if (!ptr.has(e.pointerId)) return; const [px, py] = ptr.get(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptr.size === 1) { const dx = e.clientX - px, dy = e.clientY - py;
+      if (dragMode === 'rotate' || btn === 2 || e.shiftKey) { cam.az += dx * 0.35; cam.el += dy * 0.25; } else panBy(dx, dy); }
+    else if (ptr.size === 2 && pinch) { const n = pinchOf(); if (n.d > 8 && pinch.d > 8) cam.d *= pinch.d / n.d;
+      let da = n.ang - pinch.ang; if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2; cam.az += da * 180 / Math.PI;
+      panBy(n.mx - pinch.mx, n.my - pinch.my); pinch = n; }
+    clampCam(); });
+  const up = (e) => { if (down && e.type === 'pointerup' && ptr.size === 1 && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8 && performance.now() - down[2] < 500) tapAt(e); down = null; ptr.delete(e.pointerId); pinch = ptr.size === 2 ? pinchOf() : null; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('wheel', (e) => { e.preventDefault(); cam.d *= Math.exp(e.deltaY * 0.001); clampCam(); }, { passive: false });
+  const ro = new ResizeObserver(resize); ro.observe(stage);
+  resize(); applyCam(); raf = requestAnimationFrame(frame);
+
+  /** いちばん初めに見る所: 自分の本陣（中央を奥に）。チームのない先生は全体 */
+  function home() {
+    const c = M != null ? list.find((x) => x.kind === 'hq' && x.base === M) : null;
+    if (!c) { fly({ tx: 0, tz: 0, d: 1500, el: 60 }); return; }
+    const [x, z] = W3(c.q, c.r), az = Math.atan2(x, z) * 180 / Math.PI;
+    fly({ tx: x * 0.75, tz: z * 0.75, az, el: 50, d: 520 });
+  }
+  return {
+    update, home, select: (i) => select(i == null ? null : list[i] || null),
+    me: () => { const k = KOMA.find((x) => x.me); if (k) fly({ tx: k.g.position.x, tz: k.g.position.z, d: Math.min(cam.d, 420) }); },
+    rl: () => fly({ az: cam.az - 60 }), rr: () => fly({ az: cam.az + 60 }), tl: () => fly({ el: cam.el > 70 ? 30 : cam.el > 40 ? 82 : 48 }), zi: () => fly({ d: cam.d * 0.78 }), zo: () => fly({ d: cam.d / 0.78 }),
+    dg: () => { dragMode = dragMode === 'pan' ? 'rotate' : 'pan'; return dragMode; },
+    dispose: () => { alive = false; cancelAnimationFrame(raf); cancelAnimationFrame(tw); ro.disconnect(); clearFx(); freeGroup(scene); try { rt && rt.dispose(); renderer.dispose(); } catch (er) { /* もう消えている */ } if (el.parentNode) el.parentNode.removeChild(el); },
+  };
+}
