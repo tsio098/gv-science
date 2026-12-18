@@ -118,3 +118,82 @@ export interface NyBrief {
 }
 export const nyPlayBrief = (cell: number, support: boolean) => nyPost<NyBrief>('play/brief', { cell, support });
 export const nyPlayStart = (cell: number, support: boolean) => nyPost<NySession>('play/start', { cell, support });
+
+/** 一騎打ち・模擬戦（束 E・Proxy src/newyear_duel.js）。hp は sim の単位（画面は 10 倍）*/
+export type NyNb = (number | 'r' | null)[];
+export interface NyDuelFoe {
+  /** 名札（userId は出さない）*/
+  h: string;
+  name: string;
+  slot: number;
+  /** 霧の中は null */
+  cell: number | null;
+  home: boolean;
+  /** 表面確率（%）*/
+  p: number;
+  can: boolean;
+  hit?: boolean;
+  top?: boolean;
+  /** 見えるコマだけ: コマのマス＋隣 6 つ（地図の向き）・勝てば取れる候補か・コマのマスの守備スコア */
+  map?: { nb: NyNb; take: boolean[]; def: number } | null;
+}
+export interface NyDuelList {
+  ok: true;
+  day: number;
+  open: boolean;
+  slot: number;
+  cell: number | null;
+  top: boolean;
+  duelLeft: number;
+  sparLeft: number;
+  foes: NyDuelFoe[];
+  mates: NyDuelFoe[];
+  /** 終わっていない対戦 */
+  current: string | null;
+  p: { duel: number; spar: number };
+  counts: number[] | null;
+  next: number | null;
+}
+export type NyDuelEv =
+  | { k: 'act'; mv: string; coins: number[]; res: boolean[]; hits: number; d: number }
+  | { k: 'skill'; mv: string; slot: number; guard: boolean; ok: boolean; dmg?: number; back?: number; hp: [number, number]; nulled?: string }
+  | { k: 'counter2'; dmg: number; hp: [number, number] }
+  | { k: 'skipped' }
+  | { k: string; [x: string]: unknown };
+export interface NyDuelInfo {
+  cells: { i: number; before: number; after: number }[];
+  mine: [number, number];
+  foe: [number, number];
+  koma: number | null;
+  map?: { nb: NyNb; took: boolean[]; def: (number | null)[] };
+}
+export interface NyDuelView {
+  ok: true;
+  id: string;
+  kind: 'duel' | 'spar';
+  pa: number;
+  pb: number;
+  rnd: number;
+  hp: { me: number; meMax: number; foe: number; foeMax: number };
+  poison: { me: number; foe: number };
+  moves: string[];
+  slots: { n: number; guard: boolean } | null;
+  done: boolean;
+  res: number | null;
+  log: { who: 'A' | 'B'; ev: NyDuelEv[]; hp: [number, number] }[];
+  took?: number[];
+  why?: string | null;
+  info?: NyDuelInfo | null;
+  next?: number | null;
+  sparLeft?: number | null;
+  mvp?: number;
+  /** GET ?id= のときだけ */
+  foe?: { name: string; slot: number; top: boolean };
+}
+export interface NyDuelNews { id: string; day: number; name: string; slot: number; res: 0 | 1; took: number[]; info: NyDuelInfo | null }
+export const nyDuelList = () => nyGet<NyDuelList>('duel');
+export const nyDuelGet = (id: string) => nyGet<NyDuelView>(`duel?id=${encodeURIComponent(id)}`);
+export const nyDuelStart = (h: string, kind: 'duel' | 'spar') => nyPost<NyDuelView>('duel/start', { h, kind });
+export const nyDuelStep = (id: string, slots: (string | null)[], giveup = false) => nyPost<NyDuelView>('duel/step', giveup ? { id, giveup: true } : { id, slots });
+export const nyDuelNews = () => nyGet<{ ok: true; news: NyDuelNews[] }>('duel/news');
+export const nyDuelSeen = (ids: string[]) => nyPost<{ ok: true }>('duel/seen', { ids });
