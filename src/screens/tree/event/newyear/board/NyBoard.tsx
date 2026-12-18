@@ -16,6 +16,7 @@ export type NyBoardAct = 'attack' | 'capture' | 'reinforce' | 'support' | 'boss'
 /** 占領・奪取の演出（守りは点）*/
 export interface NyCapture { cell: number; from: { own: number; def: number }; to: { own: number; def: number } }
 const CHALLENGE = new Set(['attack', 'capture', 'reinforce']);
+// shortcut: 書き終えたことは書き終えた 1 回の読み込みでしか知らせない（そこで通信が切れたら出ない）。困ったら ny_plays に確認済みの列を足す
 const REC_JA: Record<string, string> = { take: '占領', steal: '奪取', reinforce: '補強', support: '支援マーク', hold: '守りはそのまま', fail: '奪取ならず', miss: '届かず', marked: '支援マークは付いていた', changed: '盤面が変わっていた', late: '採点だけ', closed: '終了後' };
 
 const START = Date.parse('2026-12-25T00:00:00+09:00'), H = 3600_000;
@@ -155,11 +156,12 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
                 {v.going.slice(0, 3).map((c, k) => (
                   <button key={c} type="button" className="ny-cta" style={{ fontSize: 13 }} onClick={() => act('attack', c)}>{v.going!.length > 1 ? `途中の挑戦 ${k + 1}` : '途中の挑戦を続ける'}</button>
                 ))}
+                {v.going.length > 3 && <span style={{ gridColumn: '1 / -1', fontSize: 11, color: '#8A9AC8' }}>ほか {v.going.length - 3} つ（どれかを終えると出る）</span>}
               </div>
             )}
             {rec && (
               <button type="button" className="ny-wait" style={{ height: 'auto', minHeight: 44, padding: '6px 10px', color: '#E8EEFF', fontSize: 12, lineHeight: 1.5, background: 'transparent', cursor: 'pointer' }} onClick={() => setRec(null)}>
-                前回の挑戦を盤面に反映しました（{rec.score} 点 · 正解 {rec.correct}/{rec.total} · {REC_JA[rec.effect] ?? '反映済み'}）✕
+                前回の挑戦の結果（{rec.score} 点 · 正解 {rec.correct}/{rec.total} · {REC_JA[rec.effect] ?? '反映済み'}）✕
               </button>
             )}
             {v?.slot != null && (
