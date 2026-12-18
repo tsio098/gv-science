@@ -4,7 +4,7 @@
  *   - 色・形・水面・低い解像度の描き方・操作は M01 のまま。見本の 61 マスの代わりに Proxy GET /tree/newyear/board の盤面を描く
  *   - 霧（自軍から 2 マスより先）= 暗い水と枠だけ・建物も岩も出さない／まだ開いていないマスは格子なし
  *   - 盤面を取り直したら update(data) で建物・コマ・印を作り直す（カメラはそのまま）
- * Claude の仮（やること.md に 1 行）: 近くのボス x0〜x5 = §9 の表の順／本陣の型は 天守・西洋の城 を交互（6 つの型のうちコードにあるのは 2 つ）／占領されたボスは渦とボスを消してチームの色のマス（錨はまだ）
+ * Claude の仮（やること.md に 1 行）: 近くのボス x0〜x5 = §9 の表の順／占領されたボスは渦とボスを消してチームの色のマス（錨はまだ）
  */
 import * as THREE from 'three';
 
@@ -161,6 +161,63 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     b.add(box(5, 6.4, 0.6), '#2A1A16', M4(x, y, z + 9)); b.add(cyl(2.5, 2.5, 0.6, 8).rotateX(Math.PI / 2), '#2A1A16', M4(x, y + 6.4, z + 9.3));
     for (let k = -1; k <= 1; k += 2) b.add(box(2.6, 5.4, 0.4), tc[0], M4(x + k * 5.5, y + 2.5, z + 9.2));
     flag(b, x - 1, y + 31.8, z - 1, 8, t);
+  }
+  // 本陣の型 6 つ（11-12 先生・12-07「型 6 つをチームにランダム」）: 0 天守・1 西洋の城 = 上の M01 の形／2 五重塔・3 神殿・4 観測ドーム = 11-12 のデモ（play_sea/world.js の keep() st 3〜5 をそのまま）／5 神社（鳥居と社殿・12-18 先生）
+  const roof4 = (rb, rt, h) => cyl(rt, rb, h, 4).rotateY(Math.PI / 4);
+  const ico = (r, d) => new T.IcosahedronGeometry(r, d || 0);
+  const dome = (r) => new T.SphereGeometry(r, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+  /** 切妻の屋根（幅 w を x 方向・奥行き d・高さ h・底が y = 0） */
+  const gable = (w, d, h) => { const r = d / 1.732; return new T.CylinderGeometry(r, r, w, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).translate(0, r / 2, 0).scale(1, h / (1.5 * r), 1); };
+  const hexv = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const tint = (a, c, f) => { const A = hexv(a), C = hexv(c); return '#' + A.map((v, i) => Math.round(v + (C[i] - v) * f).toString(16).padStart(2, '0')).join(''); };
+  const WIN = '#FFE9A8', GOLD = '#FFD84A', ICE = '#BFF4FF', CARD = '#0A1328', SHU = '#E8364A';
+  const STY = [null, null, { s: '#6A5F86', sd: '#473F60', sl: '#8F84AE' }, { s: '#93836C', sd: '#665947', sl: '#BBAA8E' }, { s: '#4F6C8E', sd: '#344A66', sl: '#7FA0C4' }];
+  function keepStyle(b, st, x, y, z, sc, t) {
+    const col = TEAM[t][0], P = STY[st], roof = tint(col, CARD, 0.12), roofD = tint(col, CARD, 0.38);
+    const WALL = hexv(col).reduce((a, v) => a + v, 0) > 660 ? '#8492BE' : '#F4F7FF';
+    const O = M4(x, y, z, 0, 0, 0, sc), L = { add: (g, c, m) => b.add(g, c, m ? O.clone().multiply(m) : O) }, Gl = L;
+    const win4 = (d, yy, xs, w, h) => { for (let s = 0; s < 4; s++) { const ry = s * Math.PI / 2; for (const dx of xs) Gl.add(box(w || 1.8, h || 2.4, 0.5), WIN, M4(Math.sin(ry) * d + Math.cos(ry) * dx, yy, Math.cos(ry) * d - Math.sin(ry) * dx, ry)); } };
+    if (st === 2) {   // 五重塔
+      L.add(roof4(13.8, 11.6, 4), P.sd); let yy = 4;
+      [15, 12.6, 10.4, 8.4, 6.6].forEach((wd, i) => { L.add(box(wd, 3.8, wd), i % 2 ? P.sl : WALL, M4(0, yy, 0)); win4(wd / 2 + 0.05, yy + 0.9, wd > 9 ? [-wd / 4, wd / 4] : [0], 1.3, 1.8); yy += 3.8; L.add(box(wd * 1.44, 0.6, wd * 1.44), roofD, M4(0, yy - 0.3, 0)); L.add(roof4(wd * 0.98, wd * 0.5, 2.6), roof, M4(0, yy, 0)); yy += 2.6; });
+      Gl.add(cyl(0.45, 0.45, 8, 5), GOLD, M4(0, yy, 0)); for (let i = 0; i < 3; i++) Gl.add(cyl(1.5 - i * 0.3, 1.5 - i * 0.3, 0.6, 6), GOLD, M4(0, yy + 1.6 + i * 2, 0));
+    } else if (st === 3) {   // 神殿（段の上の祠）
+      let yy = 0; [[17, 14.2, 7], [13, 10.6, 6.5], [9.4, 7.4, 6], [6.2, 4.8, 5]].forEach(([rb, rt, hh], i) => { L.add(roof4(rb, rt, hh), i % 2 ? P.s : P.sd, M4(0, yy, 0)); yy += hh; L.add(box(rt * 1.5, 0.8, rt * 1.5), roof, M4(0, yy, 0)); yy += 0.8; });
+      for (let i = 0; i < 9; i++) L.add(box(4.6, 1.2, 1.9), P.sl, M4(0, i * 2.9, 12.4 - i * 1.25));
+      L.add(box(5, 4.4, 5), WALL, M4(0, yy, 0)); L.add(roof4(4.8, 3.6, 1.4), roof, M4(0, yy + 4.4, 0)); Gl.add(box(1.6, 2.6, 0.5), WIN, M4(0, yy + 0.4, 2.55));
+      Gl.add(cyl(0, 2.2, 5.4, 5), GOLD, M4(0, yy + 5.8, 0)); Gl.add(ico(1.5), '#FF9A3D', M4(0, yy + 6.6, 0));
+      for (const dx of [-9.5, 9.5]) { L.add(cyl(1.3, 1.6, 9, 5), P.sd, M4(dx, 0, 11.5)); Gl.add(ico(1.3), '#FF9A3D', M4(dx, 10, 11.5)); }
+    } else if (st === 4) {   // 観測ドーム
+      L.add(cyl(12, 13.4, 8, 10), P.s); L.add(cyl(12.7, 12.7, 1.6, 10), roof, M4(0, 8, 0)); L.add(dome(11.6), P.sd, M4(0, 9.6, 0)); L.add(box(2.6, 1.2, 13), P.sl, M4(0, 19.6, 3.5, 0, 0.62));
+      for (let i = 0; i < 10; i++) { const a = (i + 0.5) * Math.PI / 5; Gl.add(box(1.5, 2.2, 0.5), WIN, M4(Math.cos(a) * 12.6, 2.8, Math.sin(a) * 12.6, Math.PI / 2 - a)); }
+      Gl.add(new T.TorusGeometry(11.9, 0.35, 5, 20).rotateX(Math.PI / 2), ICE, M4(0, 10, 0));
+      L.add(cyl(0.6, 0.9, 13, 5), P.sl, M4(0, 20.8, 0)); Gl.add(new T.TorusGeometry(4.2, 0.4, 5, 16).rotateX(Math.PI / 2), ICE, M4(0, 30, 0, 0, 0.4)); Gl.add(ico(1.5, 1), ICE, M4(0, 34.8, 0));
+      for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + 0.5; L.add(cyl(3.4, 3.9, 4.4, 8), P.s, M4(Math.cos(a) * 14.6, 0, Math.sin(a) * 14.6)); L.add(dome(3.5), roof, M4(Math.cos(a) * 14.6, 4.4, Math.sin(a) * 14.6)); }
+    } else {   // 神社: 石の基壇・白い壁と朱の柱の社殿・チームの色の切妻屋根に千木と鰹木・しめ縄と鈴・前に朱の鳥居
+      L.add(box(20, 2, 15), '#98A2BC', M4(0, 0, -3)); L.add(box(6, 1, 3), '#6E7896', M4(0, 0, 5.6));
+      L.add(box(14, 6.5, 9), '#EEF2FA', M4(0, 2, -4));
+      for (const px of [-7, -2.4, 2.4, 7]) for (const pz of [0.6, -8.6]) L.add(cyl(0.6, 0.6, 6.5, 6), SHU, M4(px, 2, pz));
+      L.add(box(15, 0.8, 0.6), '#B01E36', M4(0, 7.4, 0.6)); Gl.add(box(3.2, 3.6, 0.4), WIN, M4(0, 2.4, 0.4));
+      L.add(gable(19, 15, 6), roof, M4(0, 8.5, -4)); L.add(box(18, 0.9, 1.2), roofD, M4(0, 14.3, -4));
+      for (const sx of [-1, 1]) for (const k of [-1, 1]) L.add(box(0.5, 4.2, 0.5), '#C9952E', M4(sx * 9.2, 13.6, -4, 0, 0, k * 0.45));
+      for (const kx of [-4.5, 0, 4.5]) L.add(cyl(0.6, 0.6, 3.2, 6).rotateX(Math.PI / 2).translate(0, 0, -1.6), '#C9952E', M4(kx, 15.4, -4));
+      L.add(box(12, 0.8, 0.8), WIN, M4(0, 6.6, 1.1)); for (const sx of [-4, 0, 4]) L.add(box(0.7, 1.8, 0.2), '#FFFFFF', M4(sx, 4.9, 1.4)); Gl.add(ico(0.8), GOLD, M4(1.6, 5.4, 1.4));
+      for (const sx of [-1, 1]) { L.add(cyl(0.75, 0.85, 11, 8), SHU, M4(sx * 5.2, 0, 10)); L.add(box(2.4, 0.9, 1.6), '#2A1A16', M4(sx * 7.4, 11.75, 10, 0, 0, -sx * 0.22)); }
+      L.add(box(12.6, 1.1, 1.6), '#2A1A16', M4(0, 11.6, 10)); L.add(box(13.2, 0.9, 1.4), SHU, M4(0, 10.7, 10)); L.add(box(11.6, 0.8, 0.8), SHU, M4(0, 8.4, 10)); L.add(box(0.9, 2.1, 0.5), SHU, M4(0, 9, 10.1));
+      for (const sx of [-1, 1]) Gl.add(ico(0.9), col, M4(sx * 3.2, 1.2, 7));   // 灯籠の灯 = チームの色
+    }
+  }
+  /** チームの型（6 チームで重ならない・チーム名から決まるので全員の画面で同じ）*/
+  function stylesFor(names) {
+    let h = 2166136261; for (const ch of names.join('|')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    let sd2 = (h >>> 0) % 2147483646 + 1; const a = [0, 1, 2, 3, 4, 5];
+    for (let i = 5; i > 0; i--) { sd2 = (sd2 * 16807) % 2147483647; const j = sd2 % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function baseKeep(b, st, x, z, t) {
+    if (st === 0) keep(b, x + 2, 6.5, z - 2, 1, t);
+    else if (st === 1) euroCastle(b, x, 6.5, z, t);
+    else keepStyle(b, st, x + 1.5, 6.5, z - 1.5, st === 5 ? 1.25 : 0.85, t);
   }
   function rocks(b, x, z, seed) {
     sd = seed; for (let i = 0; i < 6; i++) { const a = rnd() * 6.28, rr = i ? 5 + rnd() * 10 : 0, h = i ? 0.6 + rnd() * 0.8 : 1.6, s = i ? 3 + rnd() * 4 : 7.5;
@@ -463,12 +520,13 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     GLOWS = []; BEAMS = []; beams = []; bosses = [];
     FOAM.forEach((f) => f.set(0, 0, -99, 0)); HOLES.forEach((h) => h.set(0, 0, 0, 0));
     let nf = 0; const foam = (x, z, rad, w = 0) => { if (nf < NF) FOAM[nf++].set(x, z, rad, w); };
+    const STYLE = stylesFor([0, 1, 2, 3, 4, 5].map((i) => OPT.teamName(i)));
     const b = new B();
     for (const c of list) {
       if (c.vis !== 2) continue;
       const [x, z] = W3(c.q, c.r);
       if (c.kind === 'rock') { rocks(b, x, z, 3 + c.i * 7); foam(x, z, 13); }
-      else if (c.kind === 'hq' && c.own >= 0) { dock(b, x, z, c.own); if (c.base % 2) euroCastle(b, x, 6.5, z, c.own); else keep(b, x + 2, 6.5, z - 2, 1, c.own); foam(x, z, 22.6); }   // shortcut: 本陣の型は 2 つを交互・6 つの型がそろったら枠ごとに
+      else if (c.kind === 'hq' && c.own >= 0) { dock(b, x, z, c.own); baseKeep(b, STYLE[c.own], x, z, c.own); foam(x, z, 22.6); }
       else if (c.kind === 'boss' && c.own < 0) bosses.push(makeBoss(c, HOLES[c.boss]));
       else if (c.own >= 0 && c.mk === 'fort') { lightFort(b, x, z, c.own); foam(x, z, 18.6); }
       else if (c.own >= 0 && c.mk === 'toride') { lightToride(b, x, z, c.own); for (let i = 0; i < 7; i++) { const a = (i * 60 + 30) * Math.PI / 180, rr = i === 6 ? 0 : 12.5; foam(x + Math.cos(a) * rr, z + Math.sin(a) * rr, 1.6, 1); } }
