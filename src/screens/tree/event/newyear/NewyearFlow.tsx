@@ -115,9 +115,8 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport }: Props) 
   }, [onBoardNow, news]);
   const closeNews = () => {
     if (!news?.length) return;
-    const rest = news.slice(1);
-    if (!rest.length) nyDuelSeen(news.map((x) => x.id)).catch(() => {});
-    setNews(rest);
+    nyDuelSeen([news[0].id]).catch(() => {});   // 1 件ずつ（途中で閉じても見た分は出ない）
+    setNews(news.slice(1));
   };
   const teamName = (slot: number) => view?.teams.find((t) => t.slot === slot)?.name ?? '';
   const resume = (id: string) => nyDuelGet(id).then((g) => g.foe && setDuel({ k: g.done ? 'result' : 'battle', view: g, foe: g.foe })).catch(() => {});

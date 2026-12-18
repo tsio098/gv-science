@@ -321,6 +321,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const [, setTick] = useState(0);
   const paint = useCallback(() => setTick((x) => x + 1), []);
   const timers = useRef(new Set<number>());
+  const dead = useRef(false);   // 画面を離れたら、届いた応答の再生を始めない
   const fastRef = useRef(false);
   const rm = useRef(typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const pid = useRef(0);
@@ -329,7 +330,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     fit();
     window.addEventListener('resize', fit);
     const T = timers.current;
-    return () => { window.removeEventListener('resize', fit); T.forEach((t) => clearTimeout(t)); };
+    dead.current = false;
+    return () => { dead.current = true; window.removeEventListener('resize', fit); T.forEach((t) => clearTimeout(t)); };
   }, []);
   useEffect(() => { fastRef.current = fast; }, [fast]);
   useEffect(() => {
@@ -338,7 +340,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     return () => clearTimeout(t);
   }, [end]);
 
-  const later = (ms: number, f: () => void) => { const t = window.setTimeout(() => { timers.current.delete(t); f(); }, ms); timers.current.add(t); };
+  const later = (ms: number, f: () => void) => { if (dead.current) return; const t = window.setTimeout(() => { timers.current.delete(t); f(); }, ms); timers.current.add(t); };
   const wait = (ms: number) => (rm.current ? Promise.resolve() : new Promise<void>((r) => later(fastRef.current ? Math.round(ms * 0.2) : ms, r)));
   const anim = (k: string, val: string) => {
     S.current.an[k] = 'none'; paint();
@@ -370,17 +372,20 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       anim('banner', 'nyd-bannerIn .9s ease-in-out forwards');
       await wait(950);
       sc.banner = null; paint();
-      let si = 0, gi = 0;
+      let si = 0;
+      const sid: string[] = [];   // n つ目のスキルを出した枠（act と skill で同じ枠）
       // n つ目のスキルの枠（自分 = 選んだ枠の n つ目の攻撃・影 = 見えた順）
       const atkSlot = (n: number) => {
         if (side === 'me') { const ids = mine.map((m, i) => (m === 'guard' ? -1 : i)).filter((i) => i >= 0); return 'me' + ((ids[Math.min(n, ids.length - 1)] ?? 0) + 1); }
-        return 'en' + (n < 2 ? n + 1 : 2);
+        // 影: 見えた順に空いている枠へ（防御が見えている枠は使わない）
+        const free = ek.findIndex((x) => x == null);
+        return 'en' + ((free >= 0 ? free : 1) + 1);
       };
       const guardSlot = (n: number) => {
         if (foeSide === 'me') { const ids = mine.map((m, i) => (m === 'guard' ? i : -1)).filter((i) => i >= 0); return 'me' + ((ids[n] ?? 1) + 1); }
         let c = 0;
         for (let i = 0; i < 2; i++) if (ek[i] === 'guard' && c++ === n) return 'en' + (i + 1);
-        const free = ek.findIndex((x) => x == null);
+        const free = ek[n] == null ? n : ek.findIndex((x) => x == null);
         const i = free >= 0 ? free : 1;
         ek[i] = 'guard'; sc.ek = [...ek]; paint();
         return 'en' + (i + 1);
@@ -389,8 +394,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         if (e.k === 'skipped') { pop('動けない', tx - 60, ty - 30, '#8A9AC8', 12); await wait(700); continue; }
         if (e.k === 'act') {
           const a = e as Extract<NyDuelEv, { k: 'act' }>;
-          const id = atkSlot(si);
-          if (side === 'en') { const i = Number(id.slice(2)) - 1; if (ek[i] == null || ek[i] === 'guard') { ek[i] = a.mv; sc.ek = [...ek]; } }
+          const id = sid[si] ?? (sid[si] = atkSlot(si));
+          if (side === 'en') { const i = Number(id.slice(2)) - 1; if (ek[i] == null) { ek[i] = a.mv; sc.ek = [...ek]; } }
           sc.cs[id] = a.coins.map(() => ({ st: 'spin' as const })); sc.pw[id] = 0; sc.act = id; paint();
           await wait(560);
           let cum = 0;
@@ -407,10 +412,10 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         }
         if (e.k === 'skill') {
           const k = e as Extract<NyDuelEv, { k: 'skill' }>;
-          const id = atkSlot(si); si++;
+          const n = si, id = sid[si] ?? (sid[si] = atkSlot(si)); si++;
           const sk = skillOf(k.mv);
           if (k.guard) {
-            const gid = guardSlot(gi++);
+            const gid = guardSlot(n);   // n つ目のスキルを防ぐのは n つ目の防御（battle.js turn3 の i < nd）
             sc.cs[gid] = [{ st: 'spin' }]; sc.act = gid; paint();
             await wait(560);
             sc.cs[gid] = [{ st: k.ok ? 'h' : 't' }]; paint(); anim('cl' + gid + '_0', 'nyd-cland .3s ease-out');
@@ -473,6 +478,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       nyDuelGet(v.id).then((g) => { setV(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); if (g.done) setEnd(g); }).catch(() => {});
       return;
     }
+    if (dead.current) return;
     if (nextRound >= 9 && !rm.current) { S.current.tide = true; paint(); await wait(2500); S.current.tide = false; paint(); }
     await replay(r.log, mine);
     const sc = S.current;
@@ -628,8 +634,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         </div>
         <span className="rj nyd-round" role="img" aria-label={`ラウンド ${nextRound}`}>ROUND <span style={{ color: '#FFD86B' }}>{nextRound}</span></span>
         <div aria-hidden="true" style={{ position: 'absolute', left: 20, top: 50, width: 288, height: 6, borderRadius: 3, background: 'rgba(232,238,255,.16)', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', inset: 0, background: '#FFF3C4', transformOrigin: 'left', transform: `scaleX(${(sc.hp.foe / foeMax).toFixed(4)})`, transition: 'transform .5s ease-out .35s' }} />
-          <div style={{ position: 'absolute', inset: 0, background: fc, transformOrigin: 'left', transform: `scaleX(${(sc.hp.foe / foeMax).toFixed(4)})`, transition: 'transform .15s steps(2,end)' }} />
+          <div style={{ position: 'absolute', inset: 0, background: '#FFF3C4', transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.hp.foe / foeMax).toFixed(4)})`, transition: 'transform .5s ease-out .35s' }} />
+          <div style={{ position: 'absolute', inset: 0, background: fc, transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.hp.foe / foeMax).toFixed(4)})`, transition: 'transform .15s steps(2,end)' }} />
         </div>
         <span className="rj" role="img" aria-label={`${foe.name} の HP ${hpEn} / ${H10(foeMax)}`} style={{ position: 'absolute', right: 16, top: 42, fontSize: 22, fontWeight: 700, lineHeight: 1, color: '#FFFFFF' }}>{hpEn}</span>
         <div style={{ position: 'absolute', left: 20, top: 66, display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -659,12 +665,12 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           <span className="rj nyd-pill">表面確率 {Math.round(v.pa * 100)}%</span>
         </div>
         <div aria-hidden="true" style={{ position: 'absolute', left: 20, top: 734, width: 150, height: 6, borderRadius: 3, background: 'rgba(232,238,255,.16)', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', inset: 0, background: '#FFF3C4', transformOrigin: 'left', transform: `scaleX(${(sc.hp.me / meMax).toFixed(4)})`, transition: 'transform .5s ease-out .35s' }} />
-          <div style={{ position: 'absolute', inset: 0, background: hpMe > H10(meMax) / 2 ? '#3DDC97' : hpMe > H10(meMax) / 5 ? '#FFD86B' : '#FF5068', transformOrigin: 'left', transform: `scaleX(${(sc.hp.me / meMax).toFixed(4)})`, transition: 'transform .15s steps(2,end)' }} />
+          <div style={{ position: 'absolute', inset: 0, background: '#FFF3C4', transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.hp.me / meMax).toFixed(4)})`, transition: 'transform .5s ease-out .35s' }} />
+          <div style={{ position: 'absolute', inset: 0, background: hpMe > H10(meMax) / 2 ? '#3DDC97' : hpMe > H10(meMax) / 5 ? '#FFD86B' : '#FF5068', transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.hp.me / meMax).toFixed(4)})`, transition: 'transform .15s steps(2,end)' }} />
         </div>
         <span className="rj" role="img" aria-label={`あなたの HP ${hpMe} / ${H10(meMax)}`} style={{ position: 'absolute', left: 20, top: 746, fontSize: 26, fontWeight: 700, lineHeight: 1, color: '#FFFFFF' }}>{hpMe}<span style={{ fontSize: 15, color: '#8A9AC8' }}>/{H10(meMax)}</span></span>
         <button type="button" className="nyd-btn" onClick={() => setFast((f) => !f)} aria-pressed={fast} style={{ left: 90, background: fast ? '#FFD86B' : 'rgba(2,5,14,.6)', color: fast ? '#2A1A00' : '#C8D2F0' }}>早送り</button>
-        <button type="button" className="nyd-btn" onClick={giveup} style={{ left: 14, background: 'rgba(2,5,14,.6)', color: '#C8D2F0', opacity: busy ? 0.35 : 1 }}>降参</button>
+        <button type="button" className="nyd-btn" onClick={giveup} style={{ left: 14, background: 'rgba(2,5,14,.6)', color: '#C8D2F0', opacity: busy || end ? 0.35 : 1 }}>降参</button>
 
         <div style={{ position: 'absolute', left: 278, top: 648, width: 100, height: 100, opacity: busy || end ? 0.3 : 1 }}>
           <svg width="100" height="100" viewBox="0 0 100 100" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '50px 50px', animation: rm.current || busy ? 'none' : 'nyd-engPulse 1.8s ease-out infinite' }}><polygon points="30.9,4.0 69.1,4.0 96.0,30.9 96.0,69.1 69.1,96.0 30.9,96.0 4.0,69.1 4.0,30.9" fill="none" stroke="#FFD86B" strokeWidth="2" /></svg>
