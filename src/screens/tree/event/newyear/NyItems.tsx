@@ -50,7 +50,7 @@ export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: ()
   const choose = (id: NyItemId) => { if (busy) return; setSel(id); setTeam(null); setWho(null); setDone(null); setFail(null); };
 
   const peopleTeams = [...new Set((v?.people ?? []).map((p) => p.team))];
-  const ready = !!cur && !done && !busy && (cur.how === 'now' || (cur.how === 'team' && team != null) || (cur.how === 'member' && !!who));
+  const ready = !!cur && !done && !busy && (cur.how === 'now' || (cur.how === 'team' && team != null) || (cur.how === 'member' && !!who && (v?.people ?? []).some((p) => p.nick === who)));
   const use = async () => {
     if (!cur || !ready) return;
     setSel(cur.id);   // 使い切っても、知らせはこのアイテムの所に出す
@@ -69,6 +69,7 @@ export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: ()
       const code = e instanceof TreeApiError ? e.code : '';
       const tn = v?.teams?.find((t) => t.slot === Number(team))?.name ?? '';
       setFail(code === 'EMPTY' ? `${tn} は何も持っていませんでした。拿捕は使われずに残ります。` : ITEM_WHY[code] || '使えませんでした。もう一度試してください。');
+      if (code === 'BAD_TARGET') setWho(null);   // 取り直した一覧にいない人を送り直さない
       if (code === 'NO_ITEM' || code === 'BAD_TARGET') setN((x) => x + 1);
     }
     setBusy(false);

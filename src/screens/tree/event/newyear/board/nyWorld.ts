@@ -343,6 +343,8 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       vec3 lc = ow >= 0 ? (no == ow ? tS : tM) : vec3(.059,.122,.271);
       c = mix(c, lc, edgeL * fade);
       if (ow >= 0 && no != ow) { float gl = 1. - smoothstep(0., 7., ed); c = mix(c, tM, step(.5, gl) * fade); c = mix(c, tA, (1. - step(fw*1.05, ed)) * fade); }   // にじむ帯（12-07 13:34 先生）
+    }
+    if (inB > .5 || inF > .5) {   // 流れる点線は霧の中のマスにも（艦砲射撃は霧の中にも撃てる）
       if (me.g > .5) { float ang = atan(l.y, l.x); float dsh = step(.5, fract(ang * 3.8197 - t*.35));
         float band = step(fw*2.2, ed) * (1. - step(fw*4.2, ed)); c = mix(c, vec3(0.,.898,1.), band * dsh); }
       if (me.b > 1.5) { float ang = atan(l.y, l.x); float dsh = step(.5, fract(ang * 3.8197 + (me.b > 2.5 ? -t : t)*.5));
