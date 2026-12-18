@@ -90,6 +90,8 @@ export interface NyBoardView {
   done?: number[];
   /** 始めて出していない挑戦のマス（いまの盤面で挑めなくても続きから）*/
   going?: number[];
+  /** 落ちて書けていなかった挑戦を、この読み込みで書き終えた（点と効き目だけ）*/
+  recovered?: { cell: number; kind: string; score: number; correct: number; total: number; effect: string } | null;
   boss?: number;
   items?: number;
 }

@@ -16,6 +16,7 @@ export type NyBoardAct = 'attack' | 'capture' | 'reinforce' | 'support' | 'boss'
 /** 占領・奪取の演出（守りは点）*/
 export interface NyCapture { cell: number; from: { own: number; def: number }; to: { own: number; def: number } }
 const CHALLENGE = new Set(['attack', 'capture', 'reinforce']);
+const REC_JA: Record<string, string> = { take: '占領', steal: '奪取', reinforce: '補強', support: '支援マーク', hold: '守りはそのまま', fail: '奪取ならず', miss: '届かず', marked: '支援マークは付いていた', changed: '盤面が変わっていた', late: '採点だけ', closed: '終了後' };
 
 const START = Date.parse('2026-12-25T00:00:00+09:00'), H = 3600_000;
 const dayStart = (d: number) => (d <= 1 ? START : START + 5 * H + (d - 2) * 24 * H);
@@ -50,6 +51,8 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
   const [booted, setBooted] = useState(false);
   const [n, setN] = useState(0);
   const [capDone, setCapDone] = useState(false);
+  const [rec, setRec] = useState<NonNullable<NyBoardView['recovered']> | null>(null);
+  useEffect(() => { if (v?.recovered) setRec(v.recovered); }, [v]);
   const capStarted = useRef(false);
 
   useEffect(() => {
@@ -148,7 +151,16 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
             </div>
             {/* 途中の挑戦（そのマスが霧の中になっていても入れる）*/}
             {!!v?.going?.length && ok('attack') && (
-              <button type="button" className="ny-cta" onClick={() => act('attack', v.going![0])}>途中の挑戦を続ける{v.going.length > 1 ? `（${v.going.length} つ）` : ''}</button>
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(3, v.going.length)},minmax(0,1fr))`, gap: 6 }}>
+                {v.going.slice(0, 3).map((c, k) => (
+                  <button key={c} type="button" className="ny-cta" style={{ fontSize: 13 }} onClick={() => act('attack', c)}>{v.going!.length > 1 ? `途中の挑戦 ${k + 1}` : '途中の挑戦を続ける'}</button>
+                ))}
+              </div>
+            )}
+            {rec && (
+              <button type="button" className="ny-wait" style={{ height: 'auto', minHeight: 44, padding: '6px 10px', color: '#E8EEFF', fontSize: 12, lineHeight: 1.5, background: 'transparent', cursor: 'pointer' }} onClick={() => setRec(null)}>
+                前回の挑戦を盤面に反映しました（{rec.score} 点 · 正解 {rec.correct}/{rec.total} · {REC_JA[rec.effect] ?? '反映済み'}）✕
+              </button>
             )}
             {v?.slot != null && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 1, background: 'rgba(0,229,255,.22)', border: '1.5px solid rgba(0,229,255,.5)' }}>

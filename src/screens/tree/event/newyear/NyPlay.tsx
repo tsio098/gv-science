@@ -306,7 +306,7 @@ export function NyResultScreen({ result, session, marked, teamName, onBoard, onR
       case 'hold': return { kindK, n: 'NEXT', head: 'KEEP GOING', msg: ['守りは', 'そのまま'], sub: [`スコア ${f1(sm.score)}`, `守り ${f1(c.def)}`] };
       case 'miss': return { kindK, n: 'NEXT', head: 'KEEP GOING', msg: result.kind === 'sup' ? ['今回は', '支援なし'] : ['今回は', '占領なし'], sub: result.kind === 'sup' ? ['正解 5 問から支援'] : [`あと ${Math.max(1, Math.ceil(c.thr * 10 - 1e-9) - sm.correct)} 問で ${Math.ceil(c.thr * 10 - 1e-9)} 問`] };
       case 'marked': return { kindK, n: 'NEXT', head: 'ALREADY SET', msg: ['支援マークは', 'もう付いていた'], sub: [] };
-      case 'late': return { kindK, n: 'NEXT', head: 'TOO LATE', msg: ['時間が', 'たちすぎた'], sub: ['始めて 40 分より後の提出は', '盤面を変えない'] };
+      case 'late': return { kindK, n: 'NEXT', head: 'TOO LATE', msg: ['時間が', 'たちすぎた'], sub: ['時間内に盤面へ書けなかったので', '採点だけ（盤面は変わらない）'] };
       case 'changed': return { kindK, n: 'NEXT', head: 'BOARD MOVED', msg: ['挑戦の間に', '盤面が変わった'], sub: ['このマスには効かなかった'] };
       default: return { kindK, n: 'END', head: 'TIME UP', msg: ['海戦は', '終わっていた'], sub: ['盤面は変わらない'] };
     }
