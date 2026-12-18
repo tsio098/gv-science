@@ -10,9 +10,9 @@ import { TreeApiError } from '../../../../lib/treeApi';
 import type { NyDuelEv, NyDuelFoe, NyDuelInfo, NyDuelList as NyList, NyDuelNews, NyDuelView, NyNb } from './nyApi';
 import { nyDuelGet, nyDuelList, nyDuelStart, nyDuelStep } from './nyApi';
 import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
+import { TimerChip } from './NyBoss';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
-import '../../../../styles/tree-newyear-boss.css';
 
 type Kind = 'duel' | 'spar';
 const A = NY_ASSET + 'duel/';
@@ -302,6 +302,10 @@ interface Scene {
   tide: boolean;
 }
 
+/** 選ぶ時間の締め切り（端末の時計）: 受け取ってから limitSec 秒、ただし Proxy の期限（until＝60 秒＋演出と通信の 15 秒）の 15 秒前まで。
+ *  開き直したときも Proxy の期限で縮む。Claude の仮: 端末の時計が進んでいると短めに出る（遅れていても受け取りから 60 秒より長くはならない） */
+const dueOf = (v: NyDuelView) => Math.min(Date.now() + (v.limitSec || 60) * 1000, v.until ? v.until - 15_000 : Infinity);
+
 export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   init: NyDuelView;
   foe: { name: string; slot: number; top: boolean };
@@ -318,7 +322,9 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const [end, setEnd] = useState<NyDuelView | null>(init.done ? init : null);
   const [scale, setScale] = useState(1);
   const [over, setOver] = useState(false);   // 選ぶ時間（60 秒）が過ぎた → Proxy が終えるのを待つ
-  const [pickAt, setPickAt] = useState(() => Date.now());
+  const [due, setDue] = useState(() => dueOf(init));
+  const vRef = useRef(v);
+  vRef.current = v;
   const [tl, setTl] = useState(init.limitSec || 60);
   const endCb = useRef(onEnd);
   endCb.current = onEnd;
@@ -347,22 +353,21 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   }, [end]);
   // 選ぶ時間: 新しいラウンドの画面が来たら 60 秒から（Claude の仮: 端末の時計のずれを避けて until ではなく受け取った時刻から数える）
   const choosing = !end && !busy;
-  useEffect(() => { setPickAt(Date.now()); setOver(false); }, [v.ver]);   // 送れなかったときは数え直さない
+  useEffect(() => { setDue(dueOf(v)); setOver(false); }, [v.ver]);   // eslint-disable-line react-hooks/exhaustive-deps -- 送れなかったときは数え直さない
   useEffect(() => {
     if (!choosing || over) return;
-    const lim = v.limitSec || 60;
     const id = window.setInterval(() => {
-      const l = Math.max(0, lim - Math.floor((Date.now() - pickAt) / 1000));
+      const l = Math.max(0, Math.ceil((due - Date.now()) / 1000));
       setTl(l);
       if (l <= 0) { setOver(true); setOpen(0); clearInterval(id); }
     }, 250);
     return () => clearInterval(id);
-  }, [choosing, over, pickAt, v.limitSec]);
+  }, [choosing, over, due]);
   useEffect(() => {
     if (!over || end) return;
-    const id = window.setInterval(() => nyDuelGet(v.id).then((g) => { if (dead.current) return; if (g.done) { setV(g); setEnd(g); } else if (g.ver !== v.ver) { setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); } }).catch(() => {}), 5000);   // ほかの端末で進んだら追いつく
+    const id = window.setInterval(() => nyDuelGet(v.id).then((g) => { if (dead.current) return; if (g.done) { setV(g); setEnd(g); } else if (g.ver > vRef.current.ver) { setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); } }).catch(() => {}), 5000);   // ほかの端末で進んだら追いつく
     return () => clearInterval(id);
-  }, [over, end, v.id, v.ver]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [over, end, v.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const later = (ms: number, f: () => void) => { if (dead.current) return; const t = window.setTimeout(() => { timers.current.delete(t); f(); }, ms); timers.current.add(t); };
   const wait = (ms: number) => (rm.current ? Promise.resolve() : new Promise<void>((r) => later(fastRef.current ? Math.round(ms * 0.2) : ms, r)));
@@ -664,8 +669,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           <span style={{ fontSize: 14, lineHeight: 1 }}>{foe.name}</span>
           <span style={{ fontSize: 11, lineHeight: 1, color: '#8A9AC8' }}>{teamName(foe.slot)}</span>
         </div>
-        <div style={{ position: 'absolute', right: 16, top: 8, display: 'flex', gap: 8 }}>
-          {choosing && !over && <span className="nyb-tm" role="timer" aria-label={`選ぶ残り時間 ${tl} 秒`} style={{ position: 'static', color: tl <= 10 ? '#FF5068' : '#FFD86B', borderColor: tl <= 10 ? '#FF5068' : 'rgba(232,238,255,.35)', animation: tl <= 10 && !rm.current ? 'nyb-tmBlink 1s steps(2,end) infinite' : 'none' }}>{Math.floor(tl / 60)}:{String(tl % 60).padStart(2, '0')}</span>}
+        <div style={{ position: 'absolute', right: 16, top: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
+          {choosing && !over && <TimerChip left={tl} label="選ぶ残り時間" rm={rm.current} />}
           <span className="rj nyd-round" role="img" aria-label={`ラウンド ${nextRound}`} style={{ position: 'static' }}>ROUND <span style={{ color: '#FFD86B' }}>{nextRound}</span></span>
         </div>
         <div aria-hidden="true" style={{ position: 'absolute', left: 20, top: 50, width: 288, height: 6, borderRadius: 3, background: 'rgba(232,238,255,.16)', overflow: 'hidden' }}>

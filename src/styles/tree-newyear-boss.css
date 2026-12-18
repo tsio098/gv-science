@@ -12,7 +12,8 @@
 .nyb-total span { font-family: 'Press Start 2P', monospace; font-size: 10px; letter-spacing: .12em; color: #FFF3C4; }
 .nyb-chip { display: flex; align-items: center; gap: 2px; height: 24px; padding: 0 6px 0 0; background: #0A1328; border: 2px solid var(--c, #C77DFF); box-sizing: border-box; color: #F4F7FF; font-size: 12px; white-space: nowrap; }
 .nyb-chip .t { padding-left: 6px; }
-.nyb-tm { position: absolute; top: 8px; height: 26px; box-sizing: border-box; padding: 0 10px; border-radius: 13px; border: 1px solid; background: rgba(2, 5, 14, .6); font-family: 'Press Start 2P', monospace; font-size: 11px; line-height: 24px; }
+.nyb-tm { height: 26px; box-sizing: border-box; padding: 0 12px 0 10px; border-radius: 13px; border: 1px solid; background: rgba(2, 5, 14, .6); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.nyb-tm b { font-size: 17px; font-weight: 700; line-height: 1; letter-spacing: .04em; }
 /* 出題（M08）: ステージの上に重ねる */
 .nyb-q { position: absolute; inset: 0; background: linear-gradient(180deg, #0A1E44 0%, #071838 30%, #040C20 100%); display: flex; flex-direction: column; }
 .nyb-q-paper { flex: 1; min-height: 0; margin: 10px 14px; padding: 12px; background: #F7F8FB; color: #14161C; overflow: auto; border: 1.5px solid var(--line); }

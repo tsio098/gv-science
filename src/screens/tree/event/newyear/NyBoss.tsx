@@ -182,10 +182,12 @@ function valueOf(q: NyBossQ, a: Ans | undefined): unknown {
   if (pq.answer.kind === 'parts') return pq.answer.parts.map((p, i) => toValue(p, a?.raws[i]));
   return (a?.picks ?? []).filter((v) => v !== '');
 }
-function QuestionPanel({ need, bossName, round, retry, onDone }: {
+function QuestionPanel({ need, bossName, round, gauge, retry, onDone }: {
   need: Extract<NyBossNeed, { k: 'atk' | 'def' }>;
   bossName: string;
   round: number;
+  /** ボスの残りの割合（上のゲージ）*/
+  gauge: number;
   /** 送れなかった（同じ ver のまま）→ 答えはそのまま、もう一度送れるようにする */
   retry: number;
   onDone: (answers: NyBossAnswer[]) => void;
@@ -198,7 +200,11 @@ function QuestionPanel({ need, bossName, round, retry, onDone }: {
   const t0 = useRef(Date.now());
   const times = useRef<Record<string, number>>({});
   const sent = useRef(false);
-  useEffect(() => { sent.current = false; }, [retry]);
+  const snap = useRef<NyBossAnswer[] | null>(null);   // 送った答え（時間切れの時点で固める・送り直しも同じもの）
+  const [locked, setLocked] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const retry0 = useRef(retry);
+  useEffect(() => { if (retry !== retry0.current) setFailed(true); }, [retry]);   // 自動では送り直さない（通信が切れたままの連打を避ける）
   const q = qs[i];
   const def = need.k === 'def', line = def ? '#FF5068' : '#E6B65C';
   const a = q ? ans[q.id] ?? emptyAns(q) : null;
@@ -208,7 +214,9 @@ function QuestionPanel({ need, bossName, round, retry, onDone }: {
     setNumFocus(null);
     if (i + 1 < qs.length) { setI(i + 1); t0.current = Date.now(); setLeft(qs[i + 1].limitSec ?? 60); return; }
     sent.current = true;
-    onDone(qs.map((x) => ({ qid: x.id, value: valueOf(x, ans[x.id]), timeMs: Math.round(times.current[x.id] ?? 0) })));
+    setLocked(true);
+    snap.current = qs.map((x) => ({ qid: x.id, value: valueOf(x, ans[x.id]), timeMs: Math.round(times.current[x.id] ?? 0) }));
+    onDone(snap.current);
   }, [q, i, qs, ans, onDone]);
   // 問題ごとの時間（60 秒）。過ぎたら、いまの答えのまま次へ
   const decideRef = useRef(decide);
@@ -241,9 +249,12 @@ function QuestionPanel({ need, bossName, round, retry, onDone }: {
   const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
   return (
     <div className="nyb-q" style={{ ['--line' as string]: line }}>
-      <div style={{ position: 'relative', height: 44, flex: 'none' }}>
-        <span style={{ position: 'absolute', left: 20, top: 16, fontSize: 13, letterSpacing: '.12em', color: '#C8D2F0' }}>{bossName}</span>
-        <span className="rj nyd-round">ROUND <span style={{ color: '#FFD86B' }}>{round}</span>/8</span>
+      <div style={{ position: 'relative', height: 78, flex: 'none' }}>
+        <span style={{ position: 'absolute', left: 20, top: 26, fontSize: 13, lineHeight: 1, letterSpacing: '.12em', color: '#C8D2F0' }}>{bossName}</span>
+        <span className="rj nyd-round" style={{ top: 20 }}>ROUND <span style={{ color: '#FFD86B' }}>{round}</span>/8</span>
+        <div aria-hidden="true" style={{ position: 'absolute', left: 20, top: 58, width: 288, height: 6, borderRadius: 3, background: 'rgba(232,238,255,.16)', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', inset: 0, background: '#FF5068', transformOrigin: 'left', transform: `scaleX(${Math.max(0, Math.min(1, gauge)).toFixed(4)})` }} />
+        </div>
       </div>
       <div style={{ flex: 'none', height: 56, boxSizing: 'border-box', borderTop: `1.5px solid ${line}`, borderBottom: '1px solid rgba(232,238,255,.12)', background: 'rgba(2,5,14,.55)', padding: '0 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
         <img className="nyd-pix" src={def ? A + 'sk_guard.png' : mvIcon(need.mv ?? 'tackle')} alt="" style={{ width: 39, height: 39, flex: 'none' }} />
@@ -263,7 +274,7 @@ function QuestionPanel({ need, bossName, round, retry, onDone }: {
         {q.text && <p style={{ margin: '0 0 10px', fontSize: 15, lineHeight: 1.75 }}>{q.text}</p>}
         {q.given.length > 0 && <p style={{ margin: 0, fontSize: 12, color: '#5A6888' }}>{q.given.join(' · ')}</p>}
       </div>
-      <div className="nyb-q-foot">
+      <fieldset className="nyb-q-foot" disabled={locked} style={{ border: 0, borderTop: '1.5px solid var(--line)', margin: 0, minWidth: 0 }}>
         {pq.answer.kind === 'parts' ? (
           <>
             <AbyssAnswer q={pq} values={a.raws} onChange={(k, v) => setA({ ...a, raws: a.raws.map((x, j) => (j === k ? v : x)) })} numFocus={numFocus} onNumFocus={setNumFocus} />
@@ -288,9 +299,26 @@ function QuestionPanel({ need, bossName, round, retry, onDone }: {
             </div>
           ))
         )}
-        <button type="button" className="nyb-go" disabled={!filled} onClick={decide}>決定</button>
-      </div>
+        {!locked && <button type="button" className="nyb-go" disabled={!filled} onClick={decide}>決定</button>}
+      </fieldset>
+      {locked && (
+        <div style={{ flex: 'none', padding: '0 16px 20px', background: '#0A1328' }}>
+          {failed && snap.current ? <button type="button" className="nyb-go" style={{ width: '100%' }} onClick={() => { setFailed(false); onDone(snap.current!); }}>送り直す</button>
+            : <span role="status" style={{ display: 'block', textAlign: 'center', fontSize: 13, color: '#A9B6DC' }}>送っています…</span>}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** 行動を選ぶ残り時間（ボード K03c・I04・M08b: ROUND の左・時計の絵と数字・10 秒から赤）*/
+export function TimerChip({ left, label, rm = false }: { left: number; label: string; rm?: boolean }) {
+  const red = left <= 10;
+  return (
+    <span className="rj nyb-tm" role="timer" aria-label={`${label} ${left} 秒`} style={{ color: red ? '#FF5068' : '#FFD86B', borderColor: red ? '#FF5068' : 'rgba(232,238,255,.35)', animation: red && !rm ? 'nyb-tmBlink 1s steps(2,end) infinite' : 'none' }}>
+      <svg viewBox="0 0 12 12" width="13" height="13" aria-hidden="true"><circle cx="6" cy="6.6" r="4.4" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M6 4.2V6.8L7.6 7.9M4.6 1H7.4" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
+      <b>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</b>
+    </span>
   );
 }
 
@@ -377,7 +405,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   }, [choosing, planAt]);
   useEffect(() => {
     if (!over || done) return;
-    const id = window.setInterval(() => nyBossGet(v.id).then((r) => { if (!dead.current && (r.done || r.ver !== verRef.current)) { setV(r); S.current.hp = r.me.hp; S.current.left = r.boss.left; paint(); } }).catch(() => {}), 5000);
+    const id = window.setInterval(() => nyBossGet(v.id).then((r) => { if (!dead.current && (r.done || r.ver > verRef.current)) { setV(r); S.current.hp = r.me.hp; S.current.left = r.boss.left; paint(); } }).catch(() => {}), 5000);
     return () => clearInterval(id);
   }, [over, done, v.id]);
 
@@ -466,10 +494,18 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       await wait(560);
       for (const e of L.ev) {
         if (e.k !== 'def') continue;
-        let gi = mine.findIndex((m, i) => m === 'guard' && !used.has(i));
-        if (gi >= 0) used.add(gi); else gi = mine.indexOf('guard');
         const ok = !!e.ok, taken = Math.round(Number(e.taken) * 10);
-        if (gi >= 0) { const gid = 'g' + (gi + 1); sc.cs[gid] = [{ st: 'spin' }]; sc.act = gid; paint(); await wait(420); sc.cs[gid] = [{ st: ok ? 'h' : 't' }]; paint(); anim('cl' + gid + '_0', 'nyd-cland .3s ease-out'); await wait(320); }
+        // 1 回の攻撃を防御 2 枠で受けると def は 1 件（n = 2）→ 防御の枠を n 個まとめて動かす（表裏は 1 つしか記録にない）
+        const gs: number[] = [];
+        for (let i = 0; i < mine.length && gs.length < Math.max(1, Number(e.n) || 1); i++) if (mine[i] === 'guard' && !used.has(i)) gs.push(i);
+        if (!gs.length && mine.includes('guard')) gs.push(mine.indexOf('guard'));
+        gs.forEach((i) => used.add(i));
+        if (gs.length) {
+          for (const i of gs) sc.cs['g' + (i + 1)] = [{ st: 'spin' }];
+          sc.act = 'g' + (gs[0] + 1); paint(); await wait(420);
+          for (const i of gs) { sc.cs['g' + (i + 1)] = [{ st: ok ? 'h' : 't' }]; anim('clg' + (i + 1) + '_0', 'nyd-cland .3s ease-out'); }
+          paint(); await wait(320);
+        }
         anim('bMove', 'nyb-lunge .56s ease-in');
         await wait(420);
         fx(B + 'fxb_' + atk.fx + '.png', 122, 537, 3, 0.6);
@@ -620,11 +656,9 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
         </div>
 
         {/* 上: 名前・ゲージ・ROUND・時間 */}
-        <span style={{ position: 'absolute', left: 20, top: 16, fontSize: 14, lineHeight: 1, letterSpacing: '.08em' }}>{bo.name}</span>
-        <div style={{ position: 'absolute', right: 16, top: 8, display: 'flex', gap: 8 }}>
-          {choosing && !over && (
-            <span className="nyb-tm" role="timer" aria-label={`行動を選ぶ残り時間 ${tl} 秒`} style={{ position: 'static', color: tl <= 10 ? '#FF5068' : '#FFD86B', borderColor: tl <= 10 ? '#FF5068' : 'rgba(232,238,255,.35)', animation: tl <= 10 && !rm.current ? 'nyb-tmBlink 1s steps(2,end) infinite' : 'none' }}>{Math.floor(tl / 60)}:{String(tl % 60).padStart(2, '0')}</span>
-          )}
+        <span style={{ position: 'absolute', left: 20, top: 26, fontSize: 13, lineHeight: 1, letterSpacing: '.12em', color: '#C8D2F0' }}>{bo.name}</span>
+        <div style={{ position: 'absolute', right: 16, top: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
+          {choosing && !over && <TimerChip left={tl} label="行動を選ぶ残り時間" rm={rm.current} />}
           <span className="rj nyd-round" role="img" aria-label={`ラウンド ${round} / ${v.me.rmax || 8}`} style={{ position: 'static' }}>ROUND <span style={{ color: '#FFD86B' }}>{round}</span>/{v.me.rmax || 8}</span>
         </div>
         <div role="img" aria-label={`${bo.name}の残り ${sc.left} / ${v.boss.hp}`} style={{ position: 'absolute', left: 20, top: 58, width: 288, height: 6, borderRadius: 3, background: 'rgba(232,238,255,.16)', overflow: 'hidden' }}>
@@ -694,7 +728,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
         {/* M08b: 3 回目の行動（今選べるわざから）*/}
         {pickNeed && (
           <div role="dialog" aria-label="もう 1 回の行動" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, boxSizing: 'border-box', borderTop: '1.5px solid #00E5FF', background: '#0A1328', padding: '12px 16px 20px', display: 'flex', flexDirection: 'column', gap: 10, zIndex: 4 }}>
-            <span style={{ fontSize: 13, color: '#B8F6FF' }}>もう 1 回の行動 · スキルを選ぶ <span style={{ fontFamily: "'Press Start 2P', monospace", fontSize: 10, color: tl <= 10 ? '#FF5068' : '#FFD86B' }}>{Math.floor(tl / 60)}:{String(tl % 60).padStart(2, '0')}</span></span>
+            <span style={{ fontSize: 13, color: '#B8F6FF' }}>もう 1 回の行動 · スキルを選ぶ </span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {pickNeed.moves.map((m) => (
                 <button key={m.mv} type="button" onClick={() => void step({ op: 'pick', mv: m.mv }, [m.mv])} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 56, padding: '0 10px', border: '1.5px solid #1C2C58', background: '#050B1C', color: '#E8EEFF', cursor: 'pointer', textAlign: 'left' }}>
@@ -720,7 +754,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           </div>
         )}
 
-        {qNeed && <QuestionPanel key={`${v.ver}-${qNeed.k}-${qNeed.again}`} need={qNeed} bossName={bo.name} round={round} retry={qk} onDone={(answers) => void step({ op: 'answer', answers }, plan.current)} />}
+        {qNeed && <QuestionPanel key={`${v.ver}-${qNeed.k}-${qNeed.again}`} need={qNeed} bossName={bo.name} round={round} gauge={sc.left / (v.boss.hp || 1)} retry={qk} onDone={(answers) => void step({ op: 'answer', answers }, plan.current)} />}
 
         {(done || over) && (
           <button type="button" onClick={() => done && onEnd(v)} style={{ position: 'absolute', left: 0, top: 384, width: 390, height: 68, boxSizing: 'border-box', background: 'rgba(2,5,14,.9)', border: 0, borderTop: `1px solid ${v.why === 'kill' ? '#FFD86B' : '#A9B6DC'}`, borderBottom: `1px solid ${v.why === 'kill' ? '#FFD86B' : '#A9B6DC'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, cursor: done ? 'pointer' : 'default', zIndex: 6 }}>
