@@ -233,3 +233,80 @@ export const nyDuelStart = (h: string, kind: 'duel' | 'spar') => nyPost<NyDuelVi
 export const nyDuelStep = (id: string, slots: (string | null)[], giveup = false) => nyPost<NyDuelView>('duel/step', giveup ? { id, giveup: true } : { id, slots });
 export const nyDuelNews = () => nyGet<{ ok: true; news: NyDuelNews[] }>('duel/news');
 export const nyDuelSeen = (ids: string[]) => nyPost<{ ok: true }>('duel/seen', { ids });
+
+/** パーツ（束 G・Proxy src/newyear_parts.js）。説明の文は nyPartText.ts */
+export type NySlot = '頭' | '目体' | '持' | '環' | '隠';
+export interface NyPart { skill: string; slot: NySlot; series: string | null; src: string; worn: boolean; new: boolean }
+export const nyParts = () => nyGet<{ ok: true; parts: NyPart[] }>('parts');
+export const nyWearPart = (skill: string, on: boolean) => nyPost<{ ok: true; parts: NyPart[] }>('parts/wear', { skill, on });
+
+/** ボス戦（束 G・Proxy src/newyear_boss.js）。数は画面の単位（HP 120 など）*/
+export interface NyBossInfo {
+  ok: true;
+  boss: { k: number; key: string; cell: number; hp: number; left: number };
+  hpMax: number;
+  /** 仲間の航跡（最初の攻撃に足す）*/
+  wake: number;
+  can: boolean;
+  why: string | null;
+  until: number | null;
+  /** 終わっていない自分の戦闘 */
+  id: string | null;
+}
+export interface NyBossQ {
+  id: string;
+  type: string;
+  field: string;
+  answer: unknown;
+  img: { lead: string | null; body: string | null };
+  given: string[];
+  text: string | null;
+  label?: string | null;
+  prompt?: string | null;
+  source: { kind: string; exam: string; n: number | string | null };
+  set: string | null;
+  lead: string | null;
+  limitSec: number;
+}
+export interface NyBossMove { mv: string; n: number; coins: number[] | null; chain?: boolean; again?: boolean[] }
+export type NyBossNeed =
+  | { k: 'plan'; slots: number; guard: boolean; atk: boolean; moves: NyBossMove[] }
+  | { k: 'pick'; moves: NyBossMove[] }
+  | { k: 'atk' | 'def'; mv: string | null; chain: boolean; n: number; got: number; again: boolean; twice: boolean[] | null; questions: NyBossQ[] };
+export type NyBossEv =
+  | { k: 'act'; mv: string; coins: number[]; res: boolean[]; hits: number; d: number; void?: boolean }
+  | { k: 'def'; n: number; ok: boolean; dmg: number; taken: number }
+  | { k: 'wake'; n: number }
+  | { k: string; [x: string]: unknown };
+export type NyBossLog =
+  | { k: 'act'; mv: string; ev: NyBossEv[]; hp: number }
+  | { k: 'boss'; ev: NyBossEv[]; strong: boolean; taken: number; end: { dmg: number; heal: number } | null };
+export type NyBossSt = Record<'poison' | 'yoshin' | 'narabi' | 'kyomei' | 'jika' | 'kata' | 'kasei' | 'ne' | 'koh' | 'du' | 'frag' | 'seal' | 'suki', unknown>;
+export interface NyBossMark { qid: string; k: 'atk' | 'def'; ok: boolean; again?: boolean }
+export interface NyBossView {
+  ok: boolean;
+  id: string;
+  ver: number;
+  awaySeq: number;
+  day: number;
+  subject: string;
+  boss: { k: number; key: string; cell: number; hp: number; left: number };
+  me: { hp: number; hpMax: number; rnd: number; rmax: number; strong: boolean | null; st: NyBossSt };
+  need: NyBossNeed | null;
+  log: NyBossLog[];
+  done: boolean;
+  why: string | null;
+  wakeIn: number;
+  end?: { why: string; dealt: number; rounds: number; marks: NyBossMark[]; before: number; took: boolean; wake: number; back: number };
+}
+export type NyBossAnswer = { qid: string; value: unknown; timeMs: number };
+export const nyBossInfo = (cell: number) => nyGet<NyBossInfo>(`boss/info?cell=${cell}`);
+export const nyBossGet = (id: string) => nyGet<NyBossView>(`boss?id=${encodeURIComponent(id)}`);
+export const nyBossStart = (cell: number) => nyPost<NyBossView>('boss/start', { cell });
+export type NyBossOp =
+  | { op: 'plan'; slots: string[] }
+  | { op: 'pick'; mv: string }
+  | { op: 'answer'; answers: NyBossAnswer[] }
+  | { op: 'retreat' };
+export const nyBossStep = (id: string, ver: number, o: NyBossOp) => nyPost<NyBossView>('boss/step', { id, ver, ...o });
+export const nyBossAway = (id: string, op: 'leave' | 'back', seq: number) => nyPost<NyBossView>('boss/step', { id, op, seq });
