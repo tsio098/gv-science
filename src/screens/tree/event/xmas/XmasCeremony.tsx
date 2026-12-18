@@ -305,7 +305,7 @@ function SceneLayer({
 /* ── 点灯式（E06）── */
 type CStep = "light" | "trend" | "weak" | "giver" | "all";
 
-export function XmasCeremonyScreen({ state, me, onClose }: XmasSubProps) {
+export function XmasCeremonyScreen({ state, me, onClose, open }: XmasSubProps) {
   // 開いた時点で固定（点灯式の途中で取り直すと ceremony が false になり順番が変わるため）
   const [revealOnly] = useState(() => !state.ceremony);
   // 開いた時点の贈り主で固定（途中で state を取り直しても番号がずれない）
@@ -355,8 +355,9 @@ export function XmasCeremonyScreen({ state, me, onClose }: XmasSubProps) {
     return () => window.clearInterval(t);
   }, [cur, steps]);
   const lit = step >= steps - 1;
+  // 最後の次はフィードバック（Y01・送っていない子だけ・12-18 先生）
   const next = () =>
-    moreGivers ? setGi(gi + 1) : i + 1 < order.length ? setI(i + 1) : onClose();
+    moreGivers ? setGi(gi + 1) : i + 1 < order.length ? setI(i + 1) : state.feedback ? open("feedback") : onClose();
   const dayCount = state.days?.[step];
   const start = state.event?.startAt;
 
@@ -466,7 +467,7 @@ export function XmasCeremonyScreen({ state, me, onClose }: XmasSubProps) {
             <button type="button" className="xm-cta xm-px2" onClick={next}>
               <span className="xm-px2">
                 <span className="xm-dot" style={{ fontSize: 16 }}>
-                  {moreGivers || i + 1 < order.length
+                  {moreGivers || i + 1 < order.length || state.feedback
                     ? "つぎへ ▶"
                     : "ツリーを見る"}
                 </span>

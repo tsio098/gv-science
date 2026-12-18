@@ -1596,6 +1596,8 @@ export interface XmasState {
   /** seen = ライブを見た人数（ライブが終わってから・12-04 追加）*/
   live?: { from: number; until: number; now: boolean; here: boolean; seen?: number };
   ceremony?: boolean;
+  /** フィードバック（Y01・12-18 追加）: 点灯式のあと・送るまで true（古い Proxy は無い）*/
+  feedback?: boolean;
   /** 点灯式（E06）: 開催日ごとに飾られた灯りの数（[0] = 開始日・12/24 と終わった後だけ・12-04 追加）*/
   days?: number[];
   /** ふりかえり「みんなで」（E07）: 塾全体の数字（12/24 と終わった後だけ・12-04 追加）。rateFirst/Last = 初日と最終日の正答率 % */
@@ -1762,6 +1764,8 @@ export const markXmasInvited = (token: string) => post<{ ok: boolean }>(`/tree/x
 export const fetchXmasDeco = () => get<{ items: string[]; deco: string | null }>(`/tree/xmas/deco${xq()}`);
 export const setXmasDeco = (deco: string | null) => post<{ deco: string | null }>(`/tree/xmas/deco${xq()}`, { deco });
 export const fetchXmasRecap = () => get<{ recap: XmasRecap | null }>(`/tree/xmas/recap${xq()}`);
+/** フィードバック（Y01）: picks = fun 面白かった・enjoy 楽しめた・bored つまらなかった（いくつでも）・text = 次回への希望（200 字まで）*/
+export const sendXmasFeedback = (body: { picks: string[]; text: string }) => post<{ ok: boolean }>(`/tree/xmas/feedback${xq()}`, body);
 export const markXmasSeen = (body: { ceremony?: true; reveal?: string[] }) => post<{ ok: boolean }>(`/tree/xmas/seen${xq()}`, body);
 export const fetchXmasStaff = () => get<Record<string, unknown>>(`/tree/xmas/staff${xq()}`);
 /** 先生用 1 人の演習ごと（GET /tree/xmas/staff/plays・Proxy handleXmasStaffPlays・2026-12-04）。ms = 提出 − 開始（途中で閉じて再開した分も入る）*/

@@ -21,6 +21,7 @@ import { XmasBossScreen, bossEntry } from './XmasBoss';
 import { XmasGiftScreen, XmasInviteScreen, XmasThankYou, XmasWelcome, socialEntry } from './XmasSocial';
 import { GoldGiftButton, XmasGoldGiftScreen, XmasGoldRecvScreen } from './XmasGoldGift';
 import { XmasCeremonyScreen, XmasLiveScreen, XmasRecapScreen, ceremonyEntry } from './XmasCeremony';
+import { XmasFeedbackScreen } from './XmasFeedback';
 import type { XmasSub, XmasSubProps } from './xmasTypes';
 import '../../../../styles/tree-xmas.css';
 
@@ -157,7 +158,7 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, showToastNow, onS
 
   // 12/24 の点灯式（その日にはじめて開いたとき 1 回だけ・Proxy の ceremony）・12/23 23:00〜24:00 のライブは、ツリーを開いたら自動で出す
   // 種類ごとに 1 回（23:00 のライブや歓迎を出した後でも、開いたまま 12/24 0:00 を迎えたら点灯式が出る・12-04 Codex）
-  const autoOpened = useRef(new Set<'welcome' | 'ceremony' | 'live'>());
+  const autoOpened = useRef(new Set<'welcome' | 'ceremony' | 'live' | 'feedback'>());
   // E08 WELCOME: 誘われた子が挑戦する前に開いたとき 1 回（端末に印）
   const [welcome, setWelcome] = useState(false);
   const closeWelcome = () => {
@@ -177,6 +178,10 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, showToastNow, onS
     } else if (!done.has('ceremony') && (state.ceremony || (state.reveal && state.reveal.length > 0))) {
       done.add('ceremony');
       setStage({ kind: 'sub', sub: 'ceremony' });
+    } else if (!done.has('feedback') && state.feedback && !state.ceremony) {
+      // フィードバック（Y01）: 点灯式の途中で閉じた子・12/24 に開かなかった子は次に開いたとき（送るまで・Proxy の feedback）
+      done.add('feedback');
+      setStage({ kind: 'sub', sub: 'feedback' });
     } else if (!done.has('live') && state.live?.now) {
       done.add('live');
       setStage({ kind: 'sub', sub: 'live' });
@@ -242,6 +247,8 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, showToastNow, onS
   const open = (sub: XmasSub) => {
     // 23:00 の数え（CeremonyEntry）から入ったライブも「自動で出した」に数える（戻ったときにもう一度自動で開かない・12-15 Codex）
     if (sub === 'live') autoOpened.current.add('live');
+    // 点灯式の最後から開いたフィードバックも同じ（送った直後に閉じて、取り直す前の state で自動でもう一度開かない）
+    if (sub === 'feedback') autoOpened.current.add('feedback');
     setStage({ kind: 'sub', sub });
   };
 
@@ -342,6 +349,7 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, showToastNow, onS
       live: XmasLiveScreen,
       goldgift: XmasGoldGiftScreen,
       goldrecv: XmasGoldRecvScreen,
+      feedback: XmasFeedbackScreen,
     }[stage.sub];
     // 各画面は hooks を使うので要素として描く（関数として呼ばない）
     return <S {...sp} />;

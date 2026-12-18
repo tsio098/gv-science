@@ -1,0 +1,255 @@
+/* クリスマス — フィードバック（ボード Y01 スマホ・Y02 iPad 横）。枠と色は出題（E03）の解答ボタンと同じ */
+.xmfb {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 22px 16px calc(28px + env(safe-area-inset-bottom));
+  gap: 0;
+}
+.xmfb-logo {
+  font-size: 8px;
+  color: #ffd86b;
+  letter-spacing: 1px;
+}
+.xmfb-star {
+  flex: none;
+  display: block;
+  filter: drop-shadow(0 0 8px rgba(255, 216, 107, 0.7));
+}
+.xmfb-hero {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.xmfb-herotext {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.xmfb-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: normal;
+  line-height: 1.3;
+}
+.xmfb-lead {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #9fc3da;
+}
+.xmfb-q {
+  margin-top: 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.xmfb-chip {
+  flex: none;
+  padding: 3px 8px;
+  font-size: 11px;
+  background: rgba(61, 116, 184, 0.35);
+  color: #9fe6f2;
+}
+.xmfb-opts {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* 光は枠の外に出すので clip-path の外側（包み）に付ける */
+.xmfb-optw,
+.xmfb-sendw,
+.xmfb-backw {
+  display: block;
+}
+.xmfb-optw.is-on {
+  filter: drop-shadow(3px 3px 0 #1f5a7a) drop-shadow(0 0 8px rgba(85, 189, 206, 0.5));
+}
+.xmfb-opt {
+  display: block;
+  width: 100%;
+  height: 56px;
+  padding: 2px;
+  background: #3d74b8;
+}
+.xmfb-opt > span {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px;
+  background: #071630;
+  color: #eaf6ff;
+}
+.xmfb-opt.is-on {
+  background: #55bdce;
+}
+.xmfb-opt.is-on > span {
+  background: #55bdce;
+  color: #02101e;
+}
+.xmfb-mark {
+  flex: none;
+  display: block;
+  color: #9fc3da;
+}
+.xmfb-opt.is-on .xmfb-mark {
+  color: #02101e;
+}
+.xmfb-opt:active {
+  transform: translateY(1px);
+}
+.xmfb-label {
+  margin-top: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+.xmfb-taw {
+  display: block;
+  padding: 2px;
+  background: #3d74b8;
+}
+.xmfb-ta {
+  display: block;
+  width: 100%;
+  height: 150px;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  padding: 10px 12px;
+  background: #071630;
+  color: #eaf6ff;
+  font: inherit;
+  /* 16px 未満だと iOS が入力のたびに拡大する */
+  font-size: 16px;
+  line-height: 1.6;
+  border-radius: 0;
+  -webkit-appearance: none;
+}
+.xmfb-ta::placeholder {
+  color: #6f93ab;
+}
+.xmfb-ta:focus-visible {
+  background: #0b1e3e;
+}
+.xmfb-count {
+  margin-top: 6px;
+  text-align: right;
+  font-size: 11px;
+  color: #9fc3da;
+}
+.xmfb .xm-msg {
+  margin: 10px 0 0;
+}
+.xmfb-sendw {
+  margin-top: auto;
+  padding-top: 20px;
+}
+.xmfb-sendw.is-on {
+  filter: drop-shadow(4px 4px 0 #1f5a7a) drop-shadow(0 0 12px rgba(85, 189, 206, 0.5));
+}
+/* .xm-root button の color: inherit より強く */
+.xmfb .xmfb-send {
+  display: block;
+  width: 100%;
+  height: 54px;
+  background: #55bdce;
+  color: #02101e;
+  font-size: 18px;
+}
+.xmfb .xmfb-send:disabled {
+  background: rgba(61, 116, 184, 0.35);
+  color: #6f93ab;
+}
+.xmfb-sendw.is-on .xmfb-send:not(:disabled):active {
+  transform: translateY(1px);
+}
+.xmfb-hint {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 10px;
+  color: #6f93ab;
+}
+.xmfb .xmfb-later {
+  align-self: center;
+  margin-top: 4px;
+  min-height: 44px;
+  padding: 0 16px;
+  background: none;
+  font-size: 13px;
+  color: #9fc3da;
+  text-decoration: underline;
+}
+
+/* 送ったあと */
+.xmfb.is-sent {
+  align-items: center;
+}
+.xmfb-top {
+  align-self: stretch;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.xmfb-x {
+  width: 44px;
+  height: 44px;
+  margin: -14px -4px 0 0;
+  padding: 2px;
+  background: #3d74b8;
+}
+.xmfb-x > span {
+  width: 100%;
+  height: 100%;
+  background: #071630;
+  color: #eaf6ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.xmfb-thanks {
+  margin-top: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  text-align: center;
+}
+.xmfb-thanks .xmfb-star {
+  filter: drop-shadow(0 0 16px rgba(255, 216, 107, 0.8)) drop-shadow(4px 4px 0 #7a4a00);
+}
+.xmfb-ty {
+  font-size: 18px;
+  line-height: 1.4;
+  color: #ffd86b;
+  text-shadow: 3px 3px 0 #7a4a00;
+}
+.xmfb-tyline {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.xmfb-backw {
+  align-self: stretch;
+  margin-top: auto;
+  padding-top: 20px;
+  filter: drop-shadow(4px 4px 0 #1f5a7a);
+}
+.xmfb-back > span {
+  justify-content: center;
+}
+
+/* 背の低い画面（iPhone SE など）では星の上の余白を詰める */
+@media (max-height: 700px) {
+  .xmfb-thanks {
+    margin-top: 60px;
+  }
+}
