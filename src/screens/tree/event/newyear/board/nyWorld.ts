@@ -63,7 +63,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   class B {
     constructor() { this.p = []; this.c = []; }
     add(g, col, m) { const gg = g.index ? g.toNonIndexed() : g; if (m) gg.applyMatrix4(m); const a = gg.attributes.position.array, c = new T.Color(col); for (let i = 0; i < a.length; i += 3) { this.p.push(a[i], a[i + 1], a[i + 2]); this.c.push(c.r, c.g, c.b); } return this; }
-    mesh() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, LAMB); m.castShadow = m.receiveShadow = true; return m; }
+    mesh(mat = LAMB) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; }
   }
   const box = (w, h, d) => new T.BoxGeometry(w, h, d).translate(0, h / 2, 0);
   const cyl = (rt, rb, h, seg) => new T.CylinderGeometry(rt, rb, h, seg || 6).translate(0, h / 2, 0);
@@ -172,10 +172,10 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   const tint = (a, c, f) => { const A = hexv(a), C = hexv(c); return '#' + A.map((v, i) => Math.round(v + (C[i] - v) * f).toString(16).padStart(2, '0')).join(''); };
   const WIN = '#FFE9A8', GOLD = '#FFD84A', ICE = '#BFF4FF', CARD = '#0A1328', SHU = '#E8364A';
   const STY = [null, null, { s: '#6A5F86', sd: '#473F60', sl: '#8F84AE' }, { s: '#93836C', sd: '#665947', sl: '#BBAA8E' }, { s: '#4F6C8E', sd: '#344A66', sl: '#7FA0C4' }];
-  function keepStyle(b, st, x, y, z, sc, t) {
+  function keepStyle(b, gb, st, x, y, z, sc, t) {
     const col = TEAM[t][0], P = STY[st], roof = tint(col, CARD, 0.12), roofD = tint(col, CARD, 0.38);
     const WALL = hexv(col).reduce((a, v) => a + v, 0) > 660 ? '#8492BE' : '#F4F7FF';
-    const O = M4(x, y, z, 0, 0, 0, sc), L = { add: (g, c, m) => b.add(g, c, m ? O.clone().multiply(m) : O) }, Gl = L;
+    const O = M4(x, y, z, 0, 0, 0, sc), at = (bb) => ({ add: (g, c, m) => bb.add(g, c, m ? O.clone().multiply(m) : O) }), L = at(b), Gl = at(gb);   // Gl = 光る所（窓・金・氷色）は影のつかない材質（デモと同じ）
     const win4 = (d, yy, xs, w, h) => { for (let s = 0; s < 4; s++) { const ry = s * Math.PI / 2; for (const dx of xs) Gl.add(box(w || 1.8, h || 2.4, 0.5), WIN, M4(Math.sin(ry) * d + Math.cos(ry) * dx, yy, Math.cos(ry) * d - Math.sin(ry) * dx, ry)); } };
     if (st === 2) {   // 五重塔
       L.add(roof4(13.8, 11.6, 4), P.sd); let yy = 4;
@@ -214,10 +214,41 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     for (let i = 5; i > 0; i--) { sd2 = (sd2 * 16807) % 2147483647; const j = sd2 % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
-  function baseKeep(b, st, x, z, t) {
+  /**
+   * 本陣にいるコマの置き場（本陣の中心からのずれ）。建物の形を上から見た 1 単位の格子に塗り、船着き場の上で建物と旗からいちばん離れた所を n 個（互いに離して）選ぶ。
+   * 型ごとに 1 回だけ数える（建物は型と位置で決まるので同じ）。7 人目からは間を詰めて選ぶ
+   */
+  const SPOTS = new Map(), KR = 7.6 * 0.6;   // コマの台の半径（0.6 倍）
+  function hqSpots(st, n, bb, cx, cz) {
+    const key = st + ':' + n; if (SPOTS.has(key)) return SPOTS.get(key);
+    const R = 22, W = 2 * R + 1, occ = new Uint8Array(W * W), p = bb.p, mark = (gx, gz) => { if (gx >= -R && gx <= R && gz >= -R && gz <= R) occ[(gz + R) * W + gx + R] = 1; };
+    const side = (ax, az, bx, bz, px, pz) => (bx - ax) * (pz - az) - (bz - az) * (px - ax);
+    for (let i = 0; i < p.length; i += 9) {
+      if (Math.max(p[i + 1], p[i + 4], p[i + 7]) < 8) continue;   // 台（高さ 6.5）より上にある所だけ
+      const ax = p[i] - cx, az = p[i + 2] - cz, bx = p[i + 3] - cx, bz = p[i + 5] - cz, qx = p[i + 6] - cx, qz = p[i + 8] - cz;
+      for (let gz = Math.floor(Math.min(az, bz, qz)); gz <= Math.ceil(Math.max(az, bz, qz)); gz++) for (let gx = Math.floor(Math.min(ax, bx, qx)); gx <= Math.ceil(Math.max(ax, bx, qx)); gx++) {
+        const d1 = side(ax, az, bx, bz, gx, gz), d2 = side(bx, bz, qx, qz, gx, gz), d3 = side(qx, qz, ax, az, gx, gz);
+        if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) mark(gx, gz);
+      }
+    }
+    for (let gx = -17; gx <= -8; gx++) for (let gz = 4; gz <= 8; gz++) mark(gx, gz);   // 船着き場の旗（dock の flag）
+    const occL = []; for (let i = 0; i < occ.length; i++) if (occ[i]) occL.push([(i % W) - R, Math.floor(i / W) - R]);
+    const cand = [], lim = 17.8 - KR;   // 船着き場（角が ±z の六角形・辺まで 17.8）から台がはみ出さない所
+    for (let gz = -20; gz <= 20; gz++) for (let gx = -18; gx <= 18; gx++) {
+      if (Math.abs(gx) > lim || Math.abs(gx) * 0.5 + Math.abs(gz) * 0.866 > lim) continue;
+      let cl = Infinity; for (const [ox, oz] of occL) cl = Math.min(cl, Math.hypot(gx - ox, gz - oz));
+      cand.push([gx, gz, cl]);
+    }
+    cand.sort((u, v) => v[2] - u[2]);
+    const out = [];
+    for (let gap = 2 * KR + 1; out.length < n && gap >= 0; gap -= 1)
+      for (const c of cand) { if (out.length >= n) break; if (!out.includes(c) && out.every((o) => Math.hypot(o[0] - c[0], o[1] - c[1]) >= gap)) out.push(c); }
+    const r = out.map((c) => [c[0], c[1]]); SPOTS.set(key, r); return r;
+  }
+  function baseKeep(b, gb, st, x, z, t) {
     if (st === 0) keep(b, x + 2, 6.5, z - 2, 1, t);
     else if (st === 1) euroCastle(b, x, 6.5, z, t);
-    else keepStyle(b, st, x + 1.5, 6.5, z - 1.5, st === 5 ? 1.25 : 0.85, t);
+    else keepStyle(b, gb, st, x + 1.5, 6.5, z - 1.5, st === 5 ? 1.1 : 0.85, t);
   }
   function rocks(b, x, z, seed) {
     sd = seed; for (let i = 0; i < 6; i++) { const a = rnd() * 6.28, rr = i ? 5 + rnd() * 10 : 0, h = i ? 0.6 + rnd() * 0.8 : 1.6, s = i ? 3 + rnd() * 4 : 7.5;
@@ -521,17 +552,18 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     FOAM.forEach((f) => f.set(0, 0, -99, 0)); HOLES.forEach((h) => h.set(0, 0, 0, 0));
     let nf = 0; const foam = (x, z, rad, w = 0) => { if (nf < NF) FOAM[nf++].set(x, z, rad, w); };
     const STYLE = stylesFor([0, 1, 2, 3, 4, 5].map((i) => OPT.teamName(i)));
-    const b = new B();
+    const b = new B(), gb = new B(), HQB = new Map();   // gb = 光る所・HQB = 本陣ごとの建物（コマの置き場を決める）
     for (const c of list) {
       if (c.vis !== 2) continue;
       const [x, z] = W3(c.q, c.r);
       if (c.kind === 'rock') { rocks(b, x, z, 3 + c.i * 7); foam(x, z, 13); }
-      else if (c.kind === 'hq' && c.own >= 0) { dock(b, x, z, c.own); baseKeep(b, STYLE[c.own], x, z, c.own); foam(x, z, 22.6); }
+      else if (c.kind === 'hq' && c.own >= 0) { dock(b, x, z, c.own); const hb = new B(); baseKeep(hb, gb, STYLE[c.own], x, z, c.own); dyn.add(hb.mesh()); HQB.set(c.i, [hb, STYLE[c.own], x, z]); foam(x, z, 22.6); }
       else if (c.kind === 'boss' && c.own < 0) bosses.push(makeBoss(c, HOLES[c.boss]));
       else if (c.own >= 0 && c.mk === 'fort') { lightFort(b, x, z, c.own); foam(x, z, 18.6); }
       else if (c.own >= 0 && c.mk === 'toride') { lightToride(b, x, z, c.own); for (let i = 0; i < 7; i++) { const a = (i * 60 + 30) * Math.PI / 180, rr = i === 6 ? 0 : 12.5; foam(x + Math.cos(a) * rr, z + Math.sin(a) * rr, 1.6, 1); } }
     }
     if (b.p.length) dyn.add(b.mesh());
+    if (gb.p.length) { const m = gb.mesh(new T.MeshBasicMaterial({ vertexColors: true })); m.castShadow = false; dyn.add(m); }
     // 灯浮標（マスの角に 6 つ。守り 1000 で 6 つ点く）
     const pts = []; list.forEach((c) => { if (c.vis !== 2 || c.own < 0 || c.kind || isFort(c)) return; const n = Math.round(Math.min(1000, c.def / 10) / 1000 * 6), [x, z] = W3(c.q, c.r);
       for (let i = 0; i < 6; i++) { const a = (-90 + 60 * i) * Math.PI / 180; pts.push([x + Math.cos(a) * 18.6, z + Math.sin(a) * 18.6, i < n]); } });
@@ -554,13 +586,13 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       m.position.set(x, 26, z); m.scale.set(19, 7.6, 1); ovDyn.add(m); });
     // コマ（同じマスに 4 人まではずらして置く）
     const at = new Map();
-    // 本陣のコマの置き場 = 船着き場の角 6 つの手前（半径 15）。旗（左奥 150° あたり）の所は 120° にずらす。前（+z の階段側）から順に
-    const HQ_SPOT = [90, 30, 330, 270, 210, 120].map((d) => [Math.cos(d * Math.PI / 180) * 15, Math.sin(d * Math.PI / 180) * 15]);
+    const nAt = new Map(); data.koma.forEach((k) => nAt.set(k.cell, (nAt.get(k.cell) || 0) + 1));
     KOMA = data.koma.map((k, n) => {
       const c = list[k.cell]; if (!c) return null;
       const j = at.get(k.cell) || 0; at.set(k.cell, j + 1);
       const [x, z] = W3(c.q, c.r), g = komaMesh(k);
-      if (c.kind === 'hq') { const [ox, oz] = HQ_SPOT[j % 6]; g.position.set(x + ox, 6.5, z + oz); g.scale.setScalar(0.6); }   // 本陣は建物に埋まらないよう小さく縁に（12-18 先生）
+      const hq = c.kind === 'hq' && HQB.get(c.i);
+      if (hq) { const [ox, oz] = hqSpots(hq[1], nAt.get(k.cell), hq[0], hq[2], hq[3])[j]; g.position.set(x + ox, 6.5, z + oz); g.scale.setScalar(0.6); }   // 本陣は建物に埋まらないよう小さく空いた所に（12-18 先生）
       else { const base = c.mk === 'fort' ? [-7, 9, -8] : c.mk === 'toride' ? [6, 7.6, -6] : [0, 0, 0], off = [[0, 0], [10, 5], [-10, 5], [0, -11]][j % 4]; g.position.set(x + base[0] + off[0], base[1], z + base[2] + off[1]); }
       g.rotation.y = Math.atan2(-g.position.x, -g.position.z); dyn.add(g);
       return { ...k, g, ph: n * 1.3 };
@@ -584,7 +616,10 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   function tapAt(e) {
     const rr = renderer.domElement.getBoundingClientRect(); NDC.set((e.clientX - rr.left) / rr.width * 2 - 1, -((e.clientY - rr.top) / rr.height) * 2 + 1);
     applyCam(); camera.updateMatrixWorld(); RC.setFromCamera(NDC, camera);
-    const pt = new T.Vector3(), c = RC.ray.intersectPlane(SEA, pt) ? hexAt(pt.x, pt.z) : null;
+    // コマに当たればそのコマのマス（コマは背が高いので海面だけで決めると隣のマスになる）
+    const hit = RC.intersectObjects(KOMA.map((k) => k.g), true).find((h) => h.object.isMesh);
+    const hk = hit && KOMA.find((k) => { for (let o = hit.object; o; o = o.parent) if (o === k.g) return true; return false; });
+    const pt = new T.Vector3(), c = hk ? list[hk.cell] : RC.ray.intersectPlane(SEA, pt) ? hexAt(pt.x, pt.z) : null;
     if (!c || c.vis !== 2 || selC === c) { select(null); return; }   // 霧の中・まだ開いていないマスは選べない
     select(c);
   }
