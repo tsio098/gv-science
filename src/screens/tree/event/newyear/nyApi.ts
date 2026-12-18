@@ -242,7 +242,8 @@ export const nyDuelSeen = (ids: string[]) => nyPost<{ ok: true }>('duel/seen', {
 /** パーツ（束 G・Proxy src/newyear_parts.js）。説明の文は nyPartText.ts */
 export type NySlot = '頭' | '目体' | '持' | '環' | '隠';
 export interface NyPart { skill: string; slot: NySlot; series: string | null; src: string; worn: boolean; new: boolean }
-export const nyParts = () => nyGet<{ ok: true; parts: NyPart[] }>('parts');
+/** peek = 見るだけ（ボス戦の入口など。新しく入ったパーツを見せたことにしない）*/
+export const nyParts = (peek = false) => nyGet<{ ok: true; parts: NyPart[] }>(peek ? 'parts?peek=1' : 'parts');
 export const nyWearPart = (skill: string, on: boolean) => nyPost<{ ok: true; parts: NyPart[] }>('parts/wear', { skill, on });
 
 /** ボス戦（束 G・Proxy src/newyear_boss.js）。数は画面の単位（HP 120 など）*/

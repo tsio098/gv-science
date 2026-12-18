@@ -72,7 +72,7 @@ export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack:
   useEffect(() => {
     let dead = false;
     nyBossInfo(cell).then((x) => !dead && setInfo(x)).catch((e) => !dead && setErr(whyOf(e)));
-    nyParts().then((r) => !dead && setParts(r.parts)).catch(() => !dead && setParts([]));
+    nyParts(true).then((r) => !dead && setParts(r.parts)).catch(() => !dead && setParts([]));
     return () => { dead = true; };
   }, [cell]);
   const start = () => {
@@ -182,10 +182,12 @@ function valueOf(q: NyBossQ, a: Ans | undefined): unknown {
   if (pq.answer.kind === 'parts') return pq.answer.parts.map((p, i) => toValue(p, a?.raws[i]));
   return (a?.picks ?? []).filter((v) => v !== '');
 }
-function QuestionPanel({ need, bossName, round, onDone }: {
+function QuestionPanel({ need, bossName, round, retry, onDone }: {
   need: Extract<NyBossNeed, { k: 'atk' | 'def' }>;
   bossName: string;
   round: number;
+  /** 送れなかった（同じ ver のまま）→ 答えはそのまま、もう一度送れるようにする */
+  retry: number;
   onDone: (answers: NyBossAnswer[]) => void;
 }) {
   const qs = need.questions;
@@ -196,6 +198,7 @@ function QuestionPanel({ need, bossName, round, onDone }: {
   const t0 = useRef(Date.now());
   const times = useRef<Record<string, number>>({});
   const sent = useRef(false);
+  useEffect(() => { sent.current = false; }, [retry]);
   const q = qs[i];
   const def = need.k === 'def', line = def ? '#FF5068' : '#E6B65C';
   const a = q ? ans[q.id] ?? emptyAns(q) : null;
@@ -249,14 +252,14 @@ function QuestionPanel({ need, bossName, round, onDone }: {
         <span role="timer" aria-label={`残り ${left} 秒`} style={{ fontSize: 12, flex: 'none', fontFamily: "'Press Start 2P', monospace", color: left <= 10 ? '#FF5068' : '#FFD86B' }}>{mm}:{ss}</span>
       </div>
       <div aria-hidden="true" style={{ flex: 'none', height: 3, background: 'rgba(232,238,255,.1)' }}><div style={{ height: '100%', background: left <= 10 ? '#FF5068' : '#FFD86B', transformOrigin: 'left', transform: `scaleX(${(left / (q.limitSec || 60)).toFixed(3)})` }} /></div>
-      <div className="nyb-q-paper">
+      <div className="nyb-q-paper" key={q.id}>
         <div style={{ marginBottom: 10, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 11, color: '#FFFFFF', background: '#14161C', padding: '2px 6px' }}>{def ? '防御の問題' : '攻撃の問題'}</span>
           {twice && <span style={{ fontSize: 11, color: '#140A05', background: line, padding: '2px 6px' }}>2 回チャンス</span>}
         </div>
         {need.again && <p style={{ margin: '0 0 10px', fontSize: 12, lineHeight: 1.5, color: '#5A4410' }}>1 回目は不正解でした。選択肢はそのままで、もう 1 回答えられます。</p>}
-        {q.lead && <QImg path={q.lead} alt="リード文" />}
-        {q.img.body && <QImg path={q.img.body} alt="設問" />}
+        {q.lead && <QImg key={q.lead} path={q.lead} alt="リード文" />}
+        {q.img.body && <QImg key={q.img.body} path={q.img.body} alt="設問" />}
         {q.text && <p style={{ margin: '0 0 10px', fontSize: 15, lineHeight: 1.75 }}>{q.text}</p>}
         {q.given.length > 0 && <p style={{ margin: 0, fontSize: 12, color: '#5A6888' }}>{q.given.join(' · ')}</p>}
       </div>
@@ -308,7 +311,9 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const [err, setErr] = useState<string | null>(null);
   const [askRetreat, setAskRetreat] = useState(false);
   const [over, setOver] = useState(false);
-  const [qk, setQk] = useState(0);   // 送れなかった答えをもう一度出せるように出題を作り直す
+  const [qk, setQk] = useState(0);   // 送れなかった答えをもう一度送れるようにする合図
+  const [replaying, setReplaying] = useState(false);   // 返ってきた記録を動かしている間は出題を隠す
+  const usedSlots = useRef(new Set<number>());   // このラウンドで動かした枠（同じわざ 2 つ・防御 2 枠を順に）
   const [scale, setScale] = useState(1);
   const [planAt, setPlanAt] = useState(() => Date.now());
   const [tl, setTl] = useState(60);
@@ -349,6 +354,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       seq.current += 1;
       nyBossAway(v.id, op, seq.current).then((r) => { if (op === 'back' && !dead.current && r.done) setV(r); }).catch(() => {});
     };
+    if (!document.hidden) send('back');   // 開き直して「続きから」: 前の画面の leave の 5 秒を止める（Proxy は away が切れる前だけ消す）
     const hide = () => { if (!away) { away = true; send('leave'); } };
     const check = () => { if (document.hidden) hide(); else if (away) { away = false; send('back'); } };
     window.addEventListener('pagehide', hide);
@@ -359,7 +365,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   // 行動を選ぶ時間（60 秒・枠と 3 回目を選ぶとき）。過ぎたら TIME OVER を出し、Proxy が終えたら結果へ
   const need = v.need;
   const choosing = !done && !busy && !!need && (need.k === 'plan' || need.k === 'pick');
-  useEffect(() => { if (choosing) { setPlanAt(Date.now()); setOver(false); } }, [choosing, v.ver]);
+  useEffect(() => { setPlanAt(Date.now()); setOver(false); }, [v.ver]);   // 送れなかったときは数え直さない
   useEffect(() => {
     if (!choosing) return;
     const id = window.setInterval(() => {
@@ -371,7 +377,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   }, [choosing, planAt]);
   useEffect(() => {
     if (!over || done) return;
-    const id = window.setInterval(() => nyBossGet(v.id).then((r) => { if (!dead.current && r.done) setV(r); }).catch(() => {}), 5000);
+    const id = window.setInterval(() => nyBossGet(v.id).then((r) => { if (!dead.current && (r.done || r.ver !== verRef.current)) { setV(r); S.current.hp = r.me.hp; S.current.left = r.boss.left; paint(); } }).catch(() => {}), 5000);
     return () => clearInterval(id);
   }, [over, done, v.id]);
 
@@ -381,8 +387,9 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   useEffect(() => {
     if (need?.k !== 'plan') return;
     const ok = new Set([...need.moves.map((m) => m.mv), ...(need.guard ? ['guard'] : [])]);
-    setPicks((p) => p.slice(0, 2).map((m, i) => (!need.atk ? 'guard' : ok.has(m) ? m : i === 1 && need.guard ? 'guard' : 'tackle')));
-  }, [need]);
+    setPicks((p) => noMega(p.slice(0, 2).map((m, i) => (!need.atk ? 'guard' : ok.has(m) ? m : i === 1 && need.guard ? 'guard' : 'tackle'))));
+  }, [need]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const noMega = (p: string[]) => (need?.k === 'plan' && need.guard && p.slice(0, nSlots).includes('guard') ? p.map((x) => (x === 'メガツナミ' ? 'tackle' : x)) : p);
 
   const later = (ms: number, f: () => void) => { if (dead.current) return; const t = window.setTimeout(() => { timers.current.delete(t); f(); }, ms); timers.current.add(t); };
   const wait = (ms: number) => (rm.current ? Promise.resolve() : new Promise<void>((r) => later(fastRef.current ? Math.round(ms * 0.2) : ms, r)));
@@ -403,7 +410,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   /** 1 手の記録を動かす（K03c の attack / defend / endRound と同じ順）*/
   const replay = async (log: NyBossLog[], mine: string[]) => {
     const sc = S.current, k = v.boss.k;
-    const used = new Set<number>();
+    const used = usedSlots.current;
     for (const L of log) {
       if (L.k === 'act') {
         let si = mine.findIndex((m, i) => m === L.mv && !used.has(i));
@@ -457,9 +464,10 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       const atk = bossOf(k).atk[L.strong ? 1 : 0];
       anim('telAnim', 'nyb-blink .52s steps(4,end)');
       await wait(560);
-      const gi = mine.findIndex((m) => m === 'guard');
       for (const e of L.ev) {
         if (e.k !== 'def') continue;
+        let gi = mine.findIndex((m, i) => m === 'guard' && !used.has(i));
+        if (gi >= 0) used.add(gi); else gi = mine.indexOf('guard');
         const ok = !!e.ok, taken = Math.round(Number(e.taken) * 10);
         if (gi >= 0) { const gid = 'g' + (gi + 1); sc.cs[gid] = [{ st: 'spin' }]; sc.act = gid; paint(); await wait(420); sc.cs[gid] = [{ st: ok ? 'h' : 't' }]; paint(); anim('cl' + gid + '_0', 'nyd-cland .3s ease-out'); await wait(320); }
         anim('bMove', 'nyb-lunge .56s ease-in');
@@ -493,10 +501,12 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     }
     if (dead.current) return;
     verRef.current = r.ver;
+    setReplaying(true);
     await replay(r.log, mine);
     const sc = S.current;
     sc.hp = r.me.hp; sc.left = r.boss.left; sc.cs = {}; sc.pw = {}; sc.act = '';
     setV(r);
+    setReplaying(false);
     setBusy(false);
   };
   const plan = useRef<string[]>(['tackle', 'guard']);
@@ -504,6 +514,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     if (need?.k !== 'plan' || over) return;
     const mine = picks.slice(0, nSlots);
     plan.current = mine;
+    usedSlots.current = new Set();
     void step({ op: 'plan', slots: mine }, mine);
   };
 
@@ -566,10 +577,12 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     return { top: c.side === 'b' ? 398 : 600, ink: c.c, name: c.k === 'kata' ? val : c.name + (val ? ' ' + val : ''), eff: c.k === 'kata' ? stateDesc(val.split('・')[0], val) : stateDesc(c.name, val) };
   };
   const T = tipOf();
-  const menuKeys = need?.k === 'plan' ? [...(need.atk ? need.moves.map((m) => m.mv) : []), ...(need.guard ? ['guard'] : [])] : [];
+  // 防御の枠があるラウンドはメガツナミを使えない（Proxy は体当たりにする）→ もう一方が防御なら出さない
+  const otherGuard = need?.k === 'plan' && need.guard && picks.slice(0, nSlots).some((x, i) => i !== open - 1 && x === 'guard');
+  const menuKeys = need?.k === 'plan' ? [...(need.atk ? need.moves.map((m) => m.mv).filter((m) => !(otherGuard && m === 'メガツナミ')) : []), ...(need.guard ? ['guard'] : [])] : [];
   const cur = picks[(open || 1) - 1] ?? 'tackle';
   const endEn = v.why === 'kill' ? 'BOSS DOWN' : v.why === 'down' ? 'OUT' : v.why === 'retreat' ? 'RETREAT' : v.why === 'left' || over ? 'TIME OVER' : 'TIME UP';
-  const qNeed = !busy && !done && need && (need.k === 'atk' || need.k === 'def') ? need : null;
+  const qNeed = !replaying && !done && need && (need.k === 'atk' || need.k === 'def') ? need : null;   // 送っている間も出したまま（送れなければ答えを残して送り直す）
   const pickNeed = !busy && !done && !over && need?.k === 'pick' ? need : null;
   const canPlan = need?.k === 'plan' && !busy && !done && !over;
   return (
@@ -664,7 +677,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
               {menuKeys.map((k) => {
                 const on = k === cur;
                 return (
-                  <button key={k} type="button" aria-pressed={on} onClick={() => setPicks((p) => p.map((x, i) => (i === open - 1 ? k : x)))} style={{ height: 66, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, padding: '0 4px', border: `1.5px solid ${on ? '#E6B65C' : '#1C2C58'}`, background: on ? '#0C1B3A' : '#050B1C', color: '#E8EEFF', fontSize: 11, cursor: 'pointer', minWidth: 0 }}>
+                  <button key={k} type="button" aria-pressed={on} onClick={() => setPicks((p) => noMega(p.map((x, i) => (i === open - 1 ? k : x))))} style={{ height: 66, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, padding: '0 4px', border: `1.5px solid ${on ? '#E6B65C' : '#1C2C58'}`, background: on ? '#0C1B3A' : '#050B1C', color: '#E8EEFF', fontSize: 11, cursor: 'pointer', minWidth: 0 }}>
                     <img className="nyd-pix" src={mvIcon(k)} alt="" style={{ width: 39, height: 39 }} />
                     <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{mvShort(k)}</span>
                   </button>
@@ -707,7 +720,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           </div>
         )}
 
-        {qNeed && <QuestionPanel key={`${v.ver}-${qNeed.k}-${qNeed.again}-${qk}`} need={qNeed} bossName={bo.name} round={round} onDone={(answers) => void step({ op: 'answer', answers }, plan.current)} />}
+        {qNeed && <QuestionPanel key={`${v.ver}-${qNeed.k}-${qNeed.again}`} need={qNeed} bossName={bo.name} round={round} retry={qk} onDone={(answers) => void step({ op: 'answer', answers }, plan.current)} />}
 
         {(done || over) && (
           <button type="button" onClick={() => done && onEnd(v)} style={{ position: 'absolute', left: 0, top: 384, width: 390, height: 68, boxSizing: 'border-box', background: 'rgba(2,5,14,.9)', border: 0, borderTop: `1px solid ${v.why === 'kill' ? '#FFD86B' : '#A9B6DC'}`, borderBottom: `1px solid ${v.why === 'kill' ? '#FFD86B' : '#A9B6DC'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, cursor: done ? 'pointer' : 'default', zIndex: 6 }}>
@@ -744,7 +757,7 @@ export function NyBossResult({ view, onBoard }: { view: NyBossView; onBoard: () 
   type Row = { k: string; a?: string; v: string; c?: string };
   const rows: Row[] = e ? [
     { k: '削った量', v: String(e.dealt), c: '#FFD86B' },
-    { k: 'チームのゲージ', a: String(Math.max(0, view.boss.hp - e.before)), v: view.why === 'kill' ? '撃破 → 満タン' : String(view.boss.left) },
+    { k: 'チームのゲージ', a: String(e.before), v: view.why === 'kill' ? '撃破 → 満タン' : String(view.boss.left) },
     { k: 'ラウンド', v: `${e.rounds}/8` },
     { k: '終わり方', v: END_JA[e.why] ?? e.why },
     ...(e.wake > 0 ? [{ k: '航跡に残した量', v: '+' + e.wake }] : []),

@@ -347,7 +347,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   }, [end]);
   // 選ぶ時間: 新しいラウンドの画面が来たら 60 秒から（Claude の仮: 端末の時計のずれを避けて until ではなく受け取った時刻から数える）
   const choosing = !end && !busy;
-  useEffect(() => { if (choosing) setPickAt(Date.now()); }, [choosing, v.ver]);
+  useEffect(() => { setPickAt(Date.now()); setOver(false); }, [v.ver]);   // 送れなかったときは数え直さない
   useEffect(() => {
     if (!choosing || over) return;
     const lim = v.limitSec || 60;
@@ -360,9 +360,9 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   }, [choosing, over, pickAt, v.limitSec]);
   useEffect(() => {
     if (!over || end) return;
-    const id = window.setInterval(() => nyDuelGet(v.id).then((g) => { if (!dead.current && g.done) { setV(g); setEnd(g); } }).catch(() => {}), 5000);
+    const id = window.setInterval(() => nyDuelGet(v.id).then((g) => { if (dead.current) return; if (g.done) { setV(g); setEnd(g); } else if (g.ver !== v.ver) { setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); } }).catch(() => {}), 5000);   // ほかの端末で進んだら追いつく
     return () => clearInterval(id);
-  }, [over, end, v.id]);
+  }, [over, end, v.id, v.ver]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const later = (ms: number, f: () => void) => { if (dead.current) return; const t = window.setTimeout(() => { timers.current.delete(t); f(); }, ms); timers.current.add(t); };
   const wait = (ms: number) => (rm.current ? Promise.resolve() : new Promise<void>((r) => later(fastRef.current ? Math.round(ms * 0.2) : ms, r)));
