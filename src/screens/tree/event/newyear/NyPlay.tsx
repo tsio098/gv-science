@@ -39,6 +39,8 @@ export function needAtk(def: number, mult: number) {
   for (let k = s0; k <= 10000; k++) if (Math.round(r1((k / 10) * mult) * 10) > d10) return k / 10;
   return 1000.1;
 }
+/** 倍率の表示（×1.125 は丸めない・×1.2 は ×1.20）*/
+const fm = (m: number) => (Math.round(m * 1000) / 1000).toFixed(3).replace(/0$/, '');
 const f1 = (v: number) => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : v.toFixed(1));
 const Px = ({ d, c, s = 11 }: { d: string; c: string; s?: number }) => (
   <svg viewBox="0 0 7 7" width={s} height={s} aria-hidden="true" style={{ flex: 'none' }}><path shapeRendering="crispEdges" d={d} fill={c} /></svg>
@@ -136,7 +138,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
     ...(kind === 'atk' ? [{ t: '始めた時点の盤面で条件が決まる', c: '#FFD86B' }] : []),
     { t: '画面を離れたら終了 · 決定した問題だけで採点', c: '#FFD86B' },
     { t: '正誤は 10 問のあとにまとめて', c: '#00E5FF' },
-    { t: kind === 'sup' ? '重ねがけなし · 使われなければ次の 5:00 に消える · このマスの 1 人 1 回を使う' : kind === 'rei' ? '超えたら守りをそのスコアに書き換え · 低ければそのまま（1 回は使う）' : kind === 'atk' ? `スコア × ${mult.toFixed(2)} が守り ${c ? f1(c.def) : ''} を超えれば奪取 · 同点は守る側` : `正答率 ${Math.round((c?.thr ?? 0.6) * 100)}% 以上で占領`, c: '#9FC3DA' },
+    { t: kind === 'sup' ? '重ねがけなし · 使われなければ次の 5:00 に消える · このマスの 1 人 1 回を使う' : kind === 'rei' ? '超えたら守りをそのスコアに書き換え · 低ければそのまま（1 回は使う）' : kind === 'atk' ? `スコア × ${fm(mult)} が守り ${c ? f1(c.def) : ''} を超えれば奪取 · 同点は守る側` : `正答率 ${Math.round((c?.thr ?? 0.6) * 100)}% 以上で占領`, c: '#9FC3DA' },
   ];
   const noLeft = b != null && b.left === 0 && !b.going;
   return (
@@ -199,7 +201,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
                   )}
                   {showSup && (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 6 }}>
-                      {[['正解 6〜10', `×${(1 + sup / 100).toFixed(2)}`], ['正解 5', `×${(1 + sup / 200).toFixed(2)}`], ['正解 4 以下', '失敗']].map(([k, v]) => (
+                      {[['正解 6〜10', `×${fm(1 + sup / 100)}`], ['正解 5', `×${fm(1 + sup / 200)}`], ['正解 4 以下', '失敗']].map(([k, v]) => (
                         <div key={k} className="px2" style={{ background: 'rgba(234,246,255,.06)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
                           <span style={{ fontSize: 11, color: '#9FC3DA' }}>{k}</span>
                           {v === '失敗' ? <span style={{ fontSize: 13, color: '#9FC3DA' }}>失敗</span> : <span className="arc" style={{ fontSize: 12 }}>{v}</span>}
@@ -215,7 +217,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 8 }}>
                   <div className="px2 box">
                     <div className="px2" style={{ height: '100%', padding: '10px 12px 11px', display: 'flex', flexDirection: 'column', gap: 7, minHeight: 76, boxSizing: 'border-box' }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}><span style={{ fontSize: 11, color: '#9FC3DA' }}>攻撃倍率</span><span className="arc" style={{ fontSize: 10 }}>×{mult.toFixed(2)}</span></div>
+                      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}><span style={{ fontSize: 11, color: '#9FC3DA' }}>攻撃倍率</span><span className="arc" style={{ fontSize: 10 }}>×{fm(mult)}</span></div>
                       {c.bonus.map((a) => (
                         <div key={a.t} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <Px d={a.t === '孤立' ? PIX.iso : a.t === '支援' ? PIX.shield : PIX.hasami} c={teamColor(b.slot)} />
@@ -299,7 +301,7 @@ export function NyResultScreen({ result, session, marked, teamName, onBoard, onR
       case 'steal': return { kindK, n: 'CAPTURE', head: 'CAPTURED!', msg: [`${ownName}のマスを`, '奪った'], sub: [`攻撃 ${f1(atk)}`, `守り ${f1(c.def)}`], flag: true };
       case 'take': return { kindK, n: 'CLEAR', head: 'TERRITORY GET!', msg: ['中立のマスを', '占領した'], sub: [`守り ${f1(o.after?.def ?? sm.score)}`], flag: true };
       case 'reinforce': return { kindK, n: 'GUARD', head: 'DEFENSE UP!', msg: ['守りを', '書き換えた'], sub: [`${f1(o.before?.def ?? c.def)} → ${f1(o.after?.def ?? sm.score)}`], flag: true };
-      case 'support': return { kindK, n: 'SUPPORT', head: 'SUPPORT SET!', msg: ['支援マーク', `×${(1 + ((j.s ?? 0) * (result.supP ?? 20)) / 100).toFixed(2)}`], sub: [], flag: true, mark: true };
+      case 'support': return { kindK, n: 'SUPPORT', head: 'SUPPORT SET!', msg: ['支援マーク', `×${fm(1 + ((j.s ?? 0) * (result.supP ?? 20)) / 100)}`], sub: [], flag: true, mark: true };
       case 'fail': return { kindK, n: 'OOPS', head: 'SO CLOSE...', msg: sm.correct < 6 ? [`あと ${6 - sm.correct} 問で`, '6 問'] : [`あと ${f1(Math.max(0.1, c.def - atk + 0.1))} で`, '奪取'], sub: [`攻撃 ${f1(atk)}`, `守り ${f1(c.def)}`], oops: true };
       case 'hold': return { kindK, n: 'NEXT', head: 'KEEP GOING', msg: ['守りは', 'そのまま'], sub: [`スコア ${f1(sm.score)}`, `守り ${f1(c.def)}`] };
       case 'miss': return { kindK, n: 'NEXT', head: 'KEEP GOING', msg: result.kind === 'sup' ? ['今回は', '支援なし'] : ['今回は', '占領なし'], sub: result.kind === 'sup' ? ['正解 5 問から支援'] : [`あと ${Math.max(1, Math.ceil(c.thr * 10 - 1e-9) - sm.correct)} 問で ${Math.ceil(c.thr * 10 - 1e-9)} 問`] };

@@ -146,6 +146,10 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
               <span style={{ fontSize: 14, lineHeight: 1.3 }}>どこに挑む？</span>
               <span style={{ fontSize: 11, lineHeight: 1.4, color: '#8A9AC8' }}>光る点線のマスに挑める · 1 マスに 1 人 1 回 · 角の灯 = 守り</span>
             </div>
+            {/* 途中の挑戦（そのマスが霧の中になっていても入れる）*/}
+            {!!v?.going?.length && ok('attack') && (
+              <button type="button" className="ny-cta" onClick={() => act('attack', v.going![0])}>途中の挑戦を続ける{v.going.length > 1 ? `（${v.going.length} つ）` : ''}</button>
+            )}
             {v?.slot != null && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 1, background: 'rgba(0,229,255,.22)', border: '1.5px solid rgba(0,229,255,.5)' }}>
                 {([['一騎打ち', 'duel', null, '#FFD86B'], ['模擬戦', 'spar', null, '#00E5FF'], ['わたしのコマ', 'me', v.me ? `動かせる ${v.me.moves}` : null, '#3DF29A'], ['パーツ', 'parts', '付け替え', '#FFD86B']] as const).map(([t, k, sub, col]) => {
