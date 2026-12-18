@@ -2,7 +2,7 @@
  * お正月「RULE THE WAVES」の画面の切り替え（TreeRoot から別チャンクで開く）。vault 実装手順_お正月_ClaudeCode
  *   生徒: 時期と自分の状態で開く画面を決める（申請の受付中 = P00 → P01／P02・締め切りのあと = P02／P03・開催中 = 盤面）
  *   先生: 先生用の入口（NyStaffHub）から。先生の申請・挑戦は Proxy が練習の盤面（newyear-2027:staff）にする
- * 状態は GET /tree/newyear/team。開いたとき・画面から戻ったとき・送った後に取り直す（ドラフト中だけ 30 秒ごとにも）
+ * 状態は GET /tree/newyear/team。開いたとき・画面から戻ったとき・送った後に取り直す（締め切り〜ドラフト中だけ 30 秒ごとにも）
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TreeMe } from '../../../../lib/treeApi';
@@ -63,7 +63,7 @@ export function NewyearFlow({ me, onBack, onXmas }: Props) {
   }, [load, n]);
   const reload = () => setN((x) => x + 1);
   // ドラフト中に開いたまま: ほかのチームが選ぶと番が進む・代表だけの時間が終わる → 30 秒ごとと、画面に戻ったときに取り直す（Codex 12-18 ⑪）
-  const drafting = view?.phase === 'draft';
+  const drafting = view?.phase === 'draft' || view?.phase === 'closed';   // 12:00 の前から開いたままでも始まりに追いつく
   useEffect(() => {
     if (!drafting) return;
     const id = window.setInterval(() => document.visibilityState === 'visible' && setN((x) => x + 1), 30_000);
