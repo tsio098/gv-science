@@ -537,11 +537,30 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   selHex.add(new T.Mesh(new T.RingGeometry(19.6, 23.2, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2).translate(0, 0.9, 0), new T.MeshBasicMaterial({ color: '#FFFFFF' })));
   const selGem = new T.Mesh(new T.OctahedronGeometry(3.4, 0), new T.MeshBasicMaterial({ color: '#FFFFFF' })); selGem.scale.set(1, 1.5, 1); selHex.add(selGem);
   let selC = null;
+  // アイテムでマスを選ぶ（M13・束 F）: PICK = 使えるマスか（挑めるマスと同じ流れる点線で光る）。艦砲射撃は選んだマスと隣を黄の点線
+  let PICK = null, PICK_ID = '', LAST = null, MINES = new Set(), RESORT = new Set();
+  const own0 = (c) => c.kind === '' && c.own === M;
+  const PICKS = {
+    torpedo: (c) => c.kind === '' && c.own >= 0 && c.own !== M && !isFort(c) && nbrs(c, (n) => n.own === M && n.kind !== 'boss').length > 0,
+    mine: (c) => own0(c) && !MINES.has(c.i),
+    fortress: (c) => own0(c) && c.mk !== 'fort',
+    toride: (c) => own0(c) && c.mk !== 'toride',
+    bombard: (c) => c.kind !== 'rock',
+    resortie: (c) => c.kind === '' && RESORT.has(c.i),
+  };
+  /** 艦砲射撃の 7 マス（開いている海だけ中立に戻る）*/
+  const rangeOf = (c) => [c, ...DIRS.map((_, k) => nb(c, k))].filter((n) => n && n.kind === '' && n.day <= Math.min(dayNow, 12));
+  function paintB(rng) {
+    for (const c of list) { const o = ((c.r + OFF) * N + (c.q + OFF)) * 4; OWN_D[o + 2] = c.kind === 'rock' ? 1 : rng && rng.has(c) ? 3 : 0; }
+    ownTex.needsUpdate = true;
+  }
   function update(data) {
+    LAST = data;
     if (!list.length) parseMap(data.map);
     M = data.slot; dayNow = data.day; iso = new Set(data.isolated);
     const mk = new Map();   // 建物を決める印は 要塞化・砦化 だけ（同じマスにほかの印があっても消さない・両方なら要塞）
     for (const m of data.marks) if (m.kind === 'fort' || (m.kind === 'toride' && !mk.has(m.cell))) mk.set(m.cell, m.kind);
+    MINES = new Set(data.marks.filter((m) => m.kind === 'mine').map((m) => m.cell));
     for (const c of list) {
       const s = data.cells.slice(c.i * 6, c.i * 6 + 6), open = c.day <= Math.min(dayNow, 12);
       c.vis = !open ? 0 : s === '??????' ? 1 : 2;
@@ -552,6 +571,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       if (c.kind === 'boss') c.ch = DIRS.every((_, k) => { const n = nb(c, k); return n && n.own === M && (n.kind === '' || n.kind === 'hq'); }) ? 1 : 0;   // Proxy の holds() と同じ（隣 6 つが自軍の海か本陣）
       else c.ch = nbrs(c, (n) => n.own === M && n.kind !== 'boss').length ? 1 : 0;   // 自軍のマスか本陣の隣（孤立したマスの隣でもよい）
     }
+    if (PICK) for (const c of list) c.ch = c.vis === 2 && PICK(c) ? 1 : 0;
     OWN_D.fill(0);
     for (const c of list) { const o = ((c.r + OFF) * N + (c.q + OFF)) * 4; OWN_D[o] = c.vis === 2 ? c.own + 1 : 0; OWN_D[o + 1] = c.ch; OWN_D[o + 2] = c.kind === 'rock' ? 1 : 0; OWN_D[o + 3] = c.vis === 2 ? 255 : c.vis === 1 ? 128 : 0; }
     ownTex.needsUpdate = true;
@@ -613,10 +633,24 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   }
   function select(c) {
     clearFx(); selC = c; selHex.visible = !!c;
+    if (PICK) paintB(c && PICK_ID === 'bombard' ? new Set(rangeOf(c)) : null);
     if (!c) { OPT.onSelect(null); return; }
     const [x, z] = W3(c.q, c.r); selHex.position.set(x, 0, z);
-    showFx(c); OPT.onSelect(sheetOf(c));
+    if (!PICK) showFx(c);
+    OPT.onSelect(sheetOf(c));
   }
+  /** アイテムのモード（null で戻す）。tried = 再出撃で選べるマス（一度挑んだマス）*/
+  function pick(id: string | null, tried: number[] = []) {
+    PICK = id ? PICKS[id] || null : null; PICK_ID = PICK ? id : ''; RESORT = new Set(tried);
+    select(null);
+    if (LAST) update(LAST);
+    if (!PICK) { paintB(null); return; }
+    // カメラ: 使えるマスの真ん中へ（シートに隠れないよう少し手前）・艦砲射撃は広く
+    const el = PICK_ID === 'bombard' ? list.filter((c) => c.vis === 2 && c.own === M && c.kind !== 'boss') : list.filter((c) => c.ch);   // 艦砲射撃は自軍のまわりを広く
+    if (el.length) { let sx = 0, sz = 0; el.forEach((c) => { const [x, z] = W3(c.q, c.r); sx += x; sz += z; }); fly({ tx: sx / el.length, tz: sz / el.length + 40, d: PICK_ID === 'bombard' ? 640 : 520 }); }
+  }
+  /** シートの「使うと」に出すもの（守備スコアは点・艦砲射撃は 7 マスの持ち主）*/
+  const cellInfo = (i) => { const c = list[i]; return c ? { own: c.own, def: c.def / 10, mk: c.mk, rng: rangeOf(c).map((n) => (n.vis === 2 ? n.own : -1)) } : null; };
   function hexAt(x, z) {
     const r = z / 37.5, q = x / 43.30127 - r / 2, s = -q - r; let rq = Math.round(q), rr = Math.round(r); const rs = Math.round(s);
     const dq = Math.abs(rq - q), dr = Math.abs(rr - r), ds = Math.abs(rs - s);
@@ -632,6 +666,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     const hit = RC.intersectObjects(KOMA.map((k) => k.g), true).find((h) => h.object.isMesh);
     const hk = hit && KOMA.find((k) => { for (let o = hit.object; o; o = o.parent) if (o === k.g) return true; return false; });
     const pt = new T.Vector3(), c = hk ? list[hk.cell] : RC.ray.intersectPlane(SEA, pt) ? hexAt(pt.x, pt.z) : null;
+    if (PICK) { if (c && c.vis === 2 && c.ch) select(c); return; }   // アイテム: 光るマスだけ（選び直しはシートのボタン）
     if (!c || c.vis !== 2 || selC === c) { select(null); return; }   // 霧の中・まだ開いていないマスは選べない
     select(c);
   }
@@ -813,7 +848,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     fly({ tx: x * 0.75, tz: z * 0.75, az, el: 50, d: 520 });
   }
   return {
-    update, home, select: (i) => select(i == null ? null : list[i] || null),
+    update, home, select: (i) => select(i == null ? null : list[i] || null), pick, cellInfo,
     me: () => { const k = KOMA.find((x) => x.me); if (k) fly({ tx: k.g.position.x, tz: k.g.position.z, d: Math.min(cam.d, 420) }); },
     rl: () => fly({ az: cam.az - 60 }), rr: () => fly({ az: cam.az + 60 }), tl: () => fly({ el: cam.el > 70 ? 30 : cam.el > 40 ? 82 : 48 }), zi: () => fly({ d: cam.d * 0.78 }), zo: () => fly({ d: cam.d / 0.78 }),
     capture: (i, from, to, done) => { CAP?.end(); CAP = makeCapture(i, from, to, done); },

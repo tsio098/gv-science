@@ -3,10 +3,14 @@
  *   - 盤面は GET /tree/newyear/board。開いたとき・画面に戻ったとき・60 秒ごとに取り直す（盤面は 1 行なので軽い）
  *   - シートのボタン（攻撃・占領・補強・支援・ボス戦）と 一騎打ち・模擬戦・パーツは束 D・E・G でつなぐ（can が false のものは押せない）
  *   - capture: 挑戦で占領・奪取したマスの演出（M10）を開いてすぐに流し、終わったら「結果へ」
+ *   - item: アイテムでマスを選ぶ（ボード ⑪ M13・束 F）。使えるマスだけ光る → 選ぶ → 使う（POST /tree/newyear/item/use）。再出撃は使ってから挑戦の前の画面へ
  */
 import { useEffect, useRef, useState } from 'react';
-import type { NyBoardView } from '../nyApi';
-import { nyBoard } from '../nyApi';
+import type { NyBoardView, NyItemId } from '../nyApi';
+import { nyBoard, nyUseItem } from '../nyApi';
+import { TreeApiError } from '../../../../../lib/treeApi';
+import { ITEM_WHY, nyItem, nyItemImg } from '../nyItemText';
+import { mdhm } from '../nyTeams';
 import { NY_ASSET } from '../nyTeams';
 import type { NySheet } from './nyWorld';
 import { bootWorld } from './nyWorld';
@@ -34,8 +38,14 @@ const DG_PAN = 'M8 1.5v13M1.5 8h13M8 1.5l-2 2M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1
 const DG_ROT = 'M11.6 5.2A5.4 5.4 0 1 0 13.2 9.6M13.6 2.4v3.6H10';
 const BOSS_EYE = 'M2 1h3v1H2zM1 2h1v1H1zM5 2h1v1H5zM0 3h1v1H0zM6 3h1v1H6zM1 4h1v1H1zM5 4h1v1H5zM2 5h3v1H2zM3 3h1v1H3zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5z';
 
-export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
+export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, onItemExit, onResortie }: {
   now: number;
+  /** アイテムでマスを選ぶ（M13）。n = 持っている数 */
+  item?: { id: NyItemId; n: number } | null;
+  /** 一覧へ戻る（back）・盤面へ（board）*/
+  onItemExit?: (to: 'back' | 'board') => void;
+  /** 再出撃を使ったマスへ挑む */
+  onResortie?: (cell: number) => void;
   onClose: () => void;
   onAct?: (act: NyBoardAct, cell: number | null) => void;
   /** つないだボタンだけ押せる（無ければ onAct があれば全部）*/
@@ -52,7 +62,11 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
   const [booted, setBooted] = useState(false);
   const [n, setN] = useState(0);
   const [capDone, setCapDone] = useState(false);
+  const [err2, setErr2] = useState<string | null>(null);   // アイテムを使えなかった理由（選び直すと消える）
+  useEffect(() => setErr2(null), [sh?.i]);
   const [rec, setRec] = useState<NonNullable<NyBoardView['recovered']> | null>(null);
+  const [iDone, setIDone] = useState<string | null>(null);
+  const [iBusy, setIBusy] = useState(false);
   useEffect(() => { if (v?.recovered) setRec(v.recovered); }, [v]);
   const capStarted = useRef(false);
 
@@ -87,6 +101,12 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
     } else world.current.update(data);
   }, [v]);
   useEffect(() => () => { world.current?.dispose(); world.current = null; }, []);
+  // アイテムのモード（盤面を描けてから・再出撃は一度挑んだマス = done）
+  useEffect(() => {
+    if (!booted || !world.current) return;
+    world.current.pick(item && !iDone ? item.id : null, v?.done ?? []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booted, item?.id, iDone]);
   useEffect(() => {
     if (!booted || !capture || capStarted.current || !world.current) return;
     capStarted.current = true;
@@ -104,7 +124,39 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
   const spent = !!sh && CHALLENGE.has(sh.act) && !!v?.done?.includes(sh.i);
   // 途中の挑戦: いまの盤面で挑めなくても（隣の自軍が取られた等）続きから開ける
   const going = !!sh && !!v?.going?.includes(sh.i);
-  const pips = v?.left != null ? Array.from({ length: 6 }, (_, i) => i < (v.left ?? 0)) : null;
+  const pips = v?.left != null ? Array.from({ length: Math.max(6, v.left ?? 0) }, (_, i) => i < (v.left ?? 0)) : null;   // 増援で 7 回以上もある
+  // アイテムのシート（M13）
+  const it = item ? nyItem(item.id) : null;
+  const pc = item && sh && w ? w.cellInfo(sh.i) : null;
+  const tname = (o: number) => (o < 0 ? '中立' : o === v?.slot ? '自軍' : names.current.get(o) ?? '');
+  const pickV = pc ? (pc.own < 0 ? '中立のマス' : `${tname(pc.own)} のマス · 守備スコア ${pc.def}`) : '';
+  const prevV = !pc || !item ? '' : item.id === 'torpedo' ? `守備スコア ${pc.def} → ${Math.round(pc.def * 7) / 10}`
+    : item.id === 'mine' ? '次にこのマスを攻めた敵の攻めのスコアが 20% 下がります'
+    : item.id === 'fortress' ? `${mdhm(now + 48 * H)} まで取られません`
+    : item.id === 'toride' ? `守備スコア ${pc.def} → ${Math.round(pc.def * 12) / 10}（${mdhm(now + 24 * H)} まで）`
+    : item.id === 'bombard' ? (() => { const me = pc.rng.filter((o) => o === v?.slot).length, foe = pc.rng.filter((o) => o >= 0 && o !== v?.slot).length; return `敵 ${foe} マス・自軍 ${me} マス・中立 ${pc.rng.length - me - foe} マスが中立になります`; })()
+    : '';
+  const useItem = async () => {
+    if (!item || !sh || iBusy) return;
+    setIBusy(true);
+    try {
+      const r = await nyUseItem({ item: item.id, cell: sh.i });
+      if (item.id === 'resortie') { onResortie?.(sh.i); return; }
+      setIDone(r.item === 'torpedo' ? `${tname(pc?.own ?? -1)} のマス の守備スコアを ${r.before} から ${r.after} に下げました。`
+        : r.item === 'mine' ? '機雷を置きました。ほかのチームには見えません。'
+        : r.item === 'fortress' ? `要塞化しました。${mdhm(r.until ?? now)} まで取られません。`
+        : r.item === 'toride' ? `砦化しました。${mdhm(r.until ?? now)} まで守備スコアが 20% 上がります。`
+        : `${r.cells?.length ?? 7} マスが中立に戻りました。`);
+      w?.select(null);
+      setN((x) => x + 1);
+    } catch (e) {
+      const code = e instanceof TreeApiError ? e.code : '';
+      setIDone(null);
+      setErr2(ITEM_WHY[code] || '使えませんでした。もう一度試してください。');
+      if (code === 'RETRY' || code === 'NO_ITEM') setN((x) => x + 1);
+    }
+    setIBusy(false);
+  };
 
   return (
     <div className="ny-page" style={{ background: '#050B1E', overflow: 'hidden' }}>
@@ -115,7 +167,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
       <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 120, background: 'linear-gradient(180deg,rgba(2,5,14,.85),rgba(2,5,14,0))', pointerEvents: 'none' }} />
 
       <div className="ny-head">
-        <button type="button" className="ny-x" aria-label="ツリーへ戻る" onClick={capOn ? onCaptured : onClose}><I16 d={['M10 3L5 8l5 5']} w={1.6} /></button>
+        <button type="button" className="ny-x" aria-label={item ? 'アイテムへ戻る' : 'ツリーへ戻る'} onClick={capOn ? onCaptured : item ? () => onItemExit?.(iDone ? 'board' : 'back') : onClose}><I16 d={['M10 3L5 8l5 5']} w={1.6} /></button>
         <h1 aria-label="RULE THE WAVES 紅白お年玉チャレンジ" style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 7, fontWeight: 400 }}>
           <span className="px" style={{ fontSize: 10, lineHeight: 1, letterSpacing: '.14em', color: '#E8EEFF' }}>RULE THE WAVES</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, lineHeight: 1, color: '#8A9AC8' }}>
@@ -143,7 +195,33 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
           {capReady && <button type="button" className="ny-cta" onClick={onCaptured}>結果へ ▶</button>}
         </div>
       )}
-      <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', background: 'rgba(10,19,40,.94)', ...BOX, padding: 12, display: capOn ? 'none' : 'flex', flexDirection: 'column', gap: 10 }}>
+      {item && it && !capOn && (
+        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', background: 'rgba(10,19,40,.94)', ...BOX, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <img src={nyItemImg(item.id)} alt="" width={36} height={36} style={{ display: 'block', flex: 'none', imageRendering: 'pixelated' }} />
+            <h2 style={{ margin: 0, fontSize: 15, lineHeight: 1.25, fontWeight: 400 }}>{it.name}</h2>
+            <span className="px" style={{ fontSize: 8, color: '#FFD86B' }}>×{Math.max(0, item.n - (iDone ? 1 : 0))}</span>
+          </div>
+          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: '#C8D2F0' }}>{it.text}</p>
+          {sh && !iDone && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 9, borderTop: '1px solid #15254D' }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><span style={{ width: 64, flex: 'none', fontSize: 11, color: '#8A9AC8' }}>選んだマス</span><span style={{ fontSize: 13, lineHeight: 1.45 }}>{pickV}</span></div>
+              {prevV && <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><span style={{ width: 64, flex: 'none', fontSize: 11, color: '#8A9AC8' }}>使うと</span><span style={{ fontSize: 13, lineHeight: 1.45, color: '#FFD86B' }}>{prevV}</span></div>}
+            </div>
+          )}
+          {!sh && !iDone && <div style={{ height: 30, display: 'flex', alignItems: 'center', gap: 8, paddingTop: 9, borderTop: '1px solid #15254D', fontSize: 12, color: '#00E5FF' }}>光る点線のマスをタップして選んでください</div>}
+          {(iDone || err2) && <div role="status" style={{ padding: '10px 12px', background: 'rgba(255,216,107,.12)', border: '1px solid rgba(255,216,107,.4)', fontSize: 13, lineHeight: 1.5, color: '#FFD86B' }}>{iDone ?? err2}</div>}
+          <div style={{ display: 'grid', gridTemplateColumns: iDone || (item.id === 'resortie' && !sh) ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1fr)', gap: 8 }}>
+            {!iDone && (item.id !== 'resortie' || sh) && (() => {
+              const on = !!sh && !iBusy;
+              return <button type="button" disabled={!on} onClick={() => void useItem()} style={{ height: 48, border: 0, margin: 0, padding: 0, background: on ? '#00E5FF' : '#16305E', color: on ? '#031B24' : '#8A9AC8', boxShadow: on ? '0 0 12px rgba(0,229,255,.5)' : 'none', font: 'inherit', fontSize: 15, cursor: on ? 'pointer' : 'default' }}>{item.id === 'resortie' ? 'このマスに挑む' : '使う'}</button>;
+            })()}
+            {!iDone && <button type="button" onClick={() => (sh ? w?.select(null) : onItemExit?.('back'))} style={{ height: 48, boxSizing: 'border-box', border: '1.5px solid rgba(0,229,255,.5)', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', fontSize: 15, cursor: 'pointer' }}>{sh ? '選び直す' : 'やめる'}</button>}
+            {iDone && <button type="button" onClick={() => onItemExit?.('board')} style={{ height: 48, boxSizing: 'border-box', border: '1.5px solid #00E5FF', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', fontSize: 15, cursor: 'pointer' }}>盤面へ</button>}
+          </div>
+        </div>
+      )}
+      <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', background: 'rgba(10,19,40,.94)', ...BOX, padding: 12, display: capOn || item ? 'none' : 'flex', flexDirection: 'column', gap: 10 }}>
         {!sh ? (
           <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>

@@ -22,6 +22,9 @@ import { nyDuelGet, nyDuelNews, nyDuelSeen } from './nyApi';
 import { NyDuelBattle, NyDuelEntry, NyDuelListScreen, NyDuelResult, newsDate, newsKind } from './NyDuel';
 import type { NyStaffGo } from './NyStaff';
 import { NyStaffHub, NyStaffTeams } from './NyStaff';
+import type { NyItemId } from './nyApi';
+import { nyItems } from './nyApi';
+import { NyItems } from './NyItems';
 import '../../../../styles/tree-newyear.css';
 
 interface Props {
@@ -48,6 +51,8 @@ type Duel =
   | { k: 'battle'; view: NyDuelView; foe: DuelFoe }
   | { k: 'result'; view: NyDuelView; foe: DuelFoe };
 const DUEL_ACTS = new Set<NyBoardAct>(['duel', 'spar']);
+/** アイテム（束 F）: 盤面の「アイテム」→ M12 一覧 →（マスを選ぶもの）盤面で選ぶ M13 → 盤面 */
+type Items = { k: 'list' } | { k: 'pick'; id: NyItemId; n: number };
 
 type Screen = 'hub' | 'auto' | 'choose' | 'apply' | 'join' | 'draft' | 'teams' | 'teamsReal' | 'board';
 
@@ -76,6 +81,8 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport }: Props) 
   const [reported, setReported] = useState<Record<string, 'sent' | 'already'>>({});
   const [duel, setDuel] = useState<Duel | null>(null);
   const [news, setNews] = useState<NyDuelNews[] | null>(null);
+  const [items, setItems] = useState<Items | null>(null);
+  const [boardKey, setBoardKey] = useState(0);   // アイテムを使ったあと盤面を作り直す（霧・印・守備スコアを取り直す）
   useEffect(() => {
     onSolving?.(play?.k === 'play');
   }, [play?.k, onSolving]);
@@ -200,14 +207,26 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport }: Props) 
           onMore={() => setDuel({ k: 'list', kind: 'spar' })}
         />
       )}
-      {sc === 'board' && (!play || play.k === 'capture') && !duel && !news?.length && (
+      {sc === 'board' && !play && !duel && items?.k === 'list' && view.me?.slot != null && (
+        <NyItems
+          myTeam={teamName(view.me.slot)}
+          onBack={() => { setItems(null); setBoardKey((x) => x + 1); }}
+          onPick={(id: NyItemId) => nyItems().then((r) => setItems({ k: 'pick', id, n: r.items.find((x) => x.item === id)?.n ?? 0 })).catch(() => setItems({ k: 'pick', id, n: 1 }))}
+        />
+      )}
+      {sc === 'board' && (!play || play.k === 'capture') && !duel && !news?.length && items?.k !== 'list' && (
         <Suspense fallback={<div className="tr-center"><div className="tr-spinner" /></div>}>
           <NyBoard
+            key={`${boardKey}-${items?.k === 'pick' ? items.id : ''}`}
             now={now}
             onClose={back}
-            can={(a) => PLAY_ACTS.has(a) || DUEL_ACTS.has(a)}
+            can={(a) => PLAY_ACTS.has(a) || DUEL_ACTS.has(a) || a === 'items'}
+            item={items?.k === 'pick' && !play ? { id: items.id, n: items.n } : null}
+            onItemExit={(to) => { setItems(to === 'back' ? { k: 'list' } : null); setBoardKey((x) => x + 1); }}
+            onResortie={(cell) => { setItems(null); setPlay({ k: 'brief', cell, support: false }); }}
             onAct={(a, cell) => {
-              if (a === 'duel' || a === 'spar') setDuel({ k: 'list', kind: a });
+              if (a === 'items') setItems({ k: 'list' });
+              else if (a === 'duel' || a === 'spar') setDuel({ k: 'list', kind: a });
               else if (cell != null && PLAY_ACTS.has(a)) setPlay({ k: 'brief', cell, support: a === 'support' });
             }}
             capture={play?.k === 'capture' && play.result.outcome.before && play.result.outcome.after ? { cell: play.result.cell, from: play.result.outcome.before, to: play.result.outcome.after } : null}

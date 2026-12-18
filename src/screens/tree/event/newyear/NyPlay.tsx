@@ -48,7 +48,7 @@ const Px = ({ d, c, s = 11 }: { d: string; c: string; s?: number }) => (
 const WHY: Record<string, string> = {
   daily_limit: '今日の挑戦は使い切りました', no_content: '問題を準備中です', event_not_ready: '準備中です', not_open: 'まだ始まっていません', not_adjacent: '自軍のマスの隣ではなくなりました', fort: '要塞化されたマスには挑めません', marked: 'このマスにはもう支援マークがあります', done: 'このマスは挑戦済みです',
   no_sets: '問題を準備中です', bad_kind: 'このマスには支援できません', bad_cell: 'このマスには挑めません', closed: 'お正月の海戦は終わりました', before: 'まだ始まっていません',
-  not_member: 'チームに入っていません',
+  not_member: 'チームに入っていません', no_item: '総攻撃はもう持っていません', retry: '盤面が変わりました。もう一度開いてください',
 };
 const whyOf = (e: unknown) => (e instanceof TreeApiError ? WHY[e.code.toLowerCase()] : null) ?? '読み込めませんでした';
 
@@ -109,6 +109,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [n, setN] = useState(0);
+  const [ao, setAo] = useState(false);   // 総攻撃を付ける（束 F）
   useEffect(() => {
     let dead = false;
     nyPlayBrief(cell, support).then((x) => !dead && (setB(x), setErr(null))).catch((e) => !dead && setErr(whyOf(e)));
@@ -117,7 +118,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
   const start = async () => {
     setBusy(true);
     try {
-      onStart(await nyPlayStart(cell, support));
+      onStart(await nyPlayStart(cell, support, ao && !!b?.allout));
     } catch (e) {
       setErr(whyOf(e));
       setBusy(false);
@@ -126,8 +127,9 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
   const c = b?.cond;
   const kind = c?.kind ?? (support ? 'sup' : 'neu');
   const ownC = c && c.own >= 0 ? teamColor(c.own) : '#3C6FA8';
-  const mult = c ? Math.min(1.5, c.mult) : 1;
-  const need = c && kind === 'atk' ? needAtk(c.def, c.mult) : c ? Math.round(c.def * 10 + 1) / 10 : 0;
+  const aoOn = ao && !!b?.allout && kind === 'atk';
+  const mult = c ? Math.min(1.5, c.mult) + (aoOn ? 0.2 : 0) : 1;   // 総攻撃は上限 ×1.5 の外（Proxy NY_ALLOUT）
+  const need = c && kind === 'atk' ? needAtk(c.def, mult) : c ? Math.round(c.def * 10 + 1) / 10 : 0;
   const q10 = (k: number) => Array.from({ length: 10 }, (_, i) => (i >= k - 1 ? { bg: i === k - 1 ? '#55BDCE' : 'rgba(85,189,206,.3)', bd: '#55BDCE' } : { bg: 'rgba(234,246,255,.06)', bd: '#3D74B8' }));
   const needQ = c ? Math.ceil(c.thr * 10 - 1e-9) : 6;
   const showQ = kind === 'atk' || kind === 'neu', showG = kind === 'atk' || kind === 'rei', showSup = kind === 'sup';
@@ -218,13 +220,16 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
                   <div className="px2 box">
                     <div className="px2" style={{ height: '100%', padding: '10px 12px 11px', display: 'flex', flexDirection: 'column', gap: 7, minHeight: 76, boxSizing: 'border-box' }}>
                       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}><span style={{ fontSize: 11, color: '#9FC3DA' }}>攻撃倍率</span><span className="arc" style={{ fontSize: 10 }}>×{fm(mult)}</span></div>
-                      {c.bonus.map((a) => (
-                        <div key={a.t} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <Px d={a.t === '孤立' ? PIX.iso : a.t === '支援' ? PIX.shield : PIX.hasami} c={teamColor(b.slot)} />
-                          <span style={{ flex: 1, fontSize: 12 }}>{a.t}</span><span className="arc" style={{ fontSize: 8, color: teamColor(b.slot) }}>+{f1(Math.round(a.p * 10) / 10)}%</span>
-                        </div>
-                      ))}
-                      <span style={{ fontSize: 10, color: '#9FC3DA' }}>上限 ×1.5</span>
+                      {[...c.bonus, ...(aoOn ? [{ t: '総攻撃', p: 20 }] : [])].map((a) => {
+                        const col = a.p < 0 ? ownC : teamColor(b.slot);   // 機雷（守る側の印）は守る側の色
+                        return (
+                          <div key={a.t} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <Px d={a.t === '孤立' ? PIX.iso : a.t === '支援' ? PIX.shield : a.t === '総攻撃' ? PIX.bolt : PIX.hasami} c={col} />
+                            <span style={{ flex: 1, fontSize: 12 }}>{a.t}</span><span className="arc" style={{ fontSize: 8, color: col }}>{a.p < 0 ? '−' : '+'}{f1(Math.round(Math.abs(a.p) * 10) / 10)}%</span>
+                          </div>
+                        );
+                      })}
+                      <span style={{ fontSize: 10, color: '#9FC3DA' }}>{aoOn ? '総攻撃は上限 ×1.5 を超える' : '上限 ×1.5'}</span>
                     </div>
                   </div>
                   <div className="px2 box">
@@ -254,6 +259,16 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
                     <span style={{ width: 56, flex: 'none', fontSize: 11, color: '#9FC3DA' }}>今日</span>
                     <span style={{ fontSize: 13 }}>{b.left == null ? '回数の制限なし（先生）' : b.going ? '続きから（1 回分は使用済み）' : `残り ${b.left} / ${b.daily} 回`}</span>
                   </div>
+                  {kind === 'atk' && b.allout && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, borderTop: '1px solid rgba(234,246,255,.08)' }}>
+                      <span style={{ width: 56, flex: 'none', fontSize: 11, color: '#9FC3DA' }}>アイテム</span>
+                      <button type="button" aria-pressed={ao} onClick={() => setAo(!ao)} className="px2" style={{ height: 40, border: 0, margin: 0, padding: 2, background: ao ? '#FFD86B' : '#3D74B8', cursor: 'pointer', boxShadow: ao ? '0 0 12px rgba(255,216,107,.45)' : 'none' }}>
+                        <span className="px2" style={{ height: '100%', boxSizing: 'border-box', padding: '0 12px', background: ao ? '#FFD86B' : '#071630', color: ao ? '#2A1A00' : '#E8EEFF', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                          <Px d={PIX.bolt} c={ao ? '#031B24' : '#FFD84A'} />総攻撃
+                        </span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0 2px' }}>

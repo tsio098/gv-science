@@ -94,6 +94,8 @@ export interface NyBoardView {
   recovered?: { cell: number; kind: string; score: number; correct: number; total: number; effect: string } | null;
   boss?: number;
   items?: number;
+  /** 偵察で霧が晴れている間（次の 5:00 の時刻）*/
+  scout?: number | null;
 }
 export const nyBoard = () => nyGet<NyBoardView>('board');
 
@@ -115,9 +117,43 @@ export interface NyBrief {
   depot: boolean;
   /** 支援マークの最大の倍率（%・連携のバフ込み）*/
   supP: number;
+  /** 総攻撃を持っている（攻めのときだけ付けられる）*/
+  allout?: boolean;
 }
 export const nyPlayBrief = (cell: number, support: boolean) => nyPost<NyBrief>('play/brief', { cell, support });
-export const nyPlayStart = (cell: number, support: boolean) => nyPost<NySession>('play/start', { cell, support });
+export const nyPlayStart = (cell: number, support: boolean, allout = false) => nyPost<NySession>('play/start', allout ? { cell, support, allout: true } : { cell, support });
+
+/** アイテム（束 F・Proxy src/newyear_item.js）。説明の文は nyItems.ts */
+export type NyItemId = 'torpedo' | 'scout' | 'mine' | 'fortress' | 'reinforce' | 'resortie' | 'subvert' | 'bombard' | 'toride' | 'allout' | 'capture';
+export interface NyItemsView {
+  ok: true;
+  slot: number;
+  day: number;
+  items: { item: NyItemId; n: number }[];
+  /** 届いた（src = depot / aid / logi / boss / story / staff）・拿捕で奪われた（1 回だけ）*/
+  news: { got: { item: NyItemId; src: string }[]; lost: { item: NyItemId; team: string }[] };
+  /** 拿捕を持っているとき: 狙えるチーム */
+  teams?: { slot: number; name: string; color: number }[];
+  /** 調略を持っているとき: 移せる人（ニックネーム）*/
+  people?: { slot: number; nick: string; team: string }[];
+}
+export interface NyUseResult {
+  ok: true;
+  item: NyItemId;
+  left?: number;
+  until?: number | null;
+  team?: number;
+  got?: NyItemId;
+  nick?: string;
+  cell?: number;
+  before?: number;
+  after?: number;
+  neutral?: number;
+  /** 艦砲射撃で中立に戻したマス */
+  cells?: number[];
+}
+export const nyItems = () => nyGet<NyItemsView>('items');
+export const nyUseItem = (body: { item: NyItemId; cell?: number; team?: number; nick?: string }) => nyPost<NyUseResult>('item/use', body);
 
 /** 一騎打ち・模擬戦（束 E・Proxy src/newyear_duel.js）。hp は sim の単位（画面は 10 倍）*/
 export type NyNb = (number | 'r' | null)[];
