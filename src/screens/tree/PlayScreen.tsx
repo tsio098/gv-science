@@ -41,7 +41,8 @@
  *   提出は /tree/bottle/submit・/tree/bottle/invite/submit。ボトルは羊皮紙の色（is-ev-bottle）・招待状は ABYSS の色。「あとで復習」は出さない
  * - クリスマスの共テ模試（2026-12-05〜・session.xmas）: 全体 40 分（1 問目が画面に出てから・Proxy の endsAt まで・問題ごとの時間で次へ進めない）・アリーナと同じく
  *   画面を離れたら終了（離れている間は問題を隠す）・時間切れは決定した問題だけで採点。決定するたびに決定済みの解答を Proxy にも途中保存する
- *   （10 秒に 1 回まで・送れなくても止めない＝LINE のブラウザが落ちて端末の保存が消えても採点に入る・11-30 先生）。提出は /tree/xmas/submit。「あとで復習」は出さない
+ *   （10 秒に 1 回まで・送れなくても止めない＝LINE のブラウザが落ちて端末の保存が消えても採点に入る・11-30 先生）。提出は /tree/xmas/submit。
+ *   「あとで復習」は出す（12-17 先生・結果画面の「チェックした問題」で振り返る）。チェックは途中保存（marked）にも入れ、開き直しても残す
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AbyssPart, ArenaResult, BottleResult, FieldGroup, InviteResult, PartValue, PlayQuestion, SeasonEventTestResult, SubmitResult, TreeSession, XmasBossResult, XmasResult, XmasSession } from '../../lib/treeApi';
@@ -81,7 +82,7 @@ interface Props {
   onBottleDone?: (result: BottleResult) => void;
   onInviteDone?: (result: InviteResult) => void;
   /** クリスマスの共テ模試の採点（session.xmas のとき）*/
-  onXmasDone?: (result: XmasResult) => void;
+  onXmasDone?: (result: XmasResult, marked: string[]) => void;
   /** クリスマスのボス（session.boss・扉の奥の ABYSS の難問 1 問）の採点 */
   onBossDone?: (result: XmasBossResult) => void;
   /** ボス: 提出の確認の箱（NO SECOND CHANCE）を開いたとき。音は xmas のチャンクにあるので XmasBoss が鳴らす */
@@ -110,6 +111,8 @@ interface ArenaSaved {
    */
   t0?: number;
   lastAt?: number;
+  /** 「あとで復習」を付けた問題 ID（クリスマスの共テ模試・12-17）。古い保存には無い */
+  marked?: string[];
 }
 const arenaKey = (sessionId: string) => `tr-arena:${sessionId}`;
 function loadArena(sessionId: string): ArenaSaved | null {
@@ -287,7 +290,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
     lastAt: saved?.lastAt ?? null,
   });
   const saveProgress = (v: ArenaSaved) =>
-    saveArena(session.sessionId, { ...v, t0: clock.current.t0 ?? undefined, lastAt: clock.current.lastAt ?? undefined });
+    saveArena(session.sessionId, { ...v, t0: clock.current.t0 ?? undefined, lastAt: clock.current.lastAt ?? undefined, marked: markedRef.current.size ? [...markedRef.current] : undefined });
   const spanMs = () => {
     const { t0, lastAt } = clock.current;
     return t0 != null && lastAt != null ? Math.max(0, Math.round(lastAt - t0)) : undefined;
@@ -299,15 +302,27 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
     return open < 0 ? units.length - 1 : open;
   });
   const [picks, setPicks] = useState<Record<string, string[]>>(() => saved?.picks ?? {});
-  const [marked, setMarked] = useState<Set<string>>(() => new Set());
-  const toggleMark = (qid: string) =>
-    setMarked((s) => {
-      const n = new Set(s);
-      if (n.has(qid)) n.delete(qid);
-      else n.add(qid);
-      return n;
-    });
-  const mark = (qid: string) => (isArena || isEventTest || isMsg || isXmas ? null : <MarkToggle on={marked.has(qid)} onToggle={() => toggleMark(qid)} />);
+  const [marked, setMarked] = useState<Set<string>>(() => new Set(saved?.marked ?? []));
+  const markedRef = useRef(marked);
+  markedRef.current = marked;
+  const toggleMark = (qid: string) => {
+    // ref から作る（同じレンダーで続けて呼ばれても前の変更を落とさない・12-17 Codex）
+    const n = new Set(markedRef.current);
+    if (n.has(qid)) n.delete(qid);
+    else n.add(qid);
+    setMarked(n);
+    markedRef.current = n;
+    // 途中保存にチェックを入れる（最初の決定の前に落ちても残す・終了済みの保存は上書きしない・12-17 Codex）
+    if (keepsProgress) {
+      const v = loadArena(session.sessionId);
+      if (!v) saveProgress({ idx, picks, times: times.current, raws });
+      else if (!v.ended) saveArena(session.sessionId, { ...v, marked: [...n] });
+    }
+  };
+  /** チェックした問題 ID（出題順）。採点の応答待ちに変えた分も入れる（ref・12-17 Codex）*/
+  const markedList = () => units.flatMap((u) => u.qids).filter((id) => markedRef.current.has(id));
+  // クリスマスは問題が一度出るまで出さない（出る前のチェックで途中保存ができると、再開で「出た」扱いになる・12-17 Codex）
+  const mark = (qid: string) => (isArena || isEventTest || isMsg || (isXmas && !shown) ? null : <MarkToggle on={marked.has(qid)} onToggle={() => toggleMark(qid)} />);
   /** ABYSS: 設問ごとの欄の入力と、キーパッドで入力中の数値欄 */
   const isBackStage = session.stage === 'back';
   const [raws, setRaws] = useState<Record<string, RawVal[]>>(() => saved?.raws ?? {});
@@ -499,7 +514,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       } else if (isXmas) {
         const r = await submitXmas(session.sessionId, answers, { spanMs: spanMs() });
         saveArena(session.sessionId, null);
-        onXmasDone?.(r);
+        onXmasDone?.(r, markedList());
       } else if (isMsg) {
         const r = isBottle ? await submitBottle(bottleId!, answers) : isBoss ? await submitXmasBoss(answers, {}, bossQid) : await submitInvite(answers);
         saveArena(session.sessionId, null);
@@ -632,7 +647,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
   /** 採点の結果を画面ごとの受け取り先へ（テスト・ボトル・招待状）*/
   function doneWith(r: ArenaResult | SeasonEventTestResult | BottleResult | InviteResult | XmasResult | XmasBossResult) {
     if (isArena) onArenaDone?.(r as ArenaResult);
-    else if (isXmas) onXmasDone?.(r as XmasResult);
+    else if (isXmas) onXmasDone?.(r as XmasResult, markedList());
     else if (isBottle) onBottleDone?.(r as BottleResult);
     else if (isBoss) onBossDone?.(r as XmasBossResult);
     else if (isInvite) onInviteDone?.(r as InviteResult);

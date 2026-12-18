@@ -38,7 +38,7 @@ interface Props {
   onReport: (sessionId: string, qid: string, message: string, label: string, img: string | null) => Promise<'sent' | 'already' | 'error'>;
 }
 
-type Stage = { kind: 'tree' } | { kind: 'play'; session: XmasSession } | { kind: 'result'; session: XmasSession; result: XmasResultData } | { kind: 'sub'; sub: XmasSub };
+type Stage = { kind: 'tree' } | { kind: 'play'; session: XmasSession } | { kind: 'result'; session: XmasSession; result: XmasResultData; marked: string[] } | { kind: 'sub'; sub: XmasSub };
 
 const ERR: Record<string, string> = {
   DAILY_LIMIT: '今日の分は終わりました。また明日。',
@@ -290,13 +290,13 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, showToastNow, onS
         group="basic"
         onExit={toTree}
         onDone={() => {}}
-        onXmasDone={(result) => {
+        onXmasDone={(result, marked) => {
           pushToasts([
             ...(result.trophies ?? []).map((t) => trophyToast(t, subjectName(t.subject))),
             ...(result.level50 ? [level50Toast(result.level50, subjectName(result.level50.subject))] : []),
           ]);
           const id = stage.session.sessionId;
-          setStage((s) => (s.kind === 'play' && s.session.sessionId === id ? { kind: 'result', session: s.session, result } : s));
+          setStage((s) => (s.kind === 'play' && s.session.sessionId === id ? { kind: 'result', session: s.session, result, marked } : s));
           void reload();
         }}
       />
@@ -308,6 +308,7 @@ export function XmasFlow({ me, initialSub, onBack, pushToasts, showToastNow, onS
       <XmasResult
         result={stage.result}
         session={stage.session}
+        marked={stage.marked}
         todayLeft={left}
         full={state.config?.full ?? 400}
         onTree={() => {

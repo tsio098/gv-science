@@ -1,7 +1,7 @@
 /**
  * クリスマスの共テ模試の結果（ボード E04・E13・I02）。正答率と正解数・帯（金 / オーナメント / 79% 台 OOPS / 小さな光 / なし）・
  * 色違い（RARE）・はじめての灯り（×2）・PERSONAL BEST（前の最高 → 今回・1 回目は出さない）・塾のツリーの数・次のチケットまで・
- * 金を取った科目の鍵のなぞかけ（謎 2）・シークレットサンタの箱が届いた・間違えた問題（問題と自分の答えだけ・正解は出さない）。
+ * 金を取った科目の鍵のなぞかけ（謎 2）・シークレットサンタの箱が届いた・間違えた問題・「あとで復習」でチェックした問題（問題と自分の答えだけ・正解は出さない・チェックは 12-17）。
  * サンタ（character.png・1 ドット 2px）が右から歩いて来てランタンを掲げる（OOPS は来ない）。動きは transform だけで、止まっても最後の位置に見える
  * トロフィー（EVENT・FIRST・OOPS）はこの画面のあとに左上の通知（TreeRoot が出す）
  * 時刻はボード E13: サンタ t → 灯りが止まる t+1.75（光の輪・泡・きらめき）→ 札 t+1.9 → PERSONAL BEST t+2.2。t = 1.0（OOPS は杯のあとで 2.1）
@@ -40,6 +40,8 @@ const TICKS: Record<Band, number> = { gold: 8, orn: 7, rare: 7, first: 7, oops: 
 interface Props {
   result: XmasResult;
   session: TreeSession;
+  /** 出題中に「あとで復習」を付けた問題 ID（正解でも「チェックした問題」に出す・12-17）*/
+  marked?: string[];
   /** 今日の残り回数（全科目）*/
   todayLeft: number | null;
   full: number;
@@ -55,7 +57,7 @@ interface Props {
   onGift?: () => void;
 }
 
-export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, onReport, reported, extras, locks, onGift }: Props) {
+export function XmasResult({ result, session, marked, todayLeft, full, onTree, onAgain, onReport, reported, extras, locks, onGift }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const shotLayer = useRef<HTMLDivElement>(null);
   const j = result.judge;
@@ -119,7 +121,6 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
 
   const subj = XMAS_SUBJECT_JA[session.subject] ?? '';
   // 再送で返る保存済みの結果（stored）には results・elapsedMs が無い（12-04 Codex: そのまま読むと結果画面が落ちた）
-  const wrongN = (result.results ?? []).filter((r) => !r.correct).length;
   const elapsed = result.summary.elapsedMs;
   const mins = Math.floor((elapsed ?? 0) / 60_000);
   const secs = Math.floor(((elapsed ?? 0) % 60_000) / 1000);
@@ -407,7 +408,7 @@ export function XmasResult({ result, session, todayLeft, full, onTree, onAgain, 
           {extras}
 
           <div className={rootClass()} style={{ position: 'relative', inset: 'auto', background: 'transparent', minHeight: 0, overflow: 'visible' }}>
-            {wrongN > 0 && <WrongList results={result.results} session={session} layer={shotLayer} onReport={onReport} reported={reported} />}
+            <WrongList results={result.results ?? []} session={session} marked={marked} layer={shotLayer} onReport={onReport} reported={reported} />
           </div>
 
           <div style={{ display: 'flex', gap: 10 }}>
