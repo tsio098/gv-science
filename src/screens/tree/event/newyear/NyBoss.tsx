@@ -497,8 +497,9 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
         const ok = !!e.ok, taken = Math.round(Number(e.taken) * 10);
         // 1 回の攻撃を防御 2 枠で受けると def は 1 件（n = 2）→ 防御の枠を n 個まとめて動かす（表裏は 1 つしか記録にない）
         const gs: number[] = [];
-        for (let i = 0; i < mine.length && gs.length < Math.max(1, Number(e.n) || 1); i++) if (mine[i] === 'guard' && !used.has(i)) gs.push(i);
-        if (!gs.length && mine.includes('guard')) gs.push(mine.indexOf('guard'));
+        const nDef = Number(e.n) || 0;   // 0 = この攻撃は防御していない（ダイオウイカの 2 本目など）→ 防御のコインは回さない
+        for (let i = 0; i < mine.length && gs.length < nDef; i++) if (mine[i] === 'guard' && !used.has(i)) gs.push(i);
+        if (!gs.length && nDef > 0 && mine.includes('guard')) gs.push(mine.indexOf('guard'));   // 避型などで 1 枠に 2 枚のとき
         gs.forEach((i) => used.add(i));
         if (gs.length) {
           for (const i of gs) sc.cs['g' + (i + 1)] = [{ st: 'spin' }];

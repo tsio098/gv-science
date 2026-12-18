@@ -504,6 +504,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const reload = () => nyDuelGet(v.id).then((g) => { stale.current = false; setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); if (g.done) setEnd(g); }).catch((e) => { stale.current = true; setErr(whyOf(e)); });
   const engage = async () => {
     if (busy || end || over) return;
+    if (Date.now() >= due) { setOver(true); setOpen(0); return; }   // タイマーの次の刻みより先に押されても締め切りを過ぎたら送らない
     setBusy(true); setOpen(0); setErr(null);
     if (stale.current) { await reload(); setBusy(false); return; }
     const mine = picks.slice(0, v.slots?.n ?? 2);
@@ -664,10 +665,10 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           )}
         </div>
 
-        <div style={{ position: 'absolute', left: 20, top: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ position: 'absolute', left: 20, top: 16, maxWidth: 168, display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden', whiteSpace: 'nowrap' }}>
           <Glyph5 slot={foe.slot} s={12} />
-          <span style={{ fontSize: 14, lineHeight: 1 }}>{foe.name}</span>
-          <span style={{ fontSize: 11, lineHeight: 1, color: '#8A9AC8' }}>{teamName(foe.slot)}</span>
+          <span style={{ fontSize: 14, lineHeight: 1, minWidth: 0, flexShrink: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis' }}>{foe.name}</span>
+          <span style={{ fontSize: 11, lineHeight: 1, color: '#8A9AC8', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{teamName(foe.slot)}</span>
         </div>
         <div style={{ position: 'absolute', right: 16, top: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
           {choosing && !over && <TimerChip left={tl} label="選ぶ残り時間" rm={rm.current} />}
