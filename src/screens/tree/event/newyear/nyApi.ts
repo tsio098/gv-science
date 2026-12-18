@@ -206,6 +206,11 @@ export interface NyDuelInfo {
 export interface NyDuelView {
   ok: true;
   id: string;
+  /** ENGAGE で送り返す（古い画面からの ENGAGE は STALE）*/
+  ver: number;
+  /** 1 ラウンドの選ぶ時間（秒）*/
+  limitSec: number;
+  until?: number | null;
   kind: 'duel' | 'spar';
   pa: number;
   pb: number;
@@ -230,7 +235,7 @@ export interface NyDuelNews { id: string; day: number; /** 終えた時刻 */ at
 export const nyDuelList = () => nyGet<NyDuelList>('duel');
 export const nyDuelGet = (id: string) => nyGet<NyDuelView>(`duel?id=${encodeURIComponent(id)}`);
 export const nyDuelStart = (h: string, kind: 'duel' | 'spar') => nyPost<NyDuelView>('duel/start', { h, kind });
-export const nyDuelStep = (id: string, slots: (string | null)[], giveup = false) => nyPost<NyDuelView>('duel/step', giveup ? { id, giveup: true } : { id, slots });
+export const nyDuelStep = (id: string, slots: (string | null)[], giveup = false, ver?: number) => nyPost<NyDuelView>('duel/step', giveup ? { id, giveup: true } : { id, slots, ver });
 export const nyDuelNews = () => nyGet<{ ok: true; news: NyDuelNews[] }>('duel/news');
 export const nyDuelSeen = (ids: string[]) => nyPost<{ ok: true }>('duel/seen', { ids });
 

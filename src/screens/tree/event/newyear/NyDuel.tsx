@@ -12,6 +12,7 @@ import { nyDuelGet, nyDuelList, nyDuelStart, nyDuelStep } from './nyApi';
 import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
+import '../../../../styles/tree-newyear-boss.css';
 
 type Kind = 'duel' | 'spar';
 const A = NY_ASSET + 'duel/';
@@ -29,6 +30,7 @@ const NB_POS = [[0, 0], [1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 const WHY: Record<string, string> = {
   used: '今日の回数は使い切りました', taken: 'ほかの子が先に挑みました', home: '本陣にいる子には挑めません', in_duel: '終わっていない対戦があります', closed: 'いまは挑めません',
   bad_foe: 'この子には挑めません', not_member: 'チームに入っていません', event_not_ready: '準備中です', retry: 'もう一度押してください', not_open: 'まだ始まっていません',
+  stale: '画面が古かったので読み直しました', late: '時間切れ · 確認中',
 };
 const whyOf = (e: unknown) => (e instanceof TreeApiError ? WHY[e.code.toLowerCase()] : null) ?? '読み込めませんでした';
 const Glyph5 = ({ slot, s = 9, c }: { slot: number; s?: number; c?: string }) => (
@@ -315,6 +317,9 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const [err, setErr] = useState<string | null>(null);
   const [end, setEnd] = useState<NyDuelView | null>(init.done ? init : null);
   const [scale, setScale] = useState(1);
+  const [over, setOver] = useState(false);   // 選ぶ時間（60 秒）が過ぎた → Proxy が終えるのを待つ
+  const [pickAt, setPickAt] = useState(() => Date.now());
+  const [tl, setTl] = useState(init.limitSec || 60);
   const endCb = useRef(onEnd);
   endCb.current = onEnd;
   const S = useRef<Scene>({ hp: { me: init.hp.me, foe: init.hp.foe }, poison: { ...init.poison }, cs: {}, pw: {}, act: '', ek: [null, null], banner: null, fxs: [], pops: [], an: {}, tide: false });
@@ -340,6 +345,24 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     const t = window.setTimeout(() => endCb.current(end), rm.current ? 200 : 900);
     return () => clearTimeout(t);
   }, [end]);
+  // 選ぶ時間: 新しいラウンドの画面が来たら 60 秒から（Claude の仮: 端末の時計のずれを避けて until ではなく受け取った時刻から数える）
+  const choosing = !end && !busy;
+  useEffect(() => { if (choosing) setPickAt(Date.now()); }, [choosing, v.ver]);
+  useEffect(() => {
+    if (!choosing || over) return;
+    const lim = v.limitSec || 60;
+    const id = window.setInterval(() => {
+      const l = Math.max(0, lim - Math.floor((Date.now() - pickAt) / 1000));
+      setTl(l);
+      if (l <= 0) { setOver(true); setOpen(0); clearInterval(id); }
+    }, 250);
+    return () => clearInterval(id);
+  }, [choosing, over, pickAt, v.limitSec]);
+  useEffect(() => {
+    if (!over || end) return;
+    const id = window.setInterval(() => nyDuelGet(v.id).then((g) => { if (!dead.current && g.done) { setV(g); setEnd(g); } }).catch(() => {}), 5000);
+    return () => clearInterval(id);
+  }, [over, end, v.id]);
 
   const later = (ms: number, f: () => void) => { if (dead.current) return; const t = window.setTimeout(() => { timers.current.delete(t); f(); }, ms); timers.current.add(t); };
   const wait = (ms: number) => (rm.current ? Promise.resolve() : new Promise<void>((r) => later(fastRef.current ? Math.round(ms * 0.2) : ms, r)));
@@ -475,14 +498,15 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   };
   const reload = () => nyDuelGet(v.id).then((g) => { stale.current = false; setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); if (g.done) setEnd(g); }).catch((e) => { stale.current = true; setErr(whyOf(e)); });
   const engage = async () => {
-    if (busy || end) return;
+    if (busy || end || over) return;
     setBusy(true); setOpen(0); setErr(null);
     if (stale.current) { await reload(); setBusy(false); return; }
     const mine = picks.slice(0, v.slots?.n ?? 2);
     let r: NyDuelView;
-    try { r = await nyDuelStep(v.id, mine); }
+    try { r = await nyDuelStep(v.id, mine, false, v.ver); }
     catch (e) {
       setErr(whyOf(e));
+      if (e instanceof TreeApiError && e.code === 'LATE') setOver(true);   // 期限のあとの 10 秒は確定待ち → 終わるまで GET
       // 取り直し終わるまで押せない（保存済みのラウンドの上に古い画面の選択で進めない）・取り直せなければ次の ENGAGE も取り直し
       await reload();
       setBusy(false);
@@ -640,7 +664,10 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           <span style={{ fontSize: 14, lineHeight: 1 }}>{foe.name}</span>
           <span style={{ fontSize: 11, lineHeight: 1, color: '#8A9AC8' }}>{teamName(foe.slot)}</span>
         </div>
-        <span className="rj nyd-round" role="img" aria-label={`ラウンド ${nextRound}`}>ROUND <span style={{ color: '#FFD86B' }}>{nextRound}</span></span>
+        <div style={{ position: 'absolute', right: 16, top: 8, display: 'flex', gap: 8 }}>
+          {choosing && !over && <span className="nyb-tm" role="timer" aria-label={`選ぶ残り時間 ${tl} 秒`} style={{ position: 'static', color: tl <= 10 ? '#FF5068' : '#FFD86B', borderColor: tl <= 10 ? '#FF5068' : 'rgba(232,238,255,.35)', animation: tl <= 10 && !rm.current ? 'nyb-tmBlink 1s steps(2,end) infinite' : 'none' }}>{Math.floor(tl / 60)}:{String(tl % 60).padStart(2, '0')}</span>}
+          <span className="rj nyd-round" role="img" aria-label={`ラウンド ${nextRound}`} style={{ position: 'static' }}>ROUND <span style={{ color: '#FFD86B' }}>{nextRound}</span></span>
+        </div>
         <div aria-hidden="true" style={{ position: 'absolute', left: 20, top: 50, width: 288, height: 6, borderRadius: 3, background: 'rgba(232,238,255,.16)', overflow: 'hidden' }}>
           <div style={{ position: 'absolute', inset: 0, background: '#FFF3C4', transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.hp.foe / foeMax).toFixed(4)})`, transition: 'transform .5s ease-out .35s' }} />
           <div style={{ position: 'absolute', inset: 0, background: fc, transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.hp.foe / foeMax).toFixed(4)})`, transition: 'transform .15s steps(2,end)' }} />
@@ -680,7 +707,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         <button type="button" className="nyd-btn" onClick={() => setFast((f) => !f)} aria-pressed={fast} style={{ left: 90, background: fast ? '#FFD86B' : 'rgba(2,5,14,.6)', color: fast ? '#2A1A00' : '#C8D2F0' }}>早送り</button>
         <button type="button" className="nyd-btn" onClick={giveup} style={{ left: 14, background: 'rgba(2,5,14,.6)', color: '#C8D2F0', opacity: busy || end ? 0.35 : 1 }}>降参</button>
 
-        <div style={{ position: 'absolute', left: 278, top: 648, width: 100, height: 100, opacity: busy || end ? 0.3 : 1 }}>
+        <div style={{ position: 'absolute', left: 278, top: 648, width: 100, height: 100, opacity: busy || end || over ? 0.3 : 1 }}>
           <svg width="100" height="100" viewBox="0 0 100 100" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '50px 50px', animation: rm.current || busy ? 'none' : 'nyd-engPulse 1.8s ease-out infinite' }}><polygon points="30.9,4.0 69.1,4.0 96.0,30.9 96.0,69.1 69.1,96.0 30.9,96.0 4.0,69.1 4.0,30.9" fill="none" stroke="#FFD86B" strokeWidth="2" /></svg>
           <svg width="100" height="100" viewBox="0 0 100 100" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '50px 50px', animation: rm.current || busy ? 'none' : 'nyd-engSpin 14s linear infinite' }}><polygon points="29.7,1.0 70.3,1.0 99.0,29.7 99.0,70.3 70.3,99.0 29.7,99.0 1.0,70.3 1.0,29.7" fill="none" stroke="rgba(255,216,107,.55)" strokeWidth="1" /><path d="M50 0V7M50 93V100M0 50H7M93 50H100" stroke="#FFD86B" strokeWidth="2" /></svg>
           <button type="button" onClick={engage} aria-label="ENGAGE" style={{ position: 'absolute', left: 8, top: 8, width: 84, height: 84, border: 0, padding: 0, background: '#FFD86B', clipPath: 'polygon(29.3% 0,70.7% 0,100% 29.3%,100% 70.7%,70.7% 100%,29.3% 100%,0 70.7%,0 29.3%)', overflow: 'hidden', cursor: 'pointer' }}>
@@ -721,9 +748,15 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           </div>
         )}
 
+        {over && !end && (
+          <div aria-live="polite" style={{ position: 'absolute', left: 0, top: 384, width: 390, height: 68, boxSizing: 'border-box', background: 'rgba(2,5,14,.9)', borderTop: '1px solid #A9B6DC', borderBottom: '1px solid #A9B6DC', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+            <span className="px" style={{ fontSize: 16, letterSpacing: '.1em', color: '#A9B6DC' }}>TIME OVER</span>
+            <span style={{ fontSize: 15, color: '#E8EEFF' }}>確認中…</span>
+          </div>
+        )}
         {end && (
           <button type="button" onClick={() => onEnd(end)} style={{ position: 'absolute', left: 0, top: 384, width: 390, height: 68, boxSizing: 'border-box', background: 'rgba(2,5,14,.9)', border: 0, borderTop: `1px solid ${win ? '#FFD86B' : '#A9B6DC'}`, borderBottom: `1px solid ${win ? '#FFD86B' : '#A9B6DC'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, cursor: 'pointer' }}>
-            <span className="px" style={{ fontSize: 16, letterSpacing: '.1em', color: win ? '#FFD86B' : '#A9B6DC' }}>{win ? 'WIN' : 'LOSE'}</span>
+            <span className="px" style={{ fontSize: 16, letterSpacing: '.1em', color: win ? '#FFD86B' : '#A9B6DC' }}>{win ? 'WIN' : end.why === 'timeout' ? 'TIME OVER' : 'LOSE'}</span>
             <span style={{ fontSize: 15, color: '#E8EEFF' }}>結果へ ▶</span>
           </button>
         )}

@@ -608,10 +608,12 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
 
         {/* 上: 名前・ゲージ・ROUND・時間 */}
         <span style={{ position: 'absolute', left: 20, top: 16, fontSize: 14, lineHeight: 1, letterSpacing: '.08em' }}>{bo.name}</span>
-        {choosing && !over && (
-          <span className="nyb-tm" role="timer" aria-label={`行動を選ぶ残り時間 ${tl} 秒`} style={{ right: 128, color: tl <= 10 ? '#FF5068' : '#FFD86B', borderColor: tl <= 10 ? '#FF5068' : 'rgba(232,238,255,.35)', animation: tl <= 10 && !rm.current ? 'nyb-tmBlink 1s steps(2,end) infinite' : 'none' }}>{Math.floor(tl / 60)}:{String(tl % 60).padStart(2, '0')}</span>
-        )}
-        <span className="rj nyd-round" role="img" aria-label={`ラウンド ${round} / ${v.me.rmax || 8}`}>ROUND <span style={{ color: '#FFD86B' }}>{round}</span>/{v.me.rmax || 8}</span>
+        <div style={{ position: 'absolute', right: 16, top: 8, display: 'flex', gap: 8 }}>
+          {choosing && !over && (
+            <span className="nyb-tm" role="timer" aria-label={`行動を選ぶ残り時間 ${tl} 秒`} style={{ position: 'static', color: tl <= 10 ? '#FF5068' : '#FFD86B', borderColor: tl <= 10 ? '#FF5068' : 'rgba(232,238,255,.35)', animation: tl <= 10 && !rm.current ? 'nyb-tmBlink 1s steps(2,end) infinite' : 'none' }}>{Math.floor(tl / 60)}:{String(tl % 60).padStart(2, '0')}</span>
+          )}
+          <span className="rj nyd-round" role="img" aria-label={`ラウンド ${round} / ${v.me.rmax || 8}`} style={{ position: 'static' }}>ROUND <span style={{ color: '#FFD86B' }}>{round}</span>/{v.me.rmax || 8}</span>
+        </div>
         <div role="img" aria-label={`${bo.name}の残り ${sc.left} / ${v.boss.hp}`} style={{ position: 'absolute', left: 20, top: 58, width: 288, height: 6, borderRadius: 3, background: 'rgba(232,238,255,.16)', overflow: 'hidden' }}>
           <div style={{ position: 'absolute', inset: 0, background: '#FF5068', transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.left / (v.boss.hp || 1)).toFixed(4)})`, transition: 'transform .2s steps(2,end)' }} />
         </div>
