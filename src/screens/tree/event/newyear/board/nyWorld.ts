@@ -215,17 +215,18 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     return a;
   }
   /**
-   * 本陣にいるコマの置き場（本陣の中心からのずれ）。建物の形を上から見た 1 単位の格子に塗り、船着き場の上で建物と旗からいちばん離れた所を n 個（互いに離して）選ぶ。
-   * 型ごとに 1 回だけ数える（建物は型と位置で決まるので同じ）。7 人目からは間を詰めて選ぶ
+   * 本陣にいるコマの置き場（本陣の中心からのずれ）。型ごとに建物だけを原点に作り、上から見た 1 単位の格子に塗る（台より上の三角形＋船着き場の旗）。
+   * 船着き場の中の格子点から、「建物までの距離」と「もう置いたコマまでの距離の半分」の小さい方がいちばん大きい所を 1 人ずつ選ぶ（建物の中はほかに場所が無いときだけ）
    */
-  const SPOTS = new Map(), KR = 7.6 * 0.6;   // コマの台の半径（0.6 倍）
-  function hqSpots(st, n, bb, cx, cz) {
-    const key = st + ':' + n; if (SPOTS.has(key)) return SPOTS.get(key);
+  const ROOM = new Map(), SPOTS = new Map(), KR = 7.6 * 0.6;   // KR = コマの台の半径（0.6 倍）
+  function roomOf(st) {
+    if (ROOM.has(st)) return ROOM.get(st);
+    const bb = new B(); baseKeep(bb, new B(), st, 0, 0, 0);
     const R = 22, W = 2 * R + 1, occ = new Uint8Array(W * W), p = bb.p, mark = (gx, gz) => { if (gx >= -R && gx <= R && gz >= -R && gz <= R) occ[(gz + R) * W + gx + R] = 1; };
     const side = (ax, az, bx, bz, px, pz) => (bx - ax) * (pz - az) - (bz - az) * (px - ax);
     for (let i = 0; i < p.length; i += 9) {
       if (Math.max(p[i + 1], p[i + 4], p[i + 7]) < 8) continue;   // 台（高さ 6.5）より上にある所だけ
-      const ax = p[i] - cx, az = p[i + 2] - cz, bx = p[i + 3] - cx, bz = p[i + 5] - cz, qx = p[i + 6] - cx, qz = p[i + 8] - cz;
+      const ax = p[i], az = p[i + 2], bx = p[i + 3], bz = p[i + 5], qx = p[i + 6], qz = p[i + 8];
       for (let gz = Math.floor(Math.min(az, bz, qz)); gz <= Math.ceil(Math.max(az, bz, qz)); gz++) for (let gx = Math.floor(Math.min(ax, bx, qx)); gx <= Math.ceil(Math.max(ax, bx, qx)); gx++) {
         const d1 = side(ax, az, bx, bz, gx, gz), d2 = side(bx, bz, qx, qz, gx, gz), d3 = side(qx, qz, ax, az, gx, gz);
         if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) mark(gx, gz);
@@ -239,10 +240,16 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       let cl = Infinity; for (const [ox, oz] of occL) cl = Math.min(cl, Math.hypot(gx - ox, gz - oz));
       cand.push([gx, gz, cl]);
     }
-    cand.sort((u, v) => v[2] - u[2]);
-    const out = [];
-    for (let gap = 2 * KR + 1; out.length < n && gap >= 0; gap -= 1)
-      for (const c of cand) { if (out.length >= n) break; if (!out.includes(c) && out.every((o) => Math.hypot(o[0] - c[0], o[1] - c[1]) >= gap)) out.push(c); }
+    ROOM.set(st, cand); return cand;
+  }
+  function hqSpots(st, n) {
+    const key = st + ':' + n; if (SPOTS.has(key)) return SPOTS.get(key);
+    const cand = roomOf(st), out = [];
+    while (out.length < n && out.length < cand.length) {
+      let best = null, bs = -1;
+      for (const c of cand) { if (out.includes(c)) continue; let r = c[2]; for (const o of out) r = Math.min(r, Math.hypot(o[0] - c[0], o[1] - c[1]) / 2); if (r > bs) { bs = r; best = c; } }
+      out.push(best);
+    }
     const r = out.map((c) => [c[0], c[1]]); SPOTS.set(key, r); return r;
   }
   function baseKeep(b, gb, st, x, z, t) {
@@ -552,12 +559,12 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     FOAM.forEach((f) => f.set(0, 0, -99, 0)); HOLES.forEach((h) => h.set(0, 0, 0, 0));
     let nf = 0; const foam = (x, z, rad, w = 0) => { if (nf < NF) FOAM[nf++].set(x, z, rad, w); };
     const STYLE = stylesFor([0, 1, 2, 3, 4, 5].map((i) => OPT.teamName(i)));
-    const b = new B(), gb = new B(), HQB = new Map();   // gb = 光る所・HQB = 本陣ごとの建物（コマの置き場を決める）
+    const b = new B(), gb = new B();   // gb = 光る所
     for (const c of list) {
       if (c.vis !== 2) continue;
       const [x, z] = W3(c.q, c.r);
       if (c.kind === 'rock') { rocks(b, x, z, 3 + c.i * 7); foam(x, z, 13); }
-      else if (c.kind === 'hq' && c.own >= 0) { dock(b, x, z, c.own); const hb = new B(); baseKeep(hb, gb, STYLE[c.own], x, z, c.own); dyn.add(hb.mesh()); HQB.set(c.i, [hb, STYLE[c.own], x, z]); foam(x, z, 22.6); }
+      else if (c.kind === 'hq' && c.own >= 0) { dock(b, x, z, c.own); baseKeep(b, gb, STYLE[c.own], x, z, c.own); foam(x, z, 22.6); }
       else if (c.kind === 'boss' && c.own < 0) bosses.push(makeBoss(c, HOLES[c.boss]));
       else if (c.own >= 0 && c.mk === 'fort') { lightFort(b, x, z, c.own); foam(x, z, 18.6); }
       else if (c.own >= 0 && c.mk === 'toride') { lightToride(b, x, z, c.own); for (let i = 0; i < 7; i++) { const a = (i * 60 + 30) * Math.PI / 180, rr = i === 6 ? 0 : 12.5; foam(x + Math.cos(a) * rr, z + Math.sin(a) * rr, 1.6, 1); } }
@@ -591,8 +598,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       const c = list[k.cell]; if (!c) return null;
       const j = at.get(k.cell) || 0; at.set(k.cell, j + 1);
       const [x, z] = W3(c.q, c.r), g = komaMesh(k);
-      const hq = c.kind === 'hq' && HQB.get(c.i);
-      if (hq) { const [ox, oz] = hqSpots(hq[1], nAt.get(k.cell), hq[0], hq[2], hq[3])[j]; g.position.set(x + ox, 6.5, z + oz); g.scale.setScalar(0.6); }   // 本陣は建物に埋まらないよう小さく空いた所に（12-18 先生）
+      if (c.kind === 'hq' && c.own >= 0) { const sp = hqSpots(STYLE[c.own], nAt.get(k.cell)), [ox, oz] = sp[j % sp.length]; g.position.set(x + ox, 6.5, z + oz); g.scale.setScalar(0.6); }   // 本陣は建物に埋まらないよう小さく空いた所に（12-18 先生）
       else { const base = c.mk === 'fort' ? [-7, 9, -8] : c.mk === 'toride' ? [6, 7.6, -6] : [0, 0, 0], off = [[0, 0], [10, 5], [-10, 5], [0, -11]][j % 4]; g.position.set(x + base[0] + off[0], base[1], z + base[2] + off[1]); }
       g.rotation.y = Math.atan2(-g.position.x, -g.position.z); dyn.add(g);
       return { ...k, g, ph: n * 1.3 };
