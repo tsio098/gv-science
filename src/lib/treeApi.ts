@@ -452,6 +452,51 @@ export function setSeasonEventNow(v: string | null) {
 /** お正月（RULE THE WAVES）の道 /tree/newyear/*。型と呼び方は screens/tree/event/newyear/nyApi.ts（別チャンク）*/
 export const nyGet = <T>(p: string) => get<T>(`/tree/newyear/${p}${p.includes('?') ? '&' : '?'}${C2}${evQ()}`);
 export const nyPost = <T>(p: string, body: unknown = {}) => post<T>(`/tree/newyear/${p}${p.includes('?') ? '&' : '?'}${C2}${evQ()}`, body);
+
+/** お正月の挑戦の条件（Proxy src/newyear_play.js pubCond）。def = 守り（点・砦込み）・thr = 正答率の線・mult = 攻めの倍率・dt = 解答時間の足し引き（秒/問）*/
+export interface NyCond {
+  kind: 'neu' | 'atk' | 'rei' | 'sup';
+  own: number;
+  def: number;
+  defUp: number;
+  thr: number;
+  mult: number;
+  bonus: { t: string; p: number }[];
+  time: { t: string; s: number }[];
+  dt: number;
+  iso: boolean;
+  mark: number | null;
+}
+/** お正月の挑戦の出題（TreeSession + ny）。title = 画面の見出し（LIFF が付ける）*/
+export interface NySession extends TreeSession {
+  resumed: boolean;
+  ended: boolean;
+  ny: { cell: number; kind: NyCond['kind']; cond: NyCond; title?: string };
+}
+export type NyEffect = 'take' | 'steal' | 'reinforce' | 'hold' | 'support' | 'marked' | 'miss' | 'fail' | 'changed' | 'closed';
+export interface NyPlayResult {
+  sessionId: string;
+  ny: true;
+  cell: number;
+  kind: NyCond['kind'];
+  subject: string;
+  /** 自分のチーム */
+  slot: number;
+  /** 支援: 強さ 1 のときの攻めの +%（連携込み）*/
+  supP: number | null;
+  summary: { score: number; max: number; correct: number; total: number; rate: number; elapsedMs: number };
+  cond: NyCond;
+  judge: { win: boolean; atk: number | null; s: number | null };
+  /** before / after = マスの持ち主と守り（点）*/
+  outcome: { effect: NyEffect; before?: { own: number; def: number }; after?: { own: number; def: number }; s?: number; depot?: boolean };
+  /** 今日の残り回数 */
+  left: number;
+  /** チームのマスの数（海 1・ボス 5）・full = 開いている海の数 */
+  team: { before: number; after: number; full: number } | null;
+  results: (Omit<AnswerResult, 'set' | 'firstCorrect' | 'bonusUp'> & { type: string; field: string })[];
+}
+export const submitNyPlay = (sessionId: string, answers: { qid: string; value: PartValue[]; timeMs: number }[], opts: EndedSubmit = {}) =>
+  postEnded<NyPlayResult>(`/tree/newyear/play/submit?${C2}${evQ()}`, { sessionId, answers }, opts);
 const evQ = () => {
   const n = evNow();
   return n ? `&now=${encodeURIComponent(n)}` : '';

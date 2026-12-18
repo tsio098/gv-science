@@ -1,7 +1,8 @@
 /**
  * お正月の盤面の画面（束 C・ボード M01 の枠: 上の帯・右のボタン・下の枠／マスのシート）。three.js は nyWorld.ts（このチャンクの中だけ）
  *   - 盤面は GET /tree/newyear/board。開いたとき・画面に戻ったとき・60 秒ごとに取り直す（盤面は 1 行なので軽い）
- *   - シートのボタン（攻撃・占領・補強・支援・ボス戦）と 一騎打ち・模擬戦・パーツは束 D・E・G でつなぐ（つながるまで押せない）
+ *   - シートのボタン（攻撃・占領・補強・支援・ボス戦）と 一騎打ち・模擬戦・パーツは束 D・E・G でつなぐ（can が false のものは押せない）
+ *   - capture: 挑戦で占領・奪取したマスの演出（M10）を開いてすぐに流し、終わったら「結果へ」
  */
 import { useEffect, useRef, useState } from 'react';
 import type { NyBoardView } from '../nyApi';
@@ -12,6 +13,9 @@ import { bootWorld } from './nyWorld';
 
 type World = ReturnType<typeof bootWorld>;
 export type NyBoardAct = 'attack' | 'capture' | 'reinforce' | 'support' | 'boss' | 'duel' | 'spar' | 'parts' | 'items';
+/** 占領・奪取の演出（守りは点）*/
+export interface NyCapture { cell: number; from: { own: number; def: number }; to: { own: number; def: number } }
+const CHALLENGE = new Set(['attack', 'capture', 'reinforce']);
 
 const START = Date.parse('2026-12-25T00:00:00+09:00'), H = 3600_000;
 const dayStart = (d: number) => (d <= 1 ? START : START + 5 * H + (d - 2) * 24 * H);
@@ -28,7 +32,15 @@ const DG_PAN = 'M8 1.5v13M1.5 8h13M8 1.5l-2 2M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1
 const DG_ROT = 'M11.6 5.2A5.4 5.4 0 1 0 13.2 9.6M13.6 2.4v3.6H10';
 const BOSS_EYE = 'M2 1h3v1H2zM1 2h1v1H1zM5 2h1v1H5zM0 3h1v1H0zM6 3h1v1H6zM1 4h1v1H1zM5 4h1v1H5zM2 5h3v1H2zM3 3h1v1H3zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5z';
 
-export function NyBoard({ now, onClose, onAct }: { now: number; onClose: () => void; onAct?: (act: NyBoardAct, cell: number | null) => void }) {
+export function NyBoard({ now, onClose, onAct, can, capture, onCaptured }: {
+  now: number;
+  onClose: () => void;
+  onAct?: (act: NyBoardAct, cell: number | null) => void;
+  /** つないだボタンだけ押せる（無ければ onAct があれば全部）*/
+  can?: (act: NyBoardAct) => boolean;
+  capture?: NyCapture | null;
+  onCaptured?: () => void;
+}) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const world = useRef<World | null>(null);
   const [v, setV] = useState<NyBoardView | null>(null);
@@ -37,6 +49,8 @@ export function NyBoard({ now, onClose, onAct }: { now: number; onClose: () => v
   const [rot, setRot] = useState(false);
   const [booted, setBooted] = useState(false);
   const [n, setN] = useState(0);
+  const [capDone, setCapDone] = useState(false);
+  const capStarted = useRef(false);
 
   useEffect(() => {
     let dead = false;
@@ -69,11 +83,21 @@ export function NyBoard({ now, onClose, onAct }: { now: number; onClose: () => v
     } else world.current.update(data);
   }, [v]);
   useEffect(() => () => { world.current?.dispose(); world.current = null; }, []);
+  useEffect(() => {
+    if (!booted || !capture || capStarted.current || !world.current) return;
+    capStarted.current = true;
+    world.current.select(null);
+    world.current.capture(capture.cell, capture.from, capture.to, () => setCapDone(true));
+  }, [booted, capture]);
+  const capOn = !!capture;
+  const capReady = capDone || !!err || (!!v && !v.ready);   // 盤面を描けなくても結果へは行ける
 
   const w = world.current;
   const day = v?.day ?? 1;
   const clock = day >= 12 ? `終了まで ${hmLeft(dayStart(13) - now)}` : `5:00 まで ${hmLeft(dayStart(day + 1) - now)}`;
   const act = (a: NyBoardAct, cell: number | null = null) => onAct?.(a, cell);
+  const ok = (a: string) => !!onAct && (!can || can(a as NyBoardAct));
+  const spent = !!sh && CHALLENGE.has(sh.act) && !!v?.done?.includes(sh.i);
   const pips = v?.left != null ? Array.from({ length: 6 }, (_, i) => i < (v.left ?? 0)) : null;
 
   return (
@@ -107,7 +131,13 @@ export function NyBoard({ now, onClose, onAct }: { now: number; onClose: () => v
         <button type="button" aria-label="離れる" onClick={() => w?.zo()} style={BTN}><I16 d={['M3 8h10']} /></button>
       </div>
 
-      <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', background: 'rgba(10,19,40,.94)', ...BOX, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {capOn && (
+        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+          {!capReady && <span style={{ fontSize: 11, color: '#8A9AC8' }}>タップで飛ばす</span>}
+          {capReady && <button type="button" className="ny-cta" onClick={onCaptured}>結果へ ▶</button>}
+        </div>
+      )}
+      <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', background: 'rgba(10,19,40,.94)', ...BOX, padding: 12, display: capOn ? 'none' : 'flex', flexDirection: 'column', gap: 10 }}>
         {!sh ? (
           <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -117,7 +147,7 @@ export function NyBoard({ now, onClose, onAct }: { now: number; onClose: () => v
             {v?.slot != null && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 1, background: 'rgba(0,229,255,.22)', border: '1.5px solid rgba(0,229,255,.5)' }}>
                 {([['一騎打ち', 'duel', null, '#FFD86B'], ['模擬戦', 'spar', null, '#00E5FF'], ['わたしのコマ', 'me', v.me ? `動かせる ${v.me.moves}` : null, '#3DF29A'], ['パーツ', 'parts', '付け替え', '#FFD86B']] as const).map(([t, k, sub, col]) => {
-                  const on = k === 'me' ? !!v.me : !!onAct;
+                  const on = k === 'me' ? !!v.me : ok(k);
                   return (
                     <button key={k} type="button" disabled={!on} onClick={() => (k === 'me' ? w?.me() : act(k))} style={{ height: 44, border: 0, margin: 0, padding: 0, background: '#0A1328', color: on ? '#E8EEFF' : '#5A6A96', cursor: on ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                       <span style={{ fontSize: 12, lineHeight: 1 }}>{t}</span>
@@ -157,13 +187,13 @@ export function NyBoard({ now, onClose, onAct }: { now: number; onClose: () => v
                 <span style={{ fontSize: 12, lineHeight: 1.45, color: sh.condC }}>{sh.cond}</span>
               </div>
             )}
-            {sh.act ? (
+            {sh.act && !spent ? (
               <div style={{ display: 'grid', gridTemplateColumns: `repeat(${sh.sup ? 2 : 1},minmax(0,1fr))`, gap: 8 }}>
-                <button type="button" className="ny-cta" disabled={!onAct} onClick={() => act(sh.act as NyBoardAct, sh.i)} style={onAct ? undefined : { background: '#050B1C', color: '#5A6A96', boxShadow: 'none' }}>{sh.btn}</button>
-                {sh.sup && <button type="button" className="ny-cta2" disabled={!onAct} onClick={() => act('support', sh.i)} style={{ borderColor: onAct ? '#00E5FF' : '#2A3A66', color: onAct ? '#E8EEFF' : '#5A6A96', fontSize: 15 }}>支援</button>}
+                <button type="button" className="ny-cta" disabled={!ok(sh.act)} onClick={() => act(sh.act as NyBoardAct, sh.i)} style={ok(sh.act) ? undefined : { background: '#050B1C', color: '#5A6A96', boxShadow: 'none' }}>{sh.btn}</button>
+                {sh.sup && <button type="button" className="ny-cta2" disabled={!ok('support')} onClick={() => act('support', sh.i)} style={{ borderColor: ok('support') ? '#00E5FF' : '#2A3A66', color: ok('support') ? '#E8EEFF' : '#5A6A96', fontSize: 15 }}>支援</button>}
               </div>
             ) : (
-              sh.why && <div className="ny-wait" style={{ height: 44, borderStyle: 'dashed', color: '#8A9AC8', fontSize: 12 }}>{sh.why}</div>
+              (spent || sh.why) && <div className="ny-wait" style={{ height: 44, borderStyle: 'dashed', color: '#8A9AC8', fontSize: 12 }}>{spent ? 'このマスは挑戦済み' : sh.why}</div>
             )}
           </div>
         )}
@@ -185,7 +215,7 @@ export function NyBoard({ now, onClose, onAct }: { now: number; onClose: () => v
               </>
             )}
             {v.items != null && (
-              <button type="button" disabled={!onAct} onClick={() => act('items')} style={{ marginLeft: 'auto', height: 44, boxSizing: 'border-box', padding: '0 12px', border: '1.5px solid rgba(0,229,255,.45)', background: 'transparent', color: '#E8EEFF', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button type="button" disabled={!ok('items')} onClick={() => act('items')} style={{ marginLeft: 'auto', height: 44, boxSizing: 'border-box', padding: '0 12px', border: '1.5px solid rgba(0,229,255,.45)', background: 'transparent', color: '#E8EEFF', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 12 }}>アイテム</span><span className="px" style={{ fontSize: 8, color: '#00E5FF' }}>{v.items}</span>
               </button>
             )}

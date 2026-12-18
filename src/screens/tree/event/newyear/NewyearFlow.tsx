@@ -5,7 +5,7 @@
  * 状態は GET /tree/newyear/team。開いたとき・画面から戻ったとき・送った後に取り直す（締め切り〜ドラフト中だけ 30 秒ごとにも）
  */
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import type { TreeMe } from '../../../../lib/treeApi';
+import type { NyPlayResult, NySession, TreeMe } from '../../../../lib/treeApi';
 import { seasonEventNowParam } from '../../../../lib/treeApi';
 import { useEvNow } from '../evTheme';
 import type { NyTeamView } from './nyApi';
@@ -14,6 +14,9 @@ import { NyApply, NyChoose, NyJoin } from './NyEntry';
 import { NyDraft } from './NyDraft';
 // 盤面は three.js ごと別チャンク（申請・ドラフトの画面では読まない）
 const NyBoard = lazy(() => import('./board/NyBoard').then((m) => ({ default: m.NyBoard })));
+import type { NyBoardAct } from './board/NyBoard';
+import { PlayScreen } from '../../PlayScreen';
+import { NyBriefScreen, NyResultScreen, subjectJa } from './NyPlay';
 import type { NyStaffGo } from './NyStaff';
 import { NyStaffHub, NyStaffTeams } from './NyStaff';
 import '../../../../styles/tree-newyear.css';
@@ -23,7 +26,17 @@ interface Props {
   onBack: () => void;
   /** 先生用: クリスマスの画面を開く（12/26 まで続くので入口を残す）*/
   onXmas?: () => void;
+  /** 出題中（トーストを止める）*/
+  onSolving?: (on: boolean) => void;
+  onReport: (sessionId: string, qid: string, message: string, label: string, img: string | null) => Promise<'sent' | 'already' | 'error'>;
 }
+
+/** 挑戦（束 D）: 盤面のシート → M02 → 出題 → M10（占領・奪取のとき）→ M04 → 盤面 */
+type Play =
+  | { k: 'brief'; cell: number; support: boolean }
+  | { k: 'play'; session: NySession }
+  | { k: 'capture' | 'result'; session: NySession; result: NyPlayResult; marked: string[] };
+const PLAY_ACTS = new Set<NyBoardAct>(['attack', 'capture', 'reinforce', 'support']);
 
 type Screen = 'hub' | 'auto' | 'choose' | 'apply' | 'join' | 'draft' | 'teams' | 'teamsReal' | 'board';
 
@@ -40,7 +53,7 @@ function studentScreen(v: NyTeamView): Screen {
   return inTeam ? 'board' : 'join';
 }
 
-export function NewyearFlow({ me, onBack, onXmas }: Props) {
+export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport }: Props) {
   const staff = me.grade === '先生';
   const now = useEvNow();
   const [view, setView] = useState<NyTeamView | null>(null);
@@ -48,6 +61,11 @@ export function NewyearFlow({ me, onBack, onXmas }: Props) {
   const [err, setErr] = useState(false);
   const [screen, setScreen] = useState<Screen>(staff ? 'hub' : 'auto');
   const [n, setN] = useState(0);
+  const [play, setPlay] = useState<Play | null>(null);
+  const [reported, setReported] = useState<Record<string, 'sent' | 'already'>>({});
+  useEffect(() => {
+    onSolving?.(play?.k === 'play');
+  }, [play?.k, onSolving]);
   const shown = useRef(false);
   const load = useCallback(() => {
     // 一度出したあとの取り直しの失敗は、いまの画面のまま（ドラフト中の 30 秒ごと）
@@ -115,10 +133,57 @@ export function NewyearFlow({ me, onBack, onXmas }: Props) {
       {sc === 'draft' && <NyDraft view={view} now={now} onClose={back} onDone={reload} />}
       {sc === 'teams' && <NyStaffTeams real={false} now={now} onClose={back} />}
       {sc === 'teamsReal' && <NyStaffTeams real now={now} onClose={back} />}
-      {sc === 'board' && (
+      {sc === 'board' && (!play || play.k === 'capture') && (
         <Suspense fallback={<div className="tr-center"><div className="tr-spinner" /></div>}>
-          <NyBoard now={now} onClose={back} />
+          <NyBoard
+            now={now}
+            onClose={back}
+            can={(a) => PLAY_ACTS.has(a)}
+            onAct={(a, cell) => cell != null && PLAY_ACTS.has(a) && setPlay({ k: 'brief', cell, support: a === 'support' })}
+            capture={play?.k === 'capture' && play.result.outcome.before && play.result.outcome.after ? { cell: play.result.cell, from: play.result.outcome.before, to: play.result.outcome.after } : null}
+            onCaptured={() => setPlay((p) => (p && p.k === 'capture' ? { ...p, k: 'result' } : p))}
+          />
         </Suspense>
+      )}
+      {sc === 'board' && play?.k === 'brief' && (
+        <NyBriefScreen
+          cell={play.cell}
+          support={play.support}
+          title={(b) => `${({ atk: '攻撃', neu: '占領', rei: '補強', sup: '支援' } as const)[b.cond.kind]} · ${b.cond.kind === 'neu' ? '中立' : b.cond.kind === 'rei' ? '自軍' : (b.ownName ?? '')}`}
+          onBack={() => setPlay(null)}
+          onStart={(s) => setPlay({ k: 'play', session: s })}
+        />
+      )}
+      {sc === 'board' && play?.k === 'play' && (
+        <PlayScreen
+          session={play.session}
+          subjectName={subjectJa(play.session.subject)}
+          fieldName="RULE THE WAVES"
+          group="basic"
+          onExit={() => setPlay(null)}
+          onDone={() => {}}
+          onNyDone={(result, marked) => {
+            const id = play.session.sessionId;
+            const k = result.outcome.effect === 'take' || result.outcome.effect === 'steal' ? 'capture' : 'result';
+            setReported({});
+            setPlay((p) => (p && p.k === 'play' && p.session.sessionId === id ? { k, session: p.session, result, marked } : p));
+          }}
+        />
+      )}
+      {sc === 'board' && play?.k === 'result' && (
+        <NyResultScreen
+          result={play.result}
+          session={play.session}
+          marked={play.marked}
+          teamName={(slot) => view.teams.find((t) => t.slot === slot)?.name ?? ''}
+          onBoard={() => setPlay(null)}
+          onReport={async (qid, msg, label, img) => {
+            const r = await onReport(play.session.sessionId, qid, msg, label, img);
+            if (r !== 'error') setReported((x) => ({ ...x, [qid]: r }));
+            return r;
+          }}
+          reported={reported}
+        />
       )}
     </div>
   );

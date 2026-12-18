@@ -367,6 +367,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
 
   // ---------- 作り直す部分（建物・岩・灯浮標・ボス・コマ・札）
   let dyn = new T.Group(); scene.add(dyn);
+  let BUOY = null, CAP = null;   // 灯浮標（M10 でそのマスの分を隠す）・占領の演出
   const ov = new T.Scene(); let ovDyn = new T.Group(); ov.add(ovDyn);
   const TEXC = new Map();
   const ctex = (key, w, h, paint) => { let t = TEXC.get(key); if (t) return t; const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); paint(x, w, h); t = new T.CanvasTexture(cv); t.minFilter = T.LinearFilter; t.generateMipmaps = false; TEXC.set(key, t); return t; };
@@ -581,7 +582,9 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       const lamp = new T.InstancedMesh(new T.BoxGeometry(1.7, 1.7, 1.7), new T.MeshBasicMaterial({ color: '#ffffff' }), pts.length);
       pts.forEach(([x, z, lit], i) => { body.setMatrixAt(i, M4(x, 0, z)); lamp.setMatrixAt(i, M4(x, 3.3, z, Math.PI / 4)); lamp.setColorAt(i, new T.Color(lit ? '#FFC15A' : '#16305E')); });
       body.castShadow = true; dyn.add(body, lamp);
-    }
+      BUOY = { body, lamp, pts };
+    } else BUOY = null;
+    if (CAP) CAP.hide();   // 演出の途中で取り直した（盤面は新しい形・演出のマスは演出のまま）
     // 灯台の灯と回る光
     const lm = new T.MeshBasicMaterial({ color: '#FFE9A8' });
     GLOWS.forEach(([x, y, z, r, h, col]) => { const g = new T.Mesh(new T.CylinderGeometry(r, r, h, 10), col ? new T.MeshBasicMaterial({ color: col }) : lm); g.position.set(x, y, z); dyn.add(g);
@@ -622,6 +625,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   }
   const RC = new T.Raycaster(), NDC = new T.Vector2(), SEA = new T.Plane(new T.Vector3(0, 1, 0), 0);
   function tapAt(e) {
+    if (CAP && CAP.skip()) return;   // 演出の途中のタップ = 最後まで飛ばす
     const rr = renderer.domElement.getBoundingClientRect(); NDC.set((e.clientX - rr.left) / rr.width * 2 - 1, -((e.clientY - rr.top) / rr.height) * 2 + 1);
     applyCam(); camera.updateMatrixWorld(); RC.setFromCamera(NDC, camera);
     // コマに当たればそのコマのマス（コマは背が高いので海面だけで決めると隣のマスになる）
@@ -671,7 +675,8 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     beams.forEach((m) => { m.rotation.y = t * 0.7; });
     KOMA.forEach((k) => k.g.userData.halos.forEach((h, i) => { const s = 16 * (1 + 0.12 * Math.sin(t * 2.6 + k.ph + i)); h.scale.set(s, s, 1); }));
     if (selHex.visible) selGem.position.y = 17 + Math.sin(t * 3) * 1.6;
-    applyCam();
+    if (CAP) CAP.tick(t, now);
+    applyCam(); if (CAP) camera.position.add(CAP.shk);
     renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(pScene, pCam);
     renderer.autoClear = false; renderer.render(ov, camera); renderer.autoClear = true;
   }
@@ -701,6 +706,105 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   const ro = new ResizeObserver(resize); ro.observe(stage);
   resize(); applyCam(); raf = requestAnimationFrame(frame);
 
+  // ---------- マスを占領・奪取したときの演出（ボード M10）: 縁が光る → 持ち上がって裏返る（元の色 → 自軍の色）→ 着地で水柱・しぶき・波紋・六角の輪と火花 → 灯浮標が新しい守りの数だけ点く
+  //   時間だけで決まる（止まっても飛ばしても最後の形にそろう）。from / to = { own, def（点）}。done() = 「結果へ」を出してよい
+  function makeCapture(i, from, to, done) {
+    const C = list[i]; if (!C) { done(); return null; }
+    const ZC = TEAM[to.own] || TEAM[0], ZEND = 2.4, ZLAND = 0.95, ZDONE = 1.75, ZOLD = from.own, ZOLDDEF = from.def, ZNEWDEF = to.def;
+    const [ZBX, ZBZ] = W3(C.q, C.r);
+    const zcl = (v) => Math.max(0, Math.min(1, v)), zseg = (t, a, b) => zcl((t - a) / (b - a)), zsm = (f) => f * f * (3 - 2 * f);
+    const zIn = (f) => f * f * f, zOut = (f) => 1 - Math.pow(1 - f, 3);
+    const ZS = { s: performance.now(), userCam: false, told: false };
+    const SHK = new T.Vector3(), grp = new T.Group(); scene.add(grp);
+    let zsd = 53; const zr = () => (zsd = (zsd * 16807) % 2147483647) / 2147483647;
+    const OI = ((C.r + OFF) * N + (C.q + OFF)) * 4;
+    const setOwn = (o) => { if (OWN_D[OI] !== o + 1 || OWN_D[OI + 3] !== 255) { OWN_D[OI] = o + 1; OWN_D[OI + 3] = 255; ownTex.needsUpdate = true; } };
+    const tell = () => { if (!ZS.told) { ZS.told = true; done(); } };
+    // 灯浮標: 盤面のそのマスの 6 つは隠し、持ち上がるマスに乗せた古い 6 つ（裏返って消える）と、着地のあと立つ新しい 6 つに置き換える
+    const hide = () => { if (!BUOY) return; let n = 0; BUOY.pts.forEach(([x, z], k) => { if (Math.hypot(x - ZBX, z - ZBZ) < 20) { BUOY.body.setMatrixAt(k, new T.Matrix4().makeScale(0, 0, 0)); BUOY.lamp.setMatrixAt(k, new T.Matrix4().makeScale(0, 0, 0)); n++; } });
+      if (n) { BUOY.body.instanceMatrix.needsUpdate = true; BUOY.lamp.instanceMatrix.needsUpdate = true; } };
+    hide();
+    const zBodyG = new T.CylinderGeometry(1.3, 1.8, 3.6, 6).translate(0, 0.6, 0), zLampG = new T.BoxGeometry(1.7, 1.7, 1.7), zBodyM = new T.MeshLambertMaterial({ color: '#2E3552' });
+    const zLit = new T.MeshBasicMaterial({ color: '#FFC15A' }), zDim = new T.MeshBasicMaterial({ color: '#16305E' });
+    const zBuoy = (parent, k, lit, y) => { const g = new T.Group(), a = (-90 + 60 * k) * Math.PI / 180; g.position.set(Math.cos(a) * 18.6, y, Math.sin(a) * 18.6);
+      const b = new T.Mesh(zBodyG, zBodyM); b.castShadow = true; g.add(b); const l = new T.Mesh(zLampG, lit ? zLit : zDim); l.position.y = 3.3; l.rotation.y = Math.PI / 4; g.add(l); parent.add(g); g.userData.l = l; return g; };
+    // 持ち上がるマス（上 = 元の色・下 = 自チームの色）
+    const zTile = new T.Group(); zTile.visible = false; grp.add(zTile);
+    const zTop = ZOLD >= 0 ? TEAM[ZOLD][4] : '#0A1530', zTopRim = ZOLD >= 0 ? TEAM[ZOLD][0] : '#16305E';
+    const zTileM = new T.Mesh(new T.CylinderGeometry(23.4, 23.4, 3.4, 6, 1), [new T.MeshLambertMaterial({ color: ZOLD >= 0 ? TEAM[ZOLD][3] : '#16305E' }), new T.MeshLambertMaterial({ color: zTop }), new T.MeshLambertMaterial({ color: ZC[0] })]);
+    zTileM.castShadow = true; zTile.add(zTileM);
+    const zRim = (r0, r1, col, y, down) => { const m = new T.Mesh(new T.RingGeometry(r0, r1, 6, 1, Math.PI / 2).rotateX(down ? Math.PI / 2 : -Math.PI / 2), new T.MeshBasicMaterial({ color: col })); m.position.y = y; zTile.add(m); return m; };
+    zRim(21, 23.2, zTopRim, 1.75, false);
+    zRim(18.4, 22.6, '#FFFFFF', -1.75, true); zRim(7.4, 12.6, ZC[1], -1.75, true);
+    if (ZOLD >= 0) { const n = Math.round(Math.min(1000, ZOLDDEF) / 1000 * 6); for (let k = 0; k < 6; k++) zBuoy(zTile, k, k < n, 1.7); }
+    const zNew = new T.Group(); zNew.position.set(ZBX, 0, ZBZ); zNew.visible = false; grp.add(zNew);
+    const ZNEWN = Math.round(Math.min(1000, ZNEWDEF) / 1000 * 6), zNewB = Array.from({ length: 6 }, (_, k) => zBuoy(zNew, k, false, 0));
+    // 選んだマスの縁（最初に光る）
+    const zEdge = new T.Mesh(new T.RingGeometry(20.6, 23.6, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#FFFFFF' })); zEdge.position.set(ZBX, 0.9, ZBZ); grp.add(zEdge);
+    // しぶき・火花
+    const zBox = new T.BoxGeometry(1, 1, 1), zMat = new T.MeshBasicMaterial({ color: '#FFFFFF' });
+    const SPL = Array.from({ length: 46 }, () => { const a = zr() * 6.283, sp = 22 + zr() * 46; return { s: ZLAND + zr() * 0.1, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 50 + zr() * 70, sz: 1.3 + zr() * 1.9, x: Math.cos(a) * (6 + zr() * 12), z: Math.sin(a) * (6 + zr() * 12) }; });
+    const zSpl = new T.InstancedMesh(zBox, zMat, SPL.length); zSpl.frustumCulled = false; grp.add(zSpl);
+    SPL.forEach((p, k) => { zSpl.setColorAt(k, new T.Color(['#FFFFFF', '#EEF2FA', '#7FE3F0', '#00E5FF', '#3FA7C9'][k % 5])); zSpl.setMatrixAt(k, new T.Matrix4().makeScale(0, 0, 0)); });
+    const SPK = Array.from({ length: 22 }, (_, k) => { const a = k / 22 * 6.283 + zr() * 0.2; return { s: ZLAND + 0.03 + zr() * 0.14, L: 0.5 + zr() * 0.3, a, up: 26 + zr() * 30, out: 20 + zr() * 22, col: k % 3 ? '#FFD84A' : (k % 2 ? '#FFFFFF' : ZC[0]) }; });
+    const zSpk = SPK.map((p) => { const m = new T.Sprite(new T.SpriteMaterial({ map: HALO_TEX, color: p.col, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false })); m.renderOrder = 6; m.visible = false; grp.add(m); return m; });
+    // 水柱（泡の粒の柱・低め）
+    const zCol = new T.Group(); zCol.position.set(ZBX, 0, ZBZ); zCol.visible = false; grp.add(zCol);
+    const zIco = new T.IcosahedronGeometry(1, 0), zWh = new T.MeshBasicMaterial({ color: '#FFFFFF' }), zCy = new T.MeshBasicMaterial({ color: '#7FE3F0' }), zBl = new T.MeshBasicMaterial({ color: '#3FA7C9' });
+    const FROTH = Array.from({ length: 12 }, (_, k) => { const m = new T.Mesh(zIco, k % 4 === 3 ? zBl : k % 2 ? zCy : zWh); zCol.add(m); return { m, h: k / 11, a: zr() * 6.283, o: 1 + zr() * 2.4, r: 6 - k * 0.28 + zr() * 1.6, ph: zr() * 6 }; });
+    const zCrown = new T.Mesh(zIco, zWh); zCol.add(zCrown);
+    // 波紋・自チームの輪・着地の光
+    const zRingG = (r, w) => new T.RingGeometry(r, r + w, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2);
+    const zRings = [0, 0.2].map((d, k) => { const m = new T.Mesh(zRingG(24, 2), new T.MeshBasicMaterial({ color: k ? '#EEF2FA' : '#7FE3F0' })); m.position.set(ZBX, 0.7, ZBZ); m.visible = false; m.userData.d = d; m.userData.r = -1; grp.add(m); return m; });
+    const zTeamRing = new T.Mesh(zRingG(21, 3.2), new T.MeshBasicMaterial({ color: ZC[0], side: T.DoubleSide })); zTeamRing.position.set(ZBX, 1, ZBZ); zTeamRing.visible = false; grp.add(zTeamRing);
+    const zFlick = (f, fr) => f < fr || Math.floor(f * 30) % 2 === 0;
+    const zGlow = new T.Sprite(new T.SpriteMaterial({ map: HALO_TEX, color: ZC[0], transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false })); zGlow.position.set(ZBX, 5, ZBZ); zGlow.renderOrder = 6; zGlow.visible = false; grp.add(zGlow);
+    const zM4 = new T.Matrix4(), zQt = new T.Quaternion(), zV = new T.Vector3(), zSc = new T.Vector3();
+    const zSet = (inst, k, x, y, z, sc) => { zSc.set(sc, sc, sc); zV.set(x, y, z); inst.setMatrixAt(k, zM4.compose(zV, zQt, zSc)); };
+    const ZAZ = cam.az;
+    stopFly(); selHex.visible = false;
+    function tick(t, now) {
+      const s = Math.min(ZEND + 1, (now - ZS.s) / 1000);
+      zEdge.visible = s < 0.36 && Math.floor(s / 0.09) % 2 === 0;
+      const up = zOut(zseg(s, 0.3, 0.68)), fall = zIn(zseg(s, 0.74, ZLAND)), rot = zsm(zseg(s, 0.42, 0.84));
+      zTile.visible = s >= 0.3 && s < 1.75;
+      zTile.position.set(ZBX, -1.8 + up * 24 - fall * 22 - zsm(zseg(s, 1.3, 1.7)) * 6, ZBZ);
+      zTile.rotation.set(rot * Math.PI, 0, Math.sin(rot * Math.PI) * 0.16);
+      const sq = s > ZLAND ? Math.sin(zseg(s, ZLAND, ZLAND + 0.16) * Math.PI) : 0; zTile.scale.set(1 + sq * 0.1, 1 - sq * 0.4, 1 + sq * 0.1);
+      setOwn(s >= ZLAND ? to.own : ZOLD);
+      const sh = 0.55 * (1 - zseg(s, ZLAND, ZLAND + 0.3)) * (s > ZLAND ? 1 : 0);
+      SHK.set((Math.sin(now * 0.091) + Math.sin(now * 0.057)) * 1.6 * sh, Math.sin(now * 0.073) * 1.2 * sh, 0);
+      const cf = zseg(s, ZLAND, ZLAND + 0.85), ch = cf <= 0 || cf >= 1 ? 0 : (cf < 0.24 ? zOut(cf / 0.24) : 1 - zsm((cf - 0.24) / 0.76)) * 48;
+      zCol.visible = ch > 0.5;
+      FROTH.forEach((q) => { const sp = 1 + cf * 0.9; q.m.position.set(Math.cos(q.a + t * 4) * q.o * sp, q.h * ch, Math.sin(q.a + t * 4) * q.o * sp); q.m.scale.setScalar(Math.max(0.01, q.r * (0.75 + 0.25 * Math.sin(t * 9 + q.ph)) * (1 - q.h * 0.35) * Math.min(1, ch / 14))); q.m.rotation.set(t * 2 + q.ph, t * 3, 0); });
+      zCrown.position.y = ch + 3; zCrown.scale.setScalar(Math.max(0.01, (cf < 0.24 ? cf / 0.24 : 1) * (1 - cf) * 8)); zCrown.rotation.y = t * 3;
+      SPL.forEach((p, k) => { const u = s - p.s; if (u <= 0) { zSet(zSpl, k, 0, -99, 0, 0); return; } const y = p.vy * u - 170 * u * u;
+        if (y < -1) { zSet(zSpl, k, 0, -99, 0, 0); return; } zSet(zSpl, k, ZBX + p.x + p.vx * u, y, ZBZ + p.z + p.vz * u, p.sz); });
+      zSpl.instanceMatrix.needsUpdate = true;
+      zRings.forEach((m) => { const f = zseg(s, ZLAND + m.userData.d, ZLAND + m.userData.d + 1.0); m.visible = f > 0 && f < 1 && zFlick(f, 0.7); if (!m.visible) return;
+        const r = Math.round(24 + zOut(f) * 44); if (r !== m.userData.r) { m.geometry.dispose(); m.geometry = zRingG(r, 2 * (1 - f * 0.5)); m.userData.r = r; } });
+      { const f = zseg(s, ZLAND + 0.02, ZLAND + 0.55); zTeamRing.visible = f > 0 && f < 1 && zFlick(f, 0.6); zTeamRing.scale.setScalar(1 + zOut(f) * 0.7); zTeamRing.position.y = 1 + f * 12; }
+      { const f = zseg(s, ZLAND, ZLAND + 0.6); zGlow.visible = f > 0 && f < 1; const g = 26 + zOut(f) * 60; zGlow.scale.set(g, g, 1); zGlow.material.opacity = 0.85 * (1 - f); }
+      SPK.forEach((p, k) => { const f = (s - p.s) / p.L, m = zSpk[k]; m.visible = f > 0 && f < 1; if (!m.visible) return; const e = zOut(f);
+        m.position.set(ZBX + Math.cos(p.a) * (20 + p.out * e), 2 + p.up * e - 26 * f * f, ZBZ + Math.sin(p.a) * (18 + p.out * e)); const z2 = 4 * (1 - f) + 1; m.scale.set(z2, z2, 1); m.material.opacity = (Math.floor(f * 8) % 2 ? 0.5 : 1) * (1 - f * 0.6); });
+      zNew.visible = s >= ZLAND + 0.1;
+      zNewB.forEach((g, k) => { const f = zseg(s, ZLAND + 0.1 + k * 0.03, ZLAND + 0.4 + k * 0.03); g.position.y = -5 + 5 * zOut(f) + Math.sin(f * Math.PI) * 1.4; g.userData.l.material = k < ZNEWN && s >= 1.25 + k * 0.08 ? zLit : zDim; });
+      if (!ZS.userCam && s <= ZEND) { const a1 = zsm(zseg(s, 0, ZLAND)), a2 = zsm(zseg(s, ZLAND, ZEND));
+        cam.tx = ZBX; cam.tz = ZBZ - 6 + 6 * a2; cam.az = ZAZ - 6 * a1 - 6 * a2; cam.el = 30 + 4 * a1 + 6 * a2; cam.d = 250 - 15 * a1 + 50 * a2; }
+      if (s >= ZDONE) tell();
+    }
+    const go = (at) => { ZS.s = performance.now() - at * 1000; };
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) go(ZEND);
+    // 止まった WebView でも「結果へ」は出す（演出は時間で最後の形になる）
+    const tm = setTimeout(tell, ZDONE * 1000 + 600);
+    const grab = () => { ZS.userCam = true; };   // 指で動かしたらカメラは追わない
+    el.addEventListener('pointerdown', grab, { once: true });
+    return {
+      shk: SHK, tick, hide,
+      skip: () => { if ((performance.now() - ZS.s) / 1000 >= ZDONE) return false; ZS.userCam = false; go(ZEND); return true; },
+      end: () => { clearTimeout(tm); el.removeEventListener('pointerdown', grab); scene.remove(grp); freeGroup(grp); [zBodyG, zLampG, zBodyM, zLit, zDim, zBox, zMat, zIco, zWh, zCy, zBl].forEach((x) => x.dispose()); },
+    };
+  }
   /** いちばん初めに見る所: 自分の本陣（中央を奥に）。チームのない先生は全体 */
   function home() {
     const c = M != null ? list.find((x) => x.kind === 'hq' && x.base === M) : null;
@@ -712,8 +816,9 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     update, home, select: (i) => select(i == null ? null : list[i] || null),
     me: () => { const k = KOMA.find((x) => x.me); if (k) fly({ tx: k.g.position.x, tz: k.g.position.z, d: Math.min(cam.d, 420) }); },
     rl: () => fly({ az: cam.az - 60 }), rr: () => fly({ az: cam.az + 60 }), tl: () => fly({ el: cam.el > 70 ? 30 : cam.el > 40 ? 82 : 48 }), zi: () => fly({ d: cam.d * 0.78 }), zo: () => fly({ d: cam.d / 0.78 }),
+    capture: (i, from, to, done) => { CAP?.end(); CAP = makeCapture(i, from, to, done); },
     dg: () => { dragMode = dragMode === 'pan' ? 'rotate' : 'pan'; return dragMode; },
-    dispose: () => { alive = false; bosses = []; cancelAnimationFrame(raf); stopFly(); ro.disconnect(); clearFx(); freeGroup(scene); freeGroup(ov); freeGroup(pScene);
+    dispose: () => { alive = false; bosses = []; CAP?.end(); cancelAnimationFrame(raf); stopFly(); ro.disconnect(); clearFx(); freeGroup(scene); freeGroup(ov); freeGroup(pScene);
       [ownTex, HALO_TEX, vortexTex, ...TEXC.values()].forEach((t) => t && t.dispose()); [LAMB, chevM].forEach((m) => m.dispose()); [chevGeo, fillGeo, colGeo, ringGeo].forEach((g) => g.dispose()); try { rt && rt.dispose(); renderer.dispose(); } catch (er) { /* もう消えている */ } if (el.parentNode) el.parentNode.removeChild(el); },
   };
 }

@@ -2,6 +2,7 @@
  * お正月「RULE THE WAVES」の API（Proxy src/newyear*.js・/tree/newyear/*）。先生用アカウントは Proxy が練習の盤面（event_id newyear-2027:staff）にする
  */
 import { nyGet, nyPost } from '../../../../lib/treeApi';
+import type { NyCond, NySession } from '../../../../lib/treeApi';
 
 export type NyPhase = 'before' | 'apply' | 'closed' | 'draft' | 'play' | 'end';
 export type NyBuff = 'speed' | 'wall' | 'link' | 'flank' | 'pioneer' | 'logi';
@@ -85,7 +86,31 @@ export interface NyBoardView {
   morning?: { day: number; counts: number[]; scores: number[] } | null;
   /** 今日の挑戦の残り・ボス・アイテム（束 D・F・G で Proxy が返す）*/
   left?: number;
+  /** 出し終えたマス（1 マス 1 人 1 回・取られて挑み直せるマスは入らない）*/
+  done?: number[];
   boss?: number;
   items?: number;
 }
 export const nyBoard = () => nyGet<NyBoardView>('board');
+
+/** 挑戦の前の画面（M02・POST /tree/newyear/play/brief）。初めて開いたときに科目と組が決まる */
+export interface NyBrief {
+  ok: true;
+  cell: number;
+  day: number;
+  slot: number;
+  cond: NyCond;
+  subject: string;
+  /** 途中の挑戦がある（始めると続きから・離れていれば終了）*/
+  going: boolean;
+  left: number | null;
+  daily: number;
+  /** 狙うマス＋隣 6 つの持ち主（地図の向き・null = 盤の外・'r' = 岩礁）*/
+  nb: (number | 'r' | null)[];
+  ownName: string | null;
+  depot: boolean;
+  /** 支援マークの最大の倍率（%・連携のバフ込み）*/
+  supP: number;
+}
+export const nyPlayBrief = (cell: number, support: boolean) => nyPost<NyBrief>('play/brief', { cell, support });
+export const nyPlayStart = (cell: number, support: boolean) => nyPost<NySession>('play/start', { cell, support });

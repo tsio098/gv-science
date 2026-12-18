@@ -337,7 +337,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
   // 読み込み中（manifest / progress が無い間）は通知の層を描かないので止める（2026-10-19 レビューで修正）
   /** クリスマスの出題中（XmasFlow の中の画面なので view.kind では分からない）*/
   const [xmasSolving, setXmasSolving] = useState(false);
-  const playing = isSolvingView(view.kind) || (view.kind === 'xmas' && xmasSolving);
+  const playing = isSolvingView(view.kind) || ((view.kind === 'xmas' || view.kind === 'newyear') && xmasSolving);
   const toastPaused = playing || !!events[0] || !manifest || !progress;
   const onToastShown = useCallback((items: ToastItem[]) => {
     // まとめた EVENT CLEAR!!（ボトル・選んでいる科目それぞれ）は全部のトロフィーを既読に
@@ -1659,7 +1659,10 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
         <Suspense fallback={<div className={rootClass()}><div className="tr-center"><div className="tr-spinner" /></div></div>}>
           <NewyearFlow
             me={me}
+            onSolving={setXmasSolving}
+            onReport={report}
             onBack={() => {
+              setXmasSolving(false);
               if (subject) loadSeasonEvent(subject);
               setView({ kind: 'tree' });
             }}

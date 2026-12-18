@@ -1,0 +1,60 @@
+/* お正月の挑戦の前（M02）と結果（M04）。ボードの控え board_1218/M02_brief・M04_result の形をそのまま（.nyp の中だけ） */
+.nyp { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: linear-gradient(180deg, #0B2A4C 0%, #06142C 40%, #040B1A 100%); color: #EAF6FF; font-family: 'DotGothic16', 'Hiragino Sans', sans-serif; }
+.nyp-in { position: relative; width: 100%; max-width: 480px; height: 100%; margin: 0 auto; }
+.nyp-sky { position: absolute; left: -40px; right: -40px; top: -40px; height: 260px; pointer-events: none; }
+.nyp-head { position: absolute; left: 14px; right: 16px; top: 14px; display: flex; align-items: center; gap: 10px; }
+.nyp-body { position: absolute; left: 0; right: 0; top: 66px; bottom: 94px; overflow: auto; padding: 4px 18px 16px 14px; display: flex; flex-direction: column; gap: 12px; }
+.nyp-foot { position: absolute; left: 0; right: 0; bottom: 0; }
+.nyp-icon { width: 44px; height: 44px; flex: none; padding: 2px; box-sizing: border-box; background: #3D74B8; display: block; border: 0; margin: 0; cursor: pointer; }
+.nyp-icon > span { width: 100%; height: 100%; background: #071630; display: flex; align-items: center; justify-content: center; }
+.nyp-cta { width: 100%; height: 52px; border: 0; margin: 0; color: #02101E; font-size: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-family: 'DotGothic16', 'Hiragino Sans', sans-serif; }
+.nyp-cta:disabled { opacity: .5; cursor: default; }
+.nyp-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; border: 0; border-top: 1px solid rgba(234, 246, 255, .08); background: transparent; color: #EAF6FF; padding: 0; text-align: left; }
+.nyp .px { clip-path: polygon(8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px), 0 8px, 4px 8px, 4px 4px, 8px 4px); }
+.nyp .px2 { clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 2px 4px, 2px 2px, 4px 2px); }
+.nyp .pxtop { clip-path: polygon(12px 0, calc(100% - 12px) 0, calc(100% - 12px) 4px, calc(100% - 8px) 4px, calc(100% - 8px) 8px, calc(100% - 4px) 8px, calc(100% - 4px) 12px, 100% 12px, 100% 100%, 0 100%, 0 12px, 4px 12px, 4px 8px, 8px 8px, 8px 4px, 12px 4px); }
+.nyp .arc { font-family: 'Press Start 2P', monospace; }
+.nyp .dot { font-family: 'DotGothic16', 'Hiragino Sans', sans-serif; }
+.nyp .chrome { -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(2px 2px 0 #02101E); }
+.nyp .scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, .22) 0 1px, rgba(0, 0, 0, 0) 1px 3px); }
+.nyp .box { padding: 2px; background: #3D74B8; }
+.nyp .box > div { position: relative; background: rgba(3, 10, 28, .92); overflow: hidden; }
+.nyp .pix { image-rendering: pixelated; }
+.nyp .ph { display: inline-block; }
+
+/* M04 の動き（transform と opacity と clip-path だけ・止まっても最後の形） */
+@keyframes nyp-drawIn { from { clip-path: inset(0 100% 0 0); transform: translateX(-16px); } to { clip-path: inset(-30px -30px -30px -30px); transform: none; } }
+@keyframes nyp-stamp { 0% { transform: scale(2.6); opacity: 0; } 30% { opacity: 1; } 60% { transform: scale(.9); } 100% { transform: none; opacity: 1; } }
+@keyframes nyp-drop { 0% { transform: translateY(-60px) scale(.5); opacity: 0; } 30% { transform: translateY(0) scale(1.4, .8); opacity: 1; } 50% { transform: translateY(-6px) scale(.95, 1.05); } 70%, 100% { transform: none; opacity: 1; } }
+@keyframes nyp-bloom { 0% { transform: scale(0); opacity: 0; } 40% { transform: scale(1.8); opacity: 1; } 100% { transform: none; } }
+@keyframes nyp-ring { 0% { opacity: 1; transform: scale(.2); } 100% { opacity: 0; transform: scale(2.6); } }
+@keyframes nyp-spark { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes nyp-walk { 0% { transform: translateX(140px); } 20% { transform: translate(112px, -3px); } 40% { transform: translate(84px, 0); } 60% { transform: translate(56px, -3px); } 80% { transform: translate(28px, 0); } 100% { transform: none; } }
+@keyframes nyp-bob { 0% { transform: translateY(0); } 50% { transform: translateY(-3px); } 100% { transform: translateY(0); } }
+@keyframes nyp-sink { 0% { transform: translateY(-40px) rotate(0); } 35% { transform: translateY(0) rotate(0); } 55% { transform: rotate(-26deg); } 75% { transform: rotate(-8deg); } 100% { transform: rotate(-14deg); } }
+@keyframes nyp-fadeStep { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nyp-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes nyp-bub { 0% { transform: translateY(0) scale(.5); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(-70px) scale(1); opacity: 0; } }
+.nyp .r-in { animation: nyp-drawIn .3s steps(8) .05s backwards; }
+.nyp .r-in2 { animation: nyp-drawIn .3s steps(8) .45s backwards; }
+.nyp .r-in3 { animation: nyp-drawIn .3s steps(8) .6s backwards; }
+.nyp .r-pct { animation: nyp-stamp .4s steps(6) .75s backwards; }
+.nyp .r-drop { animation: nyp-drop .6s steps(8) .9s backwards; }
+.nyp .r-glow { animation: nyp-bloom .5s steps(5) 1.2s backwards; }
+.nyp .r-ring { opacity: 0; animation: nyp-ring .6s steps(6) 1.2s both; }
+.nyp .r-spark { animation: nyp-spark .4s steps(1) 1.3s 6 both; }
+.nyp .r-walk { animation: nyp-walk .6s steps(6) 1s backwards; }
+.nyp .r-bob { animation: nyp-bob .4s steps(2) 1.7s 4; }
+.nyp .r-sink { transform: rotate(-14deg); animation: nyp-sink 1s steps(10) .9s backwards; }
+.nyp .r-txt { animation: nyp-fadeStep .2s steps(2) 1.1s backwards; }
+.nyp .r-bar { transform-origin: left; animation: nyp-grow .4s steps(4) 1.5s backwards; }
+.nyp .r-bub { opacity: 0; animation: nyp-bub 1.2s steps(8) both; }
+@media (prefers-reduced-motion: reduce) {
+  .nyp .r-in, .nyp .r-in2, .nyp .r-in3, .nyp .r-pct, .nyp .r-drop, .nyp .r-glow, .nyp .r-ring, .nyp .r-spark, .nyp .r-walk, .nyp .r-bob, .nyp .r-sink, .nyp .r-txt, .nyp .r-bar, .nyp .r-bub { animation: none; }
+  .nyp .r-ring, .nyp .r-bub { opacity: 0; }
+}
+/* 間違えた問題・チェックした問題（ResultScreen の WrongList）を M04 の箱の色に */
+.nyp .tr-wrong, .nyp .tr-card { background: rgba(3, 10, 28, .92); color: #EAF6FF; }
+/* 「問題を見る」のプレビューの置き場（XmasResult の xm-shotlayer と同じ）*/
+.nyp-shot.tr-root { display: contents; }
+.nyp-shot > .tr-overlay { position: fixed; z-index: 200; }
