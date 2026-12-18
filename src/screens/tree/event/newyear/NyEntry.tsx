@@ -72,15 +72,16 @@ export function NyChoose({ view, now, onClose, onTeam, onAuto }: { view: NyTeamV
         </button>
       </div>
       <div className="ny-bottom">
-        {pick === 'team' && <button type="button" className="ny-cta" onClick={onTeam}>チームで申請へ</button>}
-        {pick === 'auto' && <button type="button" className="ny-cta" onClick={onAuto}>おまかせで参加へ</button>}
+        {view.can === 'apply' && pick === 'team' && <button type="button" className="ny-cta" onClick={onTeam}>チームで申請へ</button>}
+        {view.can === 'apply' && pick === 'auto' && <button type="button" className="ny-cta" onClick={onAuto}>おまかせで参加へ</button>}
       </div>
     </div>
   );
 }
 
 /* ── P01 ── */
-const ST: Record<NyCheck, [string, string]> = { ok: ['✓', '#3DF29A'], none: ['見つからない', '#FF8A9C'], taken: ['ほかのチーム', '#FFB86B'], grade: ['高3・既卒のみ', '#FFB86B'], dup: ['重複', '#FF8A9C'], self: ['代表と同じ', '#FF8A9C'] };
+type St = NyCheck | 'err';
+const ST: Record<St, [string, string]> = { err: ['確かめられない', '#FF8A9C'], ok: ['✓', '#3DF29A'], none: ['見つからない', '#FF8A9C'], taken: ['ほかのチーム', '#FFB86B'], grade: ['高3・既卒のみ', '#FFB86B'], dup: ['重複', '#FF8A9C'], self: ['代表と同じ', '#FF8A9C'] };
 const ERR: Record<string, string> = {
   NAME_TAKEN: 'このチーム名はほかのチームが使っています',
   BAD_NAME: 'このチーム名は使えません',
@@ -99,7 +100,7 @@ export function NyApply({ view, now, myName, onClose, onDone }: { view: NyTeamVi
   const lockedN = applied ? others.length : 0;
   const [name, setName] = useState(team?.name ?? '');
   const [mem, setMem] = useState<string[]>(() => [0, 1, 2, 3, 4].map((i) => (i < lockedN ? others[i] : '')));
-  const [chk, setChk] = useState<Record<string, NyCheck>>({});
+  const [chk, setChk] = useState<Record<string, St>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const timers = useRef<Record<number, number>>({});
@@ -109,12 +110,13 @@ export function NyApply({ view, now, myName, onClose, onDone }: { view: NyTeamVi
     setMem((a) => a.map((x, j) => (j === i ? v : x)));
     const t = v.trim();
     window.clearTimeout(timers.current[i]);
-    if (!t || chk[t]) return;
+    if (!t || (chk[t] && chk[t] !== 'err')) return;
     timers.current[i] = window.setTimeout(() => {
-      nyCheckNick(t).then((r) => setChk((c) => ({ ...c, [t]: r.st }))).catch(() => {});
+      // 確かめられなかった（通信）→ 「確かめられない」。入れ直すともう一度確かめる
+      nyCheckNick(t).then((r) => setChk((c) => ({ ...c, [t]: r.st }))).catch(() => setChk((c) => ({ ...c, [t]: 'err' })));
     }, 400);
   };
-  const stOf = (v: string, i: number): NyCheck | '' => {
+  const stOf = (v: string, i: number): St | '' => {
     const t = v.trim();
     if (!t) return '';
     if (i < lockedN) return 'ok';
@@ -125,7 +127,7 @@ export function NyApply({ view, now, myName, onClose, onDone }: { view: NyTeamVi
   const filled = mem.filter((m) => m.trim()).length;
   const bad = sts.filter((k) => k && k !== 'ok').length;
   const pending = mem.some((m, i) => m.trim() && !sts[i]);
-  const ok = !!name.trim() && bad === 0 && !pending && (lockedN === 0 || filled > lockedN);
+  const ok = !!name.trim() && bad === 0 && !pending && (!applied || filled > lockedN);
 
   const send = async () => {
     if (!ok || busy) return;
@@ -145,6 +147,7 @@ export function NyApply({ view, now, myName, onClose, onDone }: { view: NyTeamVi
           if (t) setChk((c) => ({ ...c, [t]: d.st as NyCheck }));
         } else setMsg(ERR[e.code] ?? '送れませんでした。もう一度お試しください');
       } else setMsg('送れませんでした。もう一度お試しください');
+      if (applied) onDone();   // ほかの子が同時に足した・6 人になった → 取り直す
     } finally {
       setBusy(false);
     }
@@ -253,7 +256,7 @@ export function NyApply({ view, now, myName, onClose, onDone }: { view: NyTeamVi
       </div>
       <div className="ny-bottom">
         {msg && <span className="ny-msg">{msg}</span>}
-        {ok ? (
+        {ok && (applied || view.can === 'apply') ? (
           <button type="button" className="ny-cta" onClick={send} disabled={busy}>
             {lockedN ? 'メンバーを足す' : `申請する（${filled + 1} 人）`}
           </button>
@@ -267,7 +270,7 @@ export function NyApply({ view, now, myName, onClose, onDone }: { view: NyTeamVi
 
 /* ── P02 ── */
 export function NyJoin({ view, onClose, onDone, onTeam }: { view: NyTeamView; onClose: () => void; onDone: () => void; onTeam: () => void }) {
-  const after = view.phase !== 'apply';
+  const after = view.phase === 'closed' || view.phase === 'draft' || view.phase === 'play';
   const waiting = view.me?.how === 'wait';
   const mySlot = view.me?.slot ?? null;
   const joined = waiting || mySlot != null;
@@ -350,7 +353,7 @@ export function NyJoin({ view, onClose, onDone, onTeam }: { view: NyTeamView; on
       <div className="ny-bottom">
         {msg && <span className="ny-msg">{msg}</span>}
         {!joined ? (
-          <button type="button" className="ny-cta" onClick={join} disabled={busy}>参加する（チームはおまかせ）</button>
+          view.can ? <button type="button" className="ny-cta" onClick={join} disabled={busy}>参加する（チームはおまかせ）</button> : null
         ) : (
           <button type="button" className="ny-cta2" onClick={after && my ? onTeam : onClose}>{after && my ? 'チームの子を見る' : '閉じる'}</button>
         )}
