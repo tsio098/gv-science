@@ -276,9 +276,10 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   const HALO_TEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.22, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
   const imgCache = new Map();
+  let vortexTex = null;   // 渦の絵は 1 枚を使い回す（取り直しのたびに作らない）
   const loadImg = (name) => { let p = imgCache.get(name); if (!p) { p = new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = asset + 'board/' + name + '.png'; }); imgCache.set(name, p); } return p; };
   let beams = [], bosses = [];
-  const freeGroup = (g) => g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== LAMB) [].concat(o.material).forEach((m) => m.dispose()); });
+  const freeGroup = (g) => g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== LAMB) [].concat(o.material).forEach((m) => m.dispose()); });
 
   // ボス: M11 と同じ形 = Codex の渦を漏斗に貼って回す＋ボスのドット絵を縁から厚くした立体。海は渦の所だけくり抜く
   function makeBoss(c, hole) {
@@ -294,7 +295,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     const spray = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ color: '#FFFFFF' }), 22); spray.frustumCulled = false; g.add(spray);
     const SP = Array.from({ length: 22 }, (_, i) => ({ a: i / 22 * Math.PI * 2, ph: (i * 0.37) % 1, s: 0.8 + (i % 3) * 0.35 }));
     const alive = () => bosses.includes(B0);
-    loadImg('vortex64').then((im) => { if (!alive()) return; const tex = new T.Texture(im); tex.magFilter = tex.minFilter = T.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true; funMat.map = tex; funMat.color.set('#FFFFFF'); funMat.needsUpdate = true; }).catch(() => {});
+    loadImg('vortex64').then((im) => { if (!alive()) return; if (!vortexTex) { vortexTex = new T.Texture(im); vortexTex.magFilter = vortexTex.minFilter = T.NearestFilter; vortexTex.generateMipmaps = false; vortexTex.needsUpdate = true; } funMat.map = vortexTex; funMat.color.set('#FFFFFF'); funMat.needsUpdate = true; }).catch(() => {});
     loadImg(BOSS_IMG[c.boss]).then((im) => {
       if (!alive()) return;
       const W = 48, BS = 0.98, cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(im, 0, 0, W, W);
@@ -441,7 +442,8 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   function update(data) {
     if (!list.length) parseMap(data.map);
     M = data.slot; dayNow = data.day; iso = new Set(data.isolated);
-    const mk = new Map(data.marks.map((m) => [m.cell, m.kind]));
+    const mk = new Map();   // 建物を決める印は 要塞化・砦化 だけ（同じマスにほかの印があっても消さない・両方なら要塞）
+    for (const m of data.marks) if (m.kind === 'fort' || (m.kind === 'toride' && !mk.has(m.cell))) mk.set(m.cell, m.kind);
     for (const c of list) {
       const s = data.cells.slice(c.i * 6, c.i * 6 + 6), open = c.day <= Math.min(dayNow, 12);
       c.vis = !open ? 0 : s === '??????' ? 1 : 2;
@@ -449,7 +451,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     }
     if (M != null) for (const c of list) {
       if (c.vis !== 2 || c.own === M || c.kind === 'rock' || c.kind === 'hq' || isFort(c)) continue;
-      if (c.kind === 'boss') c.ch = DIRS.every((_, k) => { const n = nb(c, k); return !n || n.kind === 'rock' || n.own === M; }) ? 1 : 0;
+      if (c.kind === 'boss') c.ch = DIRS.every((_, k) => { const n = nb(c, k); return n && n.own === M && (n.kind === '' || n.kind === 'hq'); }) ? 1 : 0;   // Proxy の holds() と同じ（隣 6 つが自軍の海か本陣）
       else c.ch = nbrs(c, (n) => n.own === M && n.kind !== 'boss').length ? 1 : 0;   // 自軍のマスか本陣の隣（孤立したマスの隣でもよい）
     }
     OWN_D.fill(0);
@@ -570,16 +572,17 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   }
   // ---------- 操作（ドラッグ = 動かす・✥ で回すに切り替え／2 本指 = つまんで拡大・ひねって回す・そろえて動かす／右ドラッグ・Shift = 回す）
   const clampCam = () => { cam.el = Math.max(22, Math.min(88, cam.el)); cam.d = Math.max(220, Math.min(1800, cam.d)); cam.tx = Math.max(-900, Math.min(900, cam.tx)); cam.tz = Math.max(-900, Math.min(900, cam.tz)); };
-  let tw = 0; const fly = (to) => { const from = { ...cam }, s = performance.now(); cancelAnimationFrame(tw);
+  let tw = 0, tt = 0; const stopFly = () => { cancelAnimationFrame(tw); clearTimeout(tt); };
+  const fly = (to) => { const from = { ...cam }, s = performance.now(); stopFly();
     // 止まった WebView でも時間で最後の位置になる（§13-3）
     const step = (n) => { const f = Math.min(1, (n - s) / 320), e = 1 - Math.pow(1 - f, 3); for (const k in to) cam[k] = from[k] + (to[k] - from[k]) * e; clampCam(); if (f < 1) tw = requestAnimationFrame(step); }; tw = requestAnimationFrame(step);
-    setTimeout(() => { if (performance.now() - s >= 340) { Object.assign(cam, to); clampCam(); } }, 360); };
+    tt = setTimeout(() => { Object.assign(cam, to); clampCam(); }, 360); };
   const ptr = new Map(); let pinch = null, btn = 0, dragMode = 'pan', down = null;
   const el = renderer.domElement;
   el.addEventListener('contextmenu', (e) => e.preventDefault());
   const pinchOf = () => { const [p1, p2] = [...ptr.values()]; return { d: Math.hypot(p1[0] - p2[0], p1[1] - p2[1]), ang: Math.atan2(p2[1] - p1[1], p2[0] - p1[0]), mx: (p1[0] + p2[0]) / 2, my: (p1[1] + p2[1]) / 2 }; };
   const panBy = (dx, dy) => { const a = cam.az * Math.PI / 180, k = cam.d / 900; cam.tx -= (Math.cos(a) * dx - Math.sin(a) * dy * 1.2) * k; cam.tz -= (-Math.sin(a) * dx - Math.cos(a) * dy * 1.2) * k; };
-  el.addEventListener('pointerdown', (e) => { cancelAnimationFrame(tw); try { el.setPointerCapture(e.pointerId); } catch (er) { /* 古い WebView */ } ptr.set(e.pointerId, [e.clientX, e.clientY]); btn = e.button; down = ptr.size === 1 ? [e.clientX, e.clientY, performance.now()] : null; pinch = ptr.size === 2 ? pinchOf() : null; });
+  el.addEventListener('pointerdown', (e) => { stopFly(); try { el.setPointerCapture(e.pointerId); } catch (er) { /* 古い WebView */ } ptr.set(e.pointerId, [e.clientX, e.clientY]); btn = e.button; down = ptr.size === 1 ? [e.clientX, e.clientY, performance.now()] : null; pinch = ptr.size === 2 ? pinchOf() : null; });
   el.addEventListener('pointermove', (e) => { if (!ptr.has(e.pointerId)) return; const [px, py] = ptr.get(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
     if (ptr.size === 1) { const dx = e.clientX - px, dy = e.clientY - py;
       if (dragMode === 'rotate' || btn === 2 || e.shiftKey) { cam.az += dx * 0.35; cam.el += dy * 0.25; } else panBy(dx, dy); }
@@ -605,6 +608,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     me: () => { const k = KOMA.find((x) => x.me); if (k) fly({ tx: k.g.position.x, tz: k.g.position.z, d: Math.min(cam.d, 420) }); },
     rl: () => fly({ az: cam.az - 60 }), rr: () => fly({ az: cam.az + 60 }), tl: () => fly({ el: cam.el > 70 ? 30 : cam.el > 40 ? 82 : 48 }), zi: () => fly({ d: cam.d * 0.78 }), zo: () => fly({ d: cam.d / 0.78 }),
     dg: () => { dragMode = dragMode === 'pan' ? 'rotate' : 'pan'; return dragMode; },
-    dispose: () => { alive = false; cancelAnimationFrame(raf); cancelAnimationFrame(tw); ro.disconnect(); clearFx(); freeGroup(scene); try { rt && rt.dispose(); renderer.dispose(); } catch (er) { /* もう消えている */ } if (el.parentNode) el.parentNode.removeChild(el); },
+    dispose: () => { alive = false; bosses = []; cancelAnimationFrame(raf); stopFly(); ro.disconnect(); clearFx(); freeGroup(scene); freeGroup(ov); freeGroup(pScene);
+      [ownTex, HALO_TEX, vortexTex, ...TEXC.values()].forEach((t) => t && t.dispose()); [LAMB, chevM].forEach((m) => m.dispose()); [chevGeo, fillGeo, colGeo, ringGeo].forEach((g) => g.dispose()); try { rt && rt.dispose(); renderer.dispose(); } catch (er) { /* もう消えている */ } if (el.parentNode) el.parentNode.removeChild(el); },
   };
 }
