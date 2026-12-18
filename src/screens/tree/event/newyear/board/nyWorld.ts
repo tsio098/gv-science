@@ -554,11 +554,15 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       m.position.set(x, 26, z); m.scale.set(19, 7.6, 1); ovDyn.add(m); });
     // コマ（同じマスに 4 人まではずらして置く）
     const at = new Map();
+    // 本陣のコマの置き場 = 船着き場の角 6 つの手前（半径 15）。旗（左奥 150° あたり）の所は 120° にずらす。前（+z の階段側）から順に
+    const HQ_SPOT = [90, 30, 330, 270, 210, 120].map((d) => [Math.cos(d * Math.PI / 180) * 15, Math.sin(d * Math.PI / 180) * 15]);
     KOMA = data.koma.map((k, n) => {
       const c = list[k.cell]; if (!c) return null;
       const j = at.get(k.cell) || 0; at.set(k.cell, j + 1);
-      const [x, z] = W3(c.q, c.r), base = c.kind === 'hq' ? [0, 6.5, 0] : c.mk === 'fort' ? [-7, 9, -8] : c.mk === 'toride' ? [6, 7.6, -6] : [0, 0, 0], off = [[0, 0], [10, 5], [-10, 5], [0, -11]][j % 4];
-      const g = komaMesh(k); g.position.set(x + base[0] + off[0], base[1], z + base[2] + off[1]); g.rotation.y = Math.atan2(-g.position.x, -g.position.z); dyn.add(g);
+      const [x, z] = W3(c.q, c.r), g = komaMesh(k);
+      if (c.kind === 'hq') { const [ox, oz] = HQ_SPOT[j % 6]; g.position.set(x + ox, 6.5, z + oz); g.scale.setScalar(0.6); }   // 本陣は建物に埋まらないよう小さく縁に（12-18 先生）
+      else { const base = c.mk === 'fort' ? [-7, 9, -8] : c.mk === 'toride' ? [6, 7.6, -6] : [0, 0, 0], off = [[0, 0], [10, 5], [-10, 5], [0, -11]][j % 4]; g.position.set(x + base[0] + off[0], base[1], z + base[2] + off[1]); }
+      g.rotation.y = Math.atan2(-g.position.x, -g.position.z); dyn.add(g);
       return { ...k, g, ph: n * 1.3 };
     }).filter(Boolean);
     // 選んでいたマスはそのまま（中身は新しく）
