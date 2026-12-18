@@ -498,7 +498,9 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
         // 1 回の攻撃を防御 2 枠で受けると def は 1 件（n = 2）→ 防御の枠を n 個まとめて動かす（表裏は 1 つしか記録にない）
         const gs: number[] = [];
         const nDef = Number(e.n) || 0;   // 0 = この攻撃は防御していない（ダイオウイカの 2 本目など）→ 防御のコインは回さない
-        for (let i = 0; i < mine.length && gs.length < nDef; i++) if (mine[i] === 'guard' && !used.has(i)) gs.push(i);
+        // n = 防御の枠の数＋避型の 1 枚（Proxy battle.js の n）。shortcut: 引き波・def2 の +1 は記録に無いので枠が 1 つ多く回ることがある（演出だけ）
+        const kata = v.me.st.kata, nSlot = Array.isArray(kata) && kata.includes('避') && nDef > 1 ? nDef - 1 : nDef;
+        for (let i = 0; i < mine.length && gs.length < nSlot; i++) if (mine[i] === 'guard' && !used.has(i)) gs.push(i);
         if (!gs.length && nDef > 0 && mine.includes('guard')) gs.push(mine.indexOf('guard'));   // 避型などで 1 枠に 2 枚のとき
         gs.forEach((i) => used.add(i));
         if (gs.length) {
