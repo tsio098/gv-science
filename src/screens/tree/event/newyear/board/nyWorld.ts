@@ -218,7 +218,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
    * 本陣にいるコマの置き場（本陣の中心からのずれ）。型ごとに建物だけを原点に作り、上から見た 1 単位の格子に塗る（台より上の三角形＋船着き場の旗）。
    * 船着き場の中の格子点から、「建物までの距離」と「もう置いたコマまでの距離の半分」の小さい方がいちばん大きい所を 1 人ずつ選ぶ（建物の中はほかに場所が無いときだけ）
    */
-  const ROOM = new Map(), SPOTS = new Map(), KR = 7.6 * 0.4;   // KR = いちばん小さいコマの台の半径（0.4 倍）＝船着き場からはみ出さない範囲
+  const ROOM = new Map(), SPOTS = new Map(), KR = 7.6 * 0.5;   // KR = 0.5 倍のコマの台の半径＝この台が船着き場からはみ出さない範囲に置く（0.6 倍でも 1 弱しか出ない）
   function roomOf(st) {
     if (ROOM.has(st)) return ROOM.get(st);
     const bb = new B(); baseKeep(bb, new B(), st, 0, 0, 0);
@@ -238,7 +238,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     for (let gz = -20; gz <= 20; gz++) for (let gx = -18; gx <= 18; gx++) {
       if (Math.abs(gx) > lim || Math.abs(gx) * 0.5 + Math.abs(gz) * 0.866 > lim) continue;
       let cl = Infinity; for (const [ox, oz] of occL) cl = Math.min(cl, Math.hypot(gx - ox, gz - oz));
-      cand.push([gx, gz, cl]);
+      cand.push([gx, gz, cl - 0.5]);   // 格子が 1 単位なので建物までの距離は少し短めに見る
     }
     ROOM.set(st, cand); return cand;
   }
