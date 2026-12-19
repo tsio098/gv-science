@@ -99,6 +99,24 @@ export interface NyBoardView {
 }
 export const nyBoard = () => nyGet<NyBoardView>('board');
 
+/** 結果の画面（束 J4・Proxy src/newyear_result.js）。ready: false = 1/5 5:00 のあとトロフィーとチケットを渡し終えるまで */
+export interface NyResultMvp { name: string; slot: number | null; score: number; cap: number; duel: number; boss: number; kill: number; wear: string[] }
+export interface NyResultView {
+  ok: true;
+  ready: boolean;
+  map?: string;
+  /** 13 行（12/25 0:00・12/25〜1/5 の 5:00）。own = マスごとの持ち主（'-' = なし・'0'〜'9' = 枠）*/
+  days?: { day: number; own: string; counts: number[] }[];
+  /** 順位の順 */
+  teams?: { slot: number; name: string; color: number; cells: number; plays: number; score: number }[];
+  mvp?: NyResultMvp[];
+  wmvp?: NyResultMvp[];
+  me?: { slot: number; rank: number; score: number; days: number; cap: number; duel: number; boss: number; kill: number; tickets: { kind: 'otoshidama' | 'mini'; from: number; until: number; used: boolean }[] } | null;
+  demo?: boolean;
+}
+/** demo = 先生の見本（練習の盤面は終わりまで進まないので）*/
+export const nyResult = (demo = false) => nyGet<NyResultView>(demo ? 'result?demo=1' : 'result');
+
 /** 挑戦の前の画面（M02・POST /tree/newyear/play/brief）。初めて開いたときに科目と組が決まる */
 export interface NyBrief {
   ok: true;

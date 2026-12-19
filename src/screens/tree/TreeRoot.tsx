@@ -1700,6 +1700,10 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
               setView({ kind: 'tree' });
             }}
             onXmas={me.grade === '先生' ? () => setView({ kind: 'xmas' }) : undefined}
+            onTickets={() => {
+              loadTickets();
+              setView({ kind: 'tickets', back: { kind: 'newyear', n: Date.now() } });
+            }}
           />
         </Suspense>
       )}

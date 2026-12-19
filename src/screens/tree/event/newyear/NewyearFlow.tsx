@@ -28,6 +28,7 @@ import type { NyBossView } from './nyApi';
 import { NyBossBattle, NyBossEntry, NyBossResult } from './NyBoss';
 import { NyPartsScreen } from './NyPartsScreen';
 import { NyStory } from './NyStory';
+import { NyResult } from './NyResult';
 import '../../../../styles/tree-newyear.css';
 
 interface Props {
@@ -40,6 +41,8 @@ interface Props {
   onReport: (sessionId: string, qid: string, message: string, label: string, img: string | null) => Promise<'sent' | 'already' | 'error'>;
   /** items = 道具の一覧で開く（SUPPLY・CAPTURED のトースト）*/
   open?: 'items';
+  /** 結果の画面（J4）の「チケットを見る」*/
+  onTickets: () => void;
 }
 
 /** 挑戦（束 D）: 盤面のシート → M02 → 出題 → M10（占領・奪取のとき）→ M04 → 盤面 */
@@ -59,7 +62,7 @@ const DUEL_ACTS = new Set<NyBoardAct>(['duel', 'spar']);
 /** アイテム（束 F）: 盤面の「アイテム」→ M12 一覧 →（マスを選ぶもの）盤面で選ぶ M13 → 盤面 */
 type Items = { k: 'list' } | { k: 'pick'; id: NyItemId; n: number };
 
-type Screen = 'hub' | 'auto' | 'choose' | 'apply' | 'join' | 'draft' | 'teams' | 'teamsReal' | 'board';
+type Screen = 'hub' | 'auto' | 'choose' | 'apply' | 'join' | 'draft' | 'teams' | 'teamsReal' | 'board' | 'result';
 
 /** 生徒の画面（時期と状態から）*/
 function studentScreen(v: NyTeamView): Screen {
@@ -70,11 +73,12 @@ function studentScreen(v: NyTeamView): Screen {
     return 'choose';
   }
   if (v.phase === 'closed' || v.phase === 'draft') return inTeam ? 'draft' : 'join';
-  // 開催中・終わり = 盤面（束 C）
+  // 終わり = 結果の画面（束 J4）・開催中 = 盤面（束 C）
+  if (v.phase === 'end' && inTeam) return 'result';
   return inTeam ? 'board' : 'join';
 }
 
-export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open }: Props) {
+export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onTickets }: Props) {
   const staff = me.grade === '先生';
   const now = useEvNow();
   const [view, setView] = useState<NyTeamView | null>(null);
@@ -174,6 +178,8 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open }: P
       {sc === 'join' && <NyJoin view={view} onClose={back} onDone={reload} onTeam={() => setScreen('apply')} />}
       {sc === 'draft' && <NyDraft view={view} now={now} onClose={back} onDone={reload} />}
       {sc === 'teams' && <NyStaffTeams real={false} now={now} onClose={back} />}
+      {/* 先生は見本（練習の盤面は終わりまで進まない）*/}
+      {sc === 'result' && <NyResult demo={staff} onBack={back} onTickets={onTickets} />}
       {sc === 'teamsReal' && <NyStaffTeams real now={now} onClose={back} />}
       {sc === 'board' && !play && news && news.length > 0 && view.me?.slot != null && (
         <NyDuelResult

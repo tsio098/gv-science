@@ -58,3 +58,25 @@
 /* 「問題を見る」のプレビューの置き場（XmasResult の xm-shotlayer と同じ）*/
 .nyp-shot.tr-root { display: contents; }
 .nyp-shot > .tr-overlay { position: fixed; z-index: 200; }
+
+/* J4 結果の画面（ボード ⑫ J4_ny_result の形・NyResult.tsx）*/
+.nyp .nyr-bass { width: 76px; height: 70px; flex: none; background: #123A66; overflow: hidden; position: relative; display: block; }
+.nyp .nyr-bass .run { position: absolute; left: 0; top: -14px; width: 608px; height: 70px; animation: nyr-bass8 1.28s steps(8, end) infinite; }
+.nyp .nyr-bass img { position: absolute; left: 0; top: 0; width: 608px; height: 70px; max-width: none; image-rendering: pixelated; }
+@keyframes nyr-bass8 { from { transform: translateX(0); } to { transform: translateX(-608px); } }
+.nyp .hx { transition: fill .36s steps(3); }
+.nyp .seg { transition: width .36s steps(3); }
+.nyp .nyr-rng { width: 100%; height: 44px; margin: 0; accent-color: #55BDCE; background: transparent; }
+.nyp .nyr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.nyp .nyr-tk { width: 100%; height: 48px; border: 0; margin: 0; background: #FFD86B; color: #1A0E00; font-size: 14px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+@keyframes nyr-bloom { 0% { transform: scale(0); opacity: 0; } 40% { transform: scale(1.6); opacity: 1; } 100% { transform: none; } }
+@keyframes nyr-flash { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; } }
+.nyp .j-in { animation: nyp-drawIn .3s steps(8) .05s backwards; }
+.nyp .j-in2 { animation: nyp-drawIn .3s steps(8) .3s backwards; }
+.nyp .j-pct { animation: nyp-stamp .4s steps(6) .5s backwards; }
+.nyp .j-glow { animation: nyr-bloom .5s steps(5) .7s backwards; }
+.nyp .j-flash { opacity: 0; animation: nyr-flash .5s steps(2) both; }
+@media (prefers-reduced-motion: reduce) {
+  .nyp .nyr-bass .run, .nyp .j-in, .nyp .j-in2, .nyp .j-pct, .nyp .j-glow, .nyp .j-flash { animation: none; }
+  .nyp .hx, .nyp .seg { transition: none; }
+}

@@ -62,11 +62,11 @@ function trialOf(t: string) {
   const label = (got: number) => (k === 'plays' ? `挑戦 ${got} / ${n} 回` : k === 'rei' ? `補強の成功 ${got} / ${n} 回` : k === 'sum' ? `正解 合計 ${got} / ${n} 問` : `正解 ${got} / 10`);
   return { k, n, cells, label };
 }
-const WEAR: Record<string, string> = {
+export const WEAR: Record<string, string> = {
   雷雲の頭巾: 'raikumo', 富士の雪冠: 'fuji', 初日の鉢巻: 'hachi', 空読みの目: 'sora', 雷の欠片: 'kakera', 嵐の帆柱: 'hobashira',
   古い羅針盤: 'rashin', 黒旗の結び紐: 'musubi', 帆綱の輪: 'hozuna', 貝殻の輪: 'kaigara', 漂着板: 'plank', 割れた鉄兜: 'kabuto',
 };
-const partName = (skill: string) => NY_PART[skill]?.part ?? skill;
+export const partName = (skill: string) => NY_PART[skill]?.part ?? skill;
 const NUMS = ['一', '二', '三', '四', '五', '六'];
 const FLAG_C: Record<NyRoute, string> = { 紅: RED, 白: '#FFFFFF', 金: '#C9962E' };
 /** 日の並びの「???」（ボードどおり: 12/29・12/31・1/1・1/2・1/4）*/
