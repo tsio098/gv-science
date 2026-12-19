@@ -559,7 +559,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   /** 艦砲射撃の 7 マス（開いている海だけ中立に戻る）*/
   const rangeOf = (c) => [c, ...DIRS.map((_, k) => nb(c, k))].filter((n) => n && n.kind === '' && n.day <= Math.min(dayNow, 12));
   function paintB(rng) {
-    for (const c of list) { const o = ((c.r + OFF) * N + (c.q + OFF)) * 4; OWN_D[o + 2] = c.kind === 'rock' ? 1 : rng && rng.has(c) ? 3 : 0; }
+    for (const c of list) { const o = ((c.r + OFF) * N + (c.q + OFF)) * 4; OWN_D[o + 2] = c.kind === 'rock' ? 1 : rng && rng.has(c) ? 3 : MV.has(c.i) ? 2 : 0; }
     ownTex.needsUpdate = true;
   }
   function update(data) {
@@ -613,7 +613,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     for (const c of list) {
       if (c.vis !== 2 || c.kind) continue;
       const [x, z] = W3(c.q, c.r);
-      if (c.depot && c.own < 0) { const m = new T.Mesh(new T.CylinderGeometry(7, 9, 1, 6, 1, true).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#FFD84A', transparent: true, opacity: 0.32, side: T.DoubleSide, depthWrite: false, fog: false })); m.position.set(x, 0.6, z); m.scale.set(1, 46, 1); m.renderOrder = 4; m.castShadow = false; dyn.add(m); }
+      if (c.depot && c.own < 0) { const m = new T.Mesh(new T.CylinderGeometry(7, 9, 1, 6, 1, true).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#FFD84A', transparent: true, opacity: 0.32, side: T.DoubleSide, depthWrite: false, fog: false })); m.position.set(x, 0.6, z); m.scale.set(1, 14, 1); m.renderOrder = 4; m.castShadow = false; dyn.add(m); }
       if (SUPS.has(c.i) && M != null) { const m = new T.Mesh(new T.RingGeometry(9, 12, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: TEAM[M][0], fog: false })); m.position.set(x, 1.1, z); m.renderOrder = 4; dyn.add(m); }
     }
     if (gb.p.length) { const m = gb.mesh(new T.MeshBasicMaterial({ vertexColors: true })); m.castShadow = false; dyn.add(m); }
