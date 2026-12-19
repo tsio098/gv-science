@@ -384,7 +384,8 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   const loadImg = (name) => { let p = imgCache.get(name); if (!p) { p = new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = asset + 'board/' + name + '.png'; }); imgCache.set(name, p); } return p; };
   // 味方の支援マーク（ボード Q01 ④＝12-19 先生「輪 B＋矢印 B」・Codex の絵）: 盤面を作り直しても使い回す・絵が届くまでは出さない
   const supMat = (name, Mat) => { const m = new Mat({ transparent: true, alphaTest: 0.5, depthWrite: false, fog: false }); m.visible = false;
-    loadImg(name).then((im) => { const t = new T.Texture(im); t.magFilter = t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; m.map = t; m.visible = true; m.needsUpdate = true; }).catch(() => {}); return m; };
+    loadImg(name).then((im) => { if (!alive) return; const t = new T.Texture(im);   // alive は下の let（then は bootWorld が返った後に走る）
+      t.magFilter = t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; m.map = t; m.visible = true; m.needsUpdate = true; }).catch(() => {}); return m; };
   const SUP_M = [supMat('support_ring', T.MeshBasicMaterial), supMat('support_arrow', T.SpriteMaterial)];
   let beams = [], bosses = [];
   const freeGroup = (g) => g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== LAMB && !SUP_M.includes(o.material)) [].concat(o.material).forEach((m) => m.dispose()); });
