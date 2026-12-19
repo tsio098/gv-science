@@ -1194,3 +1194,12 @@ div.ev-node {
     animation: none;
   }
 }
+
+/* お正月のノード T01b の筆の字「海を制す」（4 字だけの部分集合・束 I）*/
+@font-face {
+  font-family: 'Yuji Boku';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/YujiBoku-umi.woff2') format('woff2');
+}

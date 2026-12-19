@@ -17,7 +17,9 @@
  */
 import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type RefObject } from 'react';
 import type { ArenaSeason, TreeHomeEvent } from '../lib/treeApi';
-import { EV_HAS_ART, EV_NAME, evColor, evMd, evMdHm } from '../screens/tree/event/evTheme';
+import { EV_HAS_ART, EV_NAME, evColor, evMd, evMdHm, nyHomeState } from '../screens/tree/event/evTheme';
+import { NyBrush, NySun } from '../screens/tree/event/NyMark';
+import { teamColor } from '../screens/tree/event/newyear/nyTeams';
 import { PxBottle } from '../screens/tree/event/BottleParts';
 import '../styles/tree-brand.css';
 
@@ -59,6 +61,8 @@ export function treeBannerKind(
   const ev = home.event;
   // クリスマスは終わった後（closed）も 12/25 まで完成したツリー・抽選の結果を出す（出す期間は Proxy の showUntil）
   if (ev && ev.kind === 'xmas') return 'event';
+  // お正月: 12/26 0:00 から 1/8 0:00 まで（Proxy の nodeFrom・showUntil）・チームに入っている子だけ（入っていない子は Proxy が event を返さない）
+  if (ev && ev.kind === 'newyear' && ev.ny) return 'event';
   if (ev && BANNER_ART.has(ev.kind) && now < ev.end) return 'event';
   return home.abyssOpen ? 'abyss' : 'route';
 }
@@ -123,6 +127,9 @@ function useBannerScale(ref: RefObject<HTMLElement>) {
 export function TreeBanner({ kind, season, event, iconSkin, onOpen, buttonProps }: Props) {
   if (kind === 'event' && event && event.kind === 'xmas') {
     return <XmasBanner event={event} onOpen={onOpen} buttonProps={buttonProps} />;
+  }
+  if (kind === 'event' && event && event.kind === 'newyear' && event.ny) {
+    return <NewyearBanner event={event} onOpen={onOpen} buttonProps={buttonProps} />;
   }
   if (kind === 'event' && event && event.kind === 'bottle') {
     return <BottleBanner event={event} onOpen={onOpen} buttonProps={buttonProps} />;
@@ -363,6 +370,118 @@ function XmasBanner({ event, onOpen, buttonProps }: { event: TreeHomeEvent; onOp
           <span className="tb-xm-arc tb-xm-light">LIGHT</span>
         </span>
         <span className="tb-xm-info">{info}</span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * お正月「RULE THE WAVES」のバナー（ボード H01・358×119・12/26 0:00 から・束 I）。背景 banner_bg4a（Codex・夜明け前の海）に
+ * ロゴ H2 の小さな版（縞の太陽・筆の字「海を制す」・水平線・RULE THE / WAVES・紅白お年玉チャレンジ。青いプレートは抜く・12-18 12:10）、
+ * 右に枠なし・右そろえの 3 行:
+ *   play「DAY n」チーム・今日の残りの目盛り「あと n」／used「DAY n」チーム「次は 5:00 に補充」／boss（12/29 5:00〜）BOSS「ボス 6 体が出現」／
+ *   final（1/4 5:00〜）FINAL DAY「締め切り」「1/5 5:00」／end（1/5 5:00〜）RESULT「優勝 …」「… は n 位」
+ * Claude の仮: 目盛りの数は 1 日の回数（アイテムの分も・ボードは 5）
+ */
+function NewyearBanner({ event, onOpen, buttonProps }: { event: TreeHomeEvent; onOpen: () => void; buttonProps?: Props['buttonProps'] }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const scale = useBannerScale(ref) * (1200 / XM_W);
+  const ny = event.ny!;
+  const day = Math.max(1, ny.day);
+  const st = nyHomeState(event.phase, { day, left: ny.left });
+  const shade = 'drop-shadow(0 1px 0 #02050E) drop-shadow(0 0 3px #02050E)';
+  const chip = (label: string, bg: string, fg: string, dot = false) => (
+    <span className="tb-xm-chip" style={{ alignSelf: 'flex-end', background: bg, color: fg, display: 'flex', alignItems: 'center', gap: 6 }}>
+      {dot && <span style={{ width: 6, height: 6, background: '#FFFFFF' }} />}
+      <span className="tb-xm-arc" style={{ fontSize: 7 }}>{label}</span>
+    </span>
+  );
+  const team = ny.team != null && ny.slot != null && (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <span style={{ width: 10, height: 10, background: teamColor(ny.slot), boxShadow: `0 0 6px ${teamColor(ny.slot)}` }} />
+      <span className="tb-xm-dot" style={{ fontSize: 12 }}>{ny.team}</span>
+    </span>
+  );
+  const endAt = `${new Date(event.end + JST_MS).getUTCMonth() + 1}/${new Date(event.end + JST_MS).getUTCDate()} ${new Date(event.end + JST_MS).getUTCHours()}:${String(new Date(event.end + JST_MS).getUTCMinutes()).padStart(2, '0')}`;
+  const info =
+    st === 'end' ? (
+      <>
+        {chip('RESULT', '#FFD86B', '#1A0E00')}
+        {ny.winner != null && <span className="tb-xm-dot" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>優勝 <span style={{ color: '#FFD86B' }}>{ny.winner}</span></span>}
+        {ny.winner != null && ny.team != null && ny.rank != null && (
+          <span className="tb-xm-dot" style={{ fontSize: 11, whiteSpace: 'nowrap', color: '#BFF6FF' }}>{ny.team}は <span className="tb-xm-arc" style={{ display: 'inline', fontSize: 9 }}>{ny.rank}</span> 位</span>
+        )}
+      </>
+    ) : st === 'final' ? (
+      <>
+        {chip('FINAL DAY', '#FFD86B', '#1A0E00')}
+        <span className="tb-xm-dot" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>締め切り</span>
+        <span className="tb-xm-arc" style={{ fontSize: 10, color: '#FFD86B' }}>{endAt}</span>
+      </>
+    ) : st === 'boss' ? (
+      <>
+        {chip('BOSS', '#E8323C', '#FFFFFF', true)}
+        <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <img src={`${BRAND}ev/newyear/boss_unknown.png`} alt="" width={24} height={24} style={{ display: 'block', imageRendering: 'pixelated' }} />
+          <span className="tb-xm-dot" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>ボス 6 体が出現</span>
+        </span>
+      </>
+    ) : (
+      <>
+        {chip(`DAY ${day}`, 'rgba(0,229,255,.18)', '#BFF6FF')}
+        {team}
+        {st === 'used' ? (
+          <span className="tb-xm-dot" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>次は <span className="tb-xm-arc" style={{ display: 'inline', fontSize: 9, color: '#00E5FF' }}>5:00</span> に補充</span>
+        ) : ny.left != null && (
+          <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <span style={{ display: 'flex', gap: 3 }}>
+              {Array.from({ length: ny.total ?? 0 }, (_, i) => <span key={i} style={{ width: 10, height: 10, background: i < ny.left! ? '#00E5FF' : 'rgba(232,238,255,.18)' }} />)}
+            </span>
+            <span className="tb-xm-dot" style={{ fontSize: 11, whiteSpace: 'nowrap', color: '#BFF6FF' }}>あと {ny.left}</span>
+          </span>
+        )}
+      </>
+    );
+  const aria = `RULE THE WAVES ${
+    st === 'end' ? `結果${ny.winner ? `（優勝 ${ny.winner}${ny.rank != null && ny.team ? `・${ny.team}は ${ny.rank} 位` : ''}）` : ''}`
+      : st === 'final' ? `最終日（締め切り ${endAt}）`
+      : st === 'boss' ? 'ボス 6 体が出現'
+      : `DAY ${day}${ny.team ? `・${ny.team}` : ''}${st === 'used' ? '・次は 5:00 に補充' : ny.left != null ? `・今日あと ${ny.left} 回` : ''}`
+  }。ANCHOR TREE をひらく`;
+  return (
+    <button ref={ref} type="button" className="tb-banner is-ev is-ev-newyear" aria-label={aria} onClick={onOpen} {...buttonProps}>
+      <span className="tb-xm" aria-hidden="true" style={{ transform: `scale(${scale})`, visibility: scale > 0 ? undefined : 'hidden', background: '#050B1C' }}>
+        <img className="tb-xm-bg" src={`${BRAND}ev/newyear/banner-bg.png`} alt="" draggable={false} style={{ objectFit: 'cover' }} />
+        <NySun size={46} left={83} top={5} />
+        <NyBrush gl={2} style={{ left: 12, width: 188, top: 18, fontSize: 29, lineHeight: '32px', letterSpacing: '.06em' }} />
+        <span style={{ position: 'absolute', left: 24, width: 164, top: 52, height: 1, background: 'linear-gradient(90deg,transparent,#00E5FF 15%,#9FF6FF 50%,#00E5FF 85%,transparent)' }} />
+        <span style={{ position: 'absolute', left: 92, top: 53, width: 28, height: 12, background: 'repeating-linear-gradient(180deg,rgba(232,50,60,.6) 0 1px,transparent 1px 3px)', WebkitMaskImage: 'linear-gradient(180deg,#000,transparent)', maskImage: 'linear-gradient(180deg,#000,transparent)' }} />
+        <span style={{ position: 'absolute', left: 31, top: 58, width: 150, height: 47 }}>
+          <span style={{ position: 'absolute', left: 0, right: 0, top: 4, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 5, filter: shade }}>
+            <span style={{ width: 12, height: 1, background: '#FFD86B' }} />
+            <span className="tb-xm-arc" style={{ fontSize: 5, letterSpacing: '.6em', marginRight: '-.6em', color: '#FFF3C4' }}>RULE THE</span>
+            <span style={{ width: 12, height: 1, background: '#FFD86B' }} />
+          </span>
+          <span
+            className="tb-xm-arc"
+            style={{
+              position: 'absolute', left: 0, right: 0, top: 12, textAlign: 'center', fontSize: 15, lineHeight: '15px', letterSpacing: '.06em',
+              color: 'transparent', WebkitBackgroundClip: 'text', backgroundClip: 'text',
+              backgroundImage: 'linear-gradient(180deg,#FFF3C4 0%,#FFD86B 30%,#FF8A3C 62%,#E8323C 100%)',
+              WebkitMaskImage: 'linear-gradient(180deg,#000 0 56%,transparent 56% 62%,#000 62% 72%,transparent 72% 79%,#000 79% 86%,transparent 86% 93%,#000 93%)',
+              maskImage: 'linear-gradient(180deg,#000 0 56%,transparent 56% 62%,#000 62% 72%,transparent 72% 79%,#000 79% 86%,transparent 86% 93%,#000 93%)',
+              filter: 'drop-shadow(0 0 6px rgba(255,138,60,.55))',
+            }}
+          >
+            WAVES
+          </span>
+          <span style={{ position: 'absolute', left: 2, right: 2, bottom: 0, height: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, filter: shade }}>
+            <span style={{ display: 'flex' }}><span style={{ width: 5, height: 3, background: '#E8323C' }} /><span style={{ width: 5, height: 3, background: '#FFFFFF' }} /></span>
+            <span className="tb-xm-dot" style={{ fontSize: 9, lineHeight: '9px', letterSpacing: '.14em', color: '#E8EEFF' }}><span style={{ color: '#FF5068' }}>紅</span>白お年玉チャレンジ</span>
+            <span style={{ display: 'flex' }}><span style={{ width: 5, height: 3, background: '#E8323C' }} /><span style={{ width: 5, height: 3, background: '#FFFFFF' }} /></span>
+          </span>
+        </span>
+        <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 9, color: '#E8EEFF', filter: shade }}>{info}</span>
       </span>
     </button>
   );

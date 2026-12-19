@@ -707,6 +707,22 @@ export interface TreeHomeEvent {
   end: number;
   /** クリスマス: 塾のツリーの数・抽選（予告の間は無い・2026-12-03）*/
   xmas?: { count: number; full: number; lottery: { done: boolean; won: boolean } } | null;
+  /** お正月: バナー H01 の日・チーム・今日の残り回数／終わった後は順位（12/26 0:00 から・チームに入っている子だけ）*/
+  ny?: NyHome | null;
+}
+
+/**
+ * お正月のバナー H01・ノード T01b（Proxy nyHomeInfo）。day = 1〜12（13 = 終わった後）・slot / team = 自分のチーム（先生は無いことがある）・
+ * left / total = 今日の残り回数と 1 日の回数（アイテムの分も）・rank / winner = 1/5 5:00 の集計の後だけ
+ */
+export interface NyHome {
+  day: number;
+  slot: number | null;
+  team: string | null;
+  left?: number | null;
+  total?: number | null;
+  rank?: number | null;
+  winner?: string | null;
 }
 
 export const fetchArenaTickets = () => get<{ tickets: ArenaTicket[] }>('/tree/arena/tickets');
@@ -1075,7 +1091,7 @@ export interface SeasonEventState {
   /** goldPass = 金のおすそわけで選んだ科目（解き始めるまで・ノードに金のしるし・12-12 追加）*/
   xmas?: { todayLeft: Record<string, number>; goldPass?: string | null } | null;
   /** お正月のノード（mode = 'newyear'・?c=9）。practice = 先生用の練習の盤面 */
-  newyear?: { practice: boolean } | null;
+  newyear?: ({ practice: boolean } & Partial<NyHome>) | null;
 }
 
 /** 提出（/tree/session/submit）の event */

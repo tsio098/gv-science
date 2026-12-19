@@ -128,6 +128,20 @@ export const evLeftText = (endAt: number, now: number) => {
   const l = evLeft(endAt, now);
   return `あと ${l.v}${l.day ? ' 日' : ''}`;
 };
+/**
+ * お正月のバナー H01・ノード T01b の状態（束 I）: play = 挑戦が残っている / used = 今日の分を使い切った / boss = 近くのボス 6 体が出る 6 日目（12/29 5:00〜）/
+ * final = 最終日（12 日目・1/4 5:00〜1/5 5:00）/ end = 終わった後（1/5 5:00〜）
+ */
+export type NyHomeState = 'play' | 'used' | 'boss' | 'final' | 'end';
+export const NY_BOSS_DAY = 6;
+export const NY_FINAL_DAY = 12;
+export function nyHomeState(phase: string | undefined, ny: { day: number; left?: number | null }): NyHomeState {
+  if (phase === 'closed' || ny.day > NY_FINAL_DAY) return 'end';
+  if (ny.day === NY_FINAL_DAY) return 'final';
+  if (ny.day === NY_BOSS_DAY) return 'boss';
+  return ny.left === 0 ? 'used' : 'play';
+}
+
 /** いまの時刻（先生の ?evnow のときはその時刻のまま）を 15 秒ごとに取り直す。時:分の残り時間を進めるため */
 export function useEvNow() {
   const [now, setNow] = useState(evClock);

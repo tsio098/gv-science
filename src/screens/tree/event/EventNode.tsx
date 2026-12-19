@@ -6,12 +6,13 @@
  * Message in a Bottle（mode 'bottle'・ボード Nodes・2026-10-25）: 同じ場所に同じ大きさ。状態は SOON / NEW（0 pt）/ 未読の本数（オレンジ）/
  *   {pt}PT（下から 8 段で満ちる・100 pt で満タン）/ ???（シアン・50 pt で招待状が未開封）/ CLEAR ★。ノード名は BottleLogo・下に「{pt} pt · あと n 日」
  */
-import { useRef, useState } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import type { SeasonEventState } from '../../../lib/treeApi';
 import { reducedMotion } from '../trophy/sfx';
 import { xmasSfx } from './xmas/xmasSfx';
 import { nodeTap } from './xmas/xmasToastSeq';
-import { EV_ASSET, evColor, evLeftText, evMd, evPct, useEvNow } from './evTheme';
+import { EV_ASSET, evColor, evLeftText, evMd, evPct, nyHomeState, useEvNow } from './evTheme';
+import { NyBrush, NySun } from './NyMark';
 import { PxLock } from './EvParts';
 import { BottleLogo, PxBottle } from './BottleParts';
 import '../../../styles/tree-event.css';
@@ -70,7 +71,7 @@ export function EventNode({ state, subject, x, y, onOpen }: Props) {
   if (!st || !state.event) return null;
   if (isBottleEvent(state)) return <BottleNode state={state} st={st} x={x} y={y} onOpen={onOpen} />;
   if (isXmasEvent(state)) return <XmasNode state={state} st={st} subject={subject} x={x} y={y} onOpen={onOpen} />;
-  if (isNewyearEvent(state)) return <NewyearNode x={x} y={y} onOpen={onOpen} />;
+  if (isNewyearEvent(state)) return <NewyearNode state={state} x={x} y={y} onOpen={onOpen} />;
   const ev = state.event;
   const a = EV_ASSET(ev.kind);
   const c = evColor(ev.kind);
@@ -282,18 +283,75 @@ function XmasNode({ state, st, subject, x, y, onOpen }: Props & { st: EventNodeS
   );
 }
 
+/** T01b の六角の海（68×28・5 段 × 11・とがった頂点が上）。色のマスは見本のまま（ボスの日だけ紅のマスを 1 つ足す）*/
+const NY_HEX_FILL: Record<string, string> = { '2,3': 'rgba(79,139,255,.55)', '2,7': 'rgba(255,80,104,.45)', '3,4': 'rgba(79,139,255,.55)', '3,8': 'rgba(255,216,74,.4)' };
+const nyHexes = (boss: boolean) => {
+  const out: { pts: string; fill: string }[] = [];
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 11; c++) {
+      const x = (r % 2 ? -3.64 : -7.27) + 7.27 * c, y = 3 + 6.3 * r;
+      const p = [[3.64, -2.1], [3.64, 2.1], [0, 4.2], [-3.64, 2.1], [-3.64, -2.1], [0, -4.2]].map(([dx, dy]) => `${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`).join(' ');
+      out.push({ pts: p, fill: boss && r === 3 && c === 6 ? 'rgba(232,50,60,.75)' : NY_HEX_FILL[`${r},${c}`] ?? 'none' });
+    }
+  }
+  return out;
+};
+const NY_HEX = nyHexes(false), NY_HEX_BOSS = nyHexes(true);
+const NY_PX2 = 'polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 2px) calc(100% - 4px),calc(100% - 2px) calc(100% - 2px),calc(100% - 4px) calc(100% - 2px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 4px),0 calc(100% - 4px),0 4px,2px 4px,2px 2px,4px 2px)';
+
 /**
- * お正月のノード（ボード T01b の小さな版: 太陽・水平線・RULE THE WAVES）。
- * shortcut: T01b の作り込み（六角の海・海を制す・状態ごとの札）は束 I（12/26 0:00 の切り替え）で入れる。いまは先生用の入口
+ * お正月のノード（ボード T01b・ロゴ H2 の小さな版・72×72・12/26 0:00 から）:
+ *   play = シアンの縁と光・右上に六角の印・下の目盛りが今日の残り回数 / used = 縁と絵を暗く・目盛りは空（5:00 にまた点く）/
+ *   boss = 紅の縁と印・盤面に紅のマス・BOSS（12/29 5:00〜の 1 日）/ final = 金の縁・FINAL / end = 金の縁・太陽が金の満月形・下に冠・END
+ * Claude の仮: 目盛りの数は 1 日の回数（アイテムの分も）・boss / final の日も残りの回数を縁の色で点ける（ボードは空の目盛り）
  */
-function NewyearNode({ x, y, onOpen }: { x: number; y: number; onOpen: () => void }) {
+function NewyearNode({ state, x, y, onOpen }: { state: SeasonEventState; x: number; y: number; onOpen: () => void }) {
+  const ny = state.newyear;
+  const day = Math.max(1, ny?.day ?? 1);
+  const st = nyHomeState(state.event?.phase, { day, left: ny?.left });
+  const c = st === 'boss' ? '#E8323C' : st === 'final' || st === 'end' ? '#FFD86B' : st === 'used' ? 'rgba(0,229,255,.45)' : '#00E5FF';
+  const glow = st === 'boss' ? 'rgba(232,50,60,.65)' : st === 'end' ? 'rgba(255,216,107,.7)' : st === 'final' ? 'rgba(255,216,107,.55)' : st === 'used' ? 'rgba(0,229,255,.18)' : 'rgba(0,229,255,.55)';
+  const tag = st === 'boss' ? 'BOSS' : st === 'final' ? 'FINAL' : st === 'end' ? 'END' : `D${day}`;
+  const tagColor = st === 'boss' ? '#FF5068' : st === 'final' || st === 'end' ? '#FFD86B' : st === 'used' ? '#8A9AC8' : '#00E5FF';
+  const total = ny?.total ?? 0, left = st === 'used' ? 0 : ny?.left ?? 0;
+  const pip = st === 'boss' || st === 'final' ? c : '#00E5FF';
+  const badge = st === 'play' || st === 'boss';
+  const aria =
+    st === 'end' ? 'RULE THE WAVES（終了・結果）を開く'
+      : `RULE THE WAVES（${st === 'boss' ? 'ボスが出た日' : st === 'final' ? '最終日' : `DAY ${day}`}${ny?.left != null ? `・今日あと ${ny.left} 回` : ''}）を開く`;
+  const corner = (pos: CSSProperties, bw: string) => <span aria-hidden="true" style={{ position: 'absolute', width: 5, height: 5, borderColor: c, borderStyle: 'solid', borderWidth: bw, ...pos }} />;
   return (
-    <button type="button" className="ev-node nd is-newyear" aria-label="RULE THE WAVES を開く" style={{ left: x, top: y }} onClick={onOpen}>
-      <span style={{ display: 'block', width: 72, height: 72, boxSizing: 'border-box', padding: 2, background: '#00E5FF', boxShadow: '0 0 14px rgba(0,229,255,.55)' }}>
-        <span style={{ position: 'relative', display: 'block', width: '100%', height: '100%', overflow: 'hidden', background: 'linear-gradient(180deg,#0A1636 0%,#050B1C 55%,#02050E 100%)' }}>
-          <span aria-hidden="true" style={{ position: 'absolute', left: 17, top: 12, width: 34, height: 34, borderRadius: '50%', background: '#E8323C', boxShadow: '0 0 12px rgba(255,138,60,.5)' }} />
-          <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 36, bottom: 0, background: 'linear-gradient(180deg,#0B2A5A,#02050E)', borderTop: '1px solid #00E5FF' }} />
+    <button type="button" className="ev-node nd is-newyear" aria-label={aria} style={{ left: x, top: y }} onClick={onOpen}>
+      <span style={{ position: 'relative', display: 'block', width: 72, height: 72 }}>
+        <span style={{ display: 'block', width: 72, height: 72, boxSizing: 'border-box', padding: 2, background: c, boxShadow: `0 0 14px ${glow}`, clipPath: NY_PX2 }}>
+          <span style={{ position: 'relative', display: 'block', width: '100%', height: '100%', overflow: 'hidden', background: 'linear-gradient(180deg,#0A1636 0%,#050B1C 55%,#02050E 100%)', clipPath: NY_PX2 }}>
+            <span style={{ position: 'absolute', inset: 0, opacity: st === 'used' ? 0.55 : 1 }}>
+              <svg viewBox="0 0 68 28" width="68" height="28" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 41, WebkitMaskImage: 'linear-gradient(180deg,rgba(0,0,0,.35),#000)', maskImage: 'linear-gradient(180deg,rgba(0,0,0,.35),#000)' }}>
+                {(st === 'boss' ? NY_HEX_BOSS : NY_HEX).map((h) => <polygon key={h.pts} points={h.pts} fill={h.fill} stroke="rgba(0,229,255,.28)" strokeWidth=".6" />)}
+              </svg>
+              <NySun size={36} left={16} top={1} full={st === 'end'} />
+              <span aria-hidden="true" style={{ position: 'absolute', left: 6, right: 6, top: 40, height: 1, background: 'linear-gradient(90deg,transparent,#00E5FF 20%,#9FF6FF 50%,#00E5FF 80%,transparent)' }} />
+              <span aria-hidden="true" style={{ position: 'absolute', left: 26, top: 41, width: 16, height: 11, background: 'repeating-linear-gradient(180deg,rgba(232,50,60,.6) 0 1px,transparent 1px 3px)', WebkitMaskImage: 'linear-gradient(180deg,#000,transparent)', maskImage: 'linear-gradient(180deg,#000,transparent)' }} />
+              <NyBrush gl={1} style={{ left: 0, right: 0, top: 21, fontSize: 14, lineHeight: '16px' }} />
+            </span>
+            {corner({ left: 3, top: 3 }, '1px 0 0 1px')}
+            {corner({ right: 3, top: 3 }, '1px 1px 0 0')}
+            {corner({ left: 3, bottom: 3 }, '0 0 1px 1px')}
+            {corner({ right: 3, bottom: 3 }, '0 1px 1px 0')}
+            <span className="ev-arc" aria-hidden="true" style={{ position: 'absolute', left: 9, top: 8, fontSize: 4, letterSpacing: '.06em', color: tagColor, whiteSpace: 'nowrap' }}>{tag}</span>
+            {st === 'end' ? (
+              <svg viewBox="0 0 9 5" width="18" height="10" shapeRendering="crispEdges" aria-hidden="true" style={{ position: 'absolute', left: 25, bottom: 6 }}>
+                <path fill="#FFD86B" d="M0 0h1v1H0zM4 0h1v1H4zM8 0h1v1H8zM0 1h2v1H0zM3 1h3v1H3zM7 1h2v1H7zM0 2h9v3H0z" />
+                <path fill="#E8323C" d="M4 3h1v1H4z" />
+              </svg>
+            ) : total > 0 && (
+              <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 6, display: 'flex', justifyContent: 'center', gap: 2 }}>
+                {Array.from({ length: total }, (_, i) => <span key={i} style={{ width: 5, height: 3, background: i < left ? pip : 'rgba(232,238,255,.22)' }} />)}
+              </span>
+            )}
+          </span>
         </span>
+        {badge && <span aria-hidden="true" style={{ position: 'absolute', right: -5, top: -5, width: 12, height: 12, background: c, boxShadow: `0 0 8px ${c}`, clipPath: 'polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)' }} />}
       </span>
       <span role="img" aria-label="RULE THE WAVES" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, marginTop: 4 }}>
         <span className="ev-arc" style={{ fontSize: 5, lineHeight: 1, letterSpacing: '.6em', marginRight: '-.6em', color: '#FFF3C4', whiteSpace: 'nowrap' }}>RULE THE</span>
