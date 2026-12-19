@@ -93,7 +93,7 @@ function Head({ onBack }: { onBack: () => void }) {
 }
 
 /** 盤面の移り変わり（開くたびに 1 日目から 0.7 秒ずつ・動きを減らす設定なら最後の日）*/
-function Replay({ v }: { v: Required<Pick<NyResultView, 'map' | 'days' | 'teams'>> }) {
+function Replay({ v, cls }: { v: Required<Pick<NyResultView, 'map' | 'days' | 'teams'>>; cls: string }) {
   const G = useMemo(() => mapGeo(v.map), [v.map]);
   const N = v.days.length;
   const [i, setI] = useState(() => (reduce() ? N - 1 : 0));
@@ -126,7 +126,7 @@ function Replay({ v }: { v: Required<Pick<NyResultView, 'map' | 'days' | 'teams'
   const big = (t: string) => t === 'b' || t === 'c' || t === 'x';
   const tot = Math.max(1, d.counts.reduce((a, b) => a + (Number(b) || 0), 0));
   return (
-    <div className="j-in2 px box"><div className="px" style={{ padding: '12px 12px 10px' }}>
+    <div className={`${cls} px box`}><div className="px" style={{ padding: '12px 12px 10px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 2px' }}>
         <span className="dot" style={{ fontSize: 12, color: '#9FC3DA' }}>盤面の移り変わり</span>
         <span style={{ marginLeft: 'auto' }} className="dot">
@@ -170,19 +170,25 @@ export function NyResult({ demo = false, onBack, onTickets }: { demo?: boolean; 
   const [v, setV] = useState<NyResultView | null>(null);
   const [err, setErr] = useState(false);
   const [n, setN] = useState(0);
+  // 集計中（1/5 5:00 のあと渡し終えるまで）・読み込めなかったときは、返事が来てから 1 分あけて取り直す（遅い通信の返事を捨てない・Codex 12-19）
   useEffect(() => {
-    let alive = true;
-    nyResult(demo).then((r) => { if (alive) { setErr(false); setV(r); } }, () => { if (alive) setErr(true); });
-    return () => { alive = false; };
+    let alive = true, t = 0;
+    const again = () => { t = window.setTimeout(() => setN((x) => x + 1), 60_000); };
+    nyResult(demo).then(
+      (r) => { if (!alive) return; setErr(false); setV(r); if (!r.ready) again(); },
+      () => { if (!alive) return; setErr(true); again(); },
+    );
+    return () => { alive = false; window.clearTimeout(t); };
   }, [demo, n]);
-  // 集計中（1/5 5:00 のあと渡し終えるまで）・読み込めなかったときは 1 分ごとに取り直す
-  const waiting = !v || !v.ready;
-  useEffect(() => {
-    if (!waiting) return;
-    const id = window.setInterval(() => document.visibilityState === 'visible' && setN((x) => x + 1), 60_000);
-    return () => window.clearInterval(id);
-  }, [waiting]);
   const ready = !!(v && v.ready && v.map && v.days?.length && v.teams?.length);
+  // 入りの動きは 1.5 秒で外す（WebView で動きが止まっても最後の形に戻る・Codex 12-19）
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    const t = window.setTimeout(() => setSettled(true), 1500);
+    return () => window.clearTimeout(t);
+  }, [ready]);
+  const an = (c: string) => (settled ? '' : c);
   const win = ready ? v!.teams![0] : null;
   const tName = (slot: number | null) => (slot == null ? '' : v?.teams?.find((t) => t.slot === slot)?.name ?? '');
   const mvps = ready ? [...(v!.mvp ?? []).map((m) => ({ m, k: '全体の MVP' })), ...(v!.wmvp ?? []).map((m) => ({ m, k: '優勝チームの MVP' }))] : [];
@@ -200,25 +206,25 @@ export function NyResult({ demo = false, onBack, onTickets }: { demo?: boolean; 
           )}
           {ready && win && (
             <>
-              <div className="j-in" style={{ filter: 'drop-shadow(4px 4px 0 #02101E) drop-shadow(0 0 14px rgba(255,216,74,.35))' }}>
+              <div className={an('j-in')} style={{ filter: 'drop-shadow(4px 4px 0 #02101E) drop-shadow(0 0 14px rgba(255,216,74,.35))' }}>
                 <div className="px box" style={{ background: '#FFD86B' }}><div className="px" style={{ height: 150, boxSizing: 'border-box', padding: '14px 16px' }}>
                   <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 220 }}>
                     <span className="arc chrome" style={{ fontSize: 12, lineHeight: 1.4, backgroundImage: GOLD }}>FINAL RESULT</span>
                     <span className="dot" style={{ fontSize: 12, color: '#C4DDEC' }}>優勝</span>
-                    <span className="dot j-pct" style={{ fontSize: 30, lineHeight: 1.1, color: teamColor(win.slot), textShadow: '2px 2px 0 #02101E' }}>{win.name}</span>
+                    <span className={`dot ${an('j-pct')}`} style={{ fontSize: 30, lineHeight: 1.1, color: teamColor(win.slot), textShadow: '2px 2px 0 #02101E' }}>{win.name}</span>
                     <span className="dot" style={{ fontSize: 12, color: '#9FC3DA' }}>SCORE <span className="arc" style={{ fontSize: 10, color: '#EAF6FF' }}>{fmt(win.score)}</span></span>
                   </div>
                   <span aria-hidden="true" style={{ position: 'absolute', right: 14, top: 22, width: 96, height: 102 }}>
-                    <span className="j-glow" style={{ position: 'absolute', left: -14, top: -12, width: 124, height: 124, borderRadius: '50%', background: 'radial-gradient(circle,rgba(255,216,74,.55) 0,rgba(0,0,0,0) 66%)' }} />
+                    <span className={an('j-glow')} style={{ position: 'absolute', left: -14, top: -12, width: 124, height: 124, borderRadius: '50%', background: 'radial-gradient(circle,rgba(255,216,74,.55) 0,rgba(0,0,0,0) 66%)' }} />
                     <img className="pix" src={`${NY_ASSET}toast/cup.png`} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 96, height: 102 }} />
                   </span>
                   <div className="scan" style={{ opacity: 0.35 }} />
                 </div></div>
               </div>
 
-              <Replay v={{ map: v!.map!, days: v!.days!, teams: v!.teams! }} />
+              <Replay v={{ map: v!.map!, days: v!.days!, teams: v!.teams! }} cls={an('j-in2')} />
 
-              <div className="j-in2 px2 box"><div className="px2" style={{ padding: '11px 14px 6px' }}>
+              <div className={`${an('j-in2')} px2 box`}><div className="px2" style={{ padding: '11px 14px 6px' }}>
                 <div className="dot" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#9FC3DA' }}><span className="arc px2" style={{ fontSize: 7, lineHeight: 1, padding: '4px 5px', background: '#FFD86B', color: '#1A0E00' }}>RANKING</span>最終順位</div>
                 {v!.teams!.map((t, k) => {
                   const mine = me?.slot === t.slot;

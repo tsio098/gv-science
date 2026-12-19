@@ -89,7 +89,8 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   const [play, setPlay] = useState<Play | null>(null);
   const [reported, setReported] = useState<Record<string, 'sent' | 'already'>>({});
   const [duel, setDuel] = useState<Duel | null>(null);
-  const [news, setNews] = useState<NyDuelNews[] | null>(null);
+  // 翌朝の知らせ。取ったときの phase と一緒に持つ（1/5 5:00 で end に変わったら、同じ描画から取り直し待ちにする・Codex 12-19）
+  const [newsOf, setNewsOf] = useState<{ p: string | undefined; list: NyDuelNews[] } | null>(null);
   const [items, setItems] = useState<Items | null>(open === 'items' ? { k: 'list' } : null);   // SUPPLY・CAPTURED のトーストから = 道具の一覧で開く
   const [boss, setBoss] = useState<{ k: 'entry'; cell: number } | { k: 'battle' | 'result'; view: NyBossView } | null>(null);
   const [parts, setParts] = useState(false);
@@ -100,6 +101,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
     onSolving?.(play?.k === 'play' || boss?.k === 'battle' || duel?.k === 'battle');
   }, [play?.k, boss?.k, duel?.k, onSolving]);
   const shown = useRef(false);
+  const [loaded, setLoaded] = useState(0);   // 取り直しが終わった回数（成功でも失敗でも）
   const load = useCallback(() => {
     // 一度出したあとの取り直しの失敗は、いまの画面のまま（ドラフト中の 30 秒ごと）
     nyTeam()
@@ -108,7 +110,8 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
         setErr(false);
         setView(v);
       })
-      .catch(() => !shown.current && setErr(true));
+      .catch(() => !shown.current && setErr(true))
+      .finally(() => setLoaded((x) => x + 1));
     if (staff) nyTeam(true, true).then(setReal).catch(() => setReal(null));
   }, [staff]);
   useEffect(() => {
@@ -127,16 +130,81 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
       document.removeEventListener('visibilitychange', vis);
     };
   }, [drafting]);
-  // 翌朝の知らせ（I09）: 盤面を開いたとき 1 回だけ取る（見終わったら seen）
-  const onBoardNow = !!view && (screen === 'board' || (screen === 'auto' && studentScreen(view) === 'board'));
+  // 1/5 5:00 を盤面で迎えたら取り直す（phase が end になり結果の画面へ）。end が返るまで、返事が来てから 30 秒あけて繰り返す（Codex 12-19）
+  const endAt = view ? Date.parse(view.times.end) : NaN;
+  const crossed = view?.phase === 'play' && now >= endAt;
+  const crossTries = useRef(0);
+  useEffect(() => {
+    if (!crossed) { crossTries.current = 0; return; }
+    const t = window.setTimeout(() => setN((x) => x + 1), crossTries.current++ === 0 ? 0 : 30_000);
+    return () => window.clearTimeout(t);
+  }, [crossed, loaded]);
+  // 挑戦・一騎打ち・ボス戦・パーツ・航海記の途中は結果の画面に切り替えない（盤面に戻ってから）。道具の一覧は終わったら開かない（通知から開いても結果の画面へ）
+  const busy = !!(play || duel || boss || parts || story || (items && view?.phase !== 'end'));
+  const autoSc = view ? studentScreen(view) : null;
+  // 翌朝の知らせ（I09）: 盤面か結果の画面を開いたとき 1 回だけ取る（最終日の分は結果の画面の前に出る・見終わったら seen）
+  const onBoardNow = !!view && (screen === 'board' || (screen === 'auto' && (autoSc === 'board' || autoSc === 'result')));
+  const phase = view?.phase;
+  const phaseNow = useRef(phase);
+  phaseNow.current = phase;
+  const news = newsOf && newsOf.p === phase ? newsOf.list : null;
+  const newsFull = useRef(false);   // 5 件まで返る → 5 件そろっていたら見終えたあと取り直す（最終日の分を取りこぼさない）
+  const seenQ = useRef<Promise<unknown>[]>([]);
+  const inflight = useRef(new Set<Promise<unknown>>());   // まだ終わっていない seen の書き込み（phase をまたいでも持つ）
+  const closed = useRef(new Set<string>());   // この画面で閉じた知らせ（seen の書き込みより先に取り直しが来ても出さない）
+  const [newsTry, setNewsTry] = useState(0);   // 取り直しのきっかけ（news が null のままでも effect を回す）
+  const closing = useRef<object | null>(null);   // 5 件目の seen を待っている間は閉じるを受けない（待ちごとの札）
   useEffect(() => {
     if (!onBoardNow || news) return;
-    nyDuelNews().then((r) => setNews(r.news)).catch(() => setNews([]));
-  }, [onBoardNow, news]);
+    let alive = true;   // 取っている間に phase が変わったら古い返事は捨てる
+    const p = phase, pend = [...inflight.current];   // 取る前の書き込み待ち（返事の前に書き終わっても数える）
+    // 新しく取った分から待ち行列と札を新しくする（phase をまたいで前の seen を持ち越さない）
+    const fresh = (all: NyDuelNews[]) => {
+      const list = all.filter((x) => !closed.current.has(x.id));
+      seenQ.current = [];
+      closing.current = null;
+      newsFull.current = all.length >= 5;
+      // 5 件とも閉じた分（seen の書き込み待ち）なら、書き終えてから 1 回だけ取り直す（待ちが無ければ取り直さない＝繰り返さない）
+      if (!list.length && newsFull.current && pend.length) {
+        const tok = {};
+        closing.current = tok;
+        Promise.allSettled(pend).then(() => { if (closing.current === tok) { closing.current = null; if (phaseNow.current === p) { setNewsOf(null); setNewsTry((x) => x + 1); } } });
+        return;
+      }
+      setNewsOf({ p, list });
+    };
+    nyDuelNews().then((r) => { if (alive) fresh(r.news); }).catch(() => { if (alive) fresh([]); });
+    return () => { alive = false; };
+  }, [onBoardNow, news, phase, newsTry]);
   const closeNews = () => {
-    if (!news?.length) return;
-    nyDuelSeen([news[0].id]).catch(() => {});   // 1 件ずつ（途中で閉じても見た分は出ない）
-    setNews(news.slice(1));
+    if (!news?.length || closing.current) return;
+    // 1 件ずつ（途中で閉じても見た分は出ない）。5 件の最後は、それまでの seen を全部書き終えてから取り直す（書けなければ取り直さない）
+    const p = phase;
+    closed.current.add(news[0].id);
+    const w = nyDuelSeen([news[0].id]);
+    inflight.current.add(w);
+    const off = () => { inflight.current.delete(w); };
+    w.then(off, off);
+    seenQ.current.push(w);
+    if (news.length === 1) {
+      const q = seenQ.current;
+      seenQ.current = [];
+      if (newsFull.current) {
+        const tok = {};
+        closing.current = tok;
+        // 待っている間に phase が変わったら、もう取り直しが始まっているので何もしない（札が替わっていれば触らない）
+        const done = (ok: boolean) => {
+          if (closing.current !== tok) return;
+          closing.current = null;
+          if (phaseNow.current !== p) return;
+          if (ok) setNewsOf(null);
+          else { newsFull.current = false; setNewsOf({ p, list: [] }); }
+        };
+        Promise.all(q).then(() => done(true), () => done(false));
+        return;
+      }
+    }
+    setNewsOf({ p, list: news.slice(1) });
   };
   const teamName = (slot: number) => view?.teams.find((t) => t.slot === slot)?.name ?? '';
   const resume = (id: string) => nyDuelGet(id).then((g) => g.foe && setDuel({ k: g.done ? 'result' : 'battle', view: g, foe: g.foe })).catch(() => {});
@@ -164,7 +232,9 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
       </div>
     );
 
-  const sc = screen === 'auto' ? studentScreen(view) : screen;
+  const auto = screen === 'auto' ? studentScreen(view) : screen;
+  const sc = auto === 'result' && screen === 'auto' && busy ? 'board' : auto;
+  const resultNews = sc === 'result' && screen === 'auto';   // 生徒は翌朝の知らせを見終えてから結果の画面
   const go = (g: NyStaffGo) => {
     if (g === 'xmas') onXmas?.();
     else if (g === 'entry') setScreen(studentScreen(view));
@@ -179,9 +249,10 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
       {sc === 'draft' && <NyDraft view={view} now={now} onClose={back} onDone={reload} />}
       {sc === 'teams' && <NyStaffTeams real={false} now={now} onClose={back} />}
       {/* 先生は見本（練習の盤面は終わりまで進まない）*/}
-      {sc === 'result' && <NyResult demo={staff} onBack={back} onTickets={onTickets} />}
+      {sc === 'result' && (!resultNews || news?.length === 0) && <NyResult demo={staff} onBack={back} onTickets={onTickets} />}
+      {resultNews && !news && <div className="tr-center"><div className="tr-spinner" /></div>}
       {sc === 'teamsReal' && <NyStaffTeams real now={now} onClose={back} />}
-      {sc === 'board' && !play && news && news.length > 0 && view.me?.slot != null && (
+      {(sc === 'board' || resultNews) && !play && !duel && !boss && !parts && !story && news && news.length > 0 && view.me?.slot != null && (
         <NyDuelResult
           kind={newsKind(news[0])}
           who={`${newsDate(news[0].at)} · ${news[0].name}（${teamName(news[0].slot)}）`}
@@ -192,6 +263,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
           now={now}
           teamName={teamName}
           onBoard={closeNews}
+          toResult={resultNews && news.length === 1 && !newsFull.current}
         />
       )}
       {sc === 'board' && !play && duel?.k === 'list' && (

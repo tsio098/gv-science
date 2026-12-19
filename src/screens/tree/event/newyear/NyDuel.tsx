@@ -796,7 +796,9 @@ function ResultHex({ map, mySlot }: { map: NonNullable<NyDuelInfo['map']>; mySlo
     </svg>
   );
 }
-export function NyDuelResult({ kind, who, mySlot, foeSlot, foeName, info, next, sparLeft, mvp, now, teamName, onBoard, onMore }: {
+export function NyDuelResult({ kind, who, mySlot, foeSlot, foeName, info, next, sparLeft, mvp, now, teamName, onBoard, onMore, toResult }: {
+  /** 閉じると結果の画面（終わったあとの最後の知らせ）*/
+  toResult?: boolean;
   kind: RKind;
   /** 上の段（相手の名前とチーム・知らせは日付つき）*/
   who: string;
@@ -851,7 +853,7 @@ export function NyDuelResult({ kind, who, mySlot, foeSlot, foeName, info, next, 
             <span className="arc" style={{ fontSize: 9, lineHeight: '16px' }}>RULE THE WAVES</span>
             <span className="dot" style={{ fontSize: 13, lineHeight: '16px', color: '#9FC3DA' }}>{B.crumb}</span>
           </span>
-          <button type="button" className="nyp-icon px2" aria-label="盤面へ戻る" onClick={onBoard}>
+          <button type="button" className="nyp-icon px2" aria-label={toResult ? '結果へ進む' : '盤面へ戻る'} onClick={onBoard}>
             <span className="px2"><svg viewBox="0 0 7 7" width="14" height="14" aria-hidden="true"><path shapeRendering="crispEdges" d="M0 0h1v1H0zM6 0h1v1H6zM1 1h1v1H1zM5 1h1v1H5zM2 2h1v1H2zM4 2h1v1H4zM3 3h1v1H3zM2 4h1v1H2zM4 4h1v1H4zM1 5h1v1H1zM5 5h1v1H5zM0 6h1v1H0zM6 6h1v1H6z" fill="#EAF6FF" /></svg></span>
           </button>
         </div>
@@ -884,7 +886,7 @@ export function NyDuelResult({ kind, who, mySlot, foeSlot, foeName, info, next, 
         <div className="nyp-foot">
           <div className="pxtop" style={{ padding: '2px 2px 0', background: '#3D74B8' }}>
             <div className="pxtop" style={{ padding: '16px 16px calc(26px + env(safe-area-inset-bottom, 0px))', background: '#06142C', display: 'flex', gap: 8 }}>
-              <button type="button" className="nyp-cta px2 dot" style={{ flex: 1, background: B.btnBg }} onClick={onBoard}>盤面へ</button>
+              <button type="button" className="nyp-cta px2 dot" style={{ flex: 1, background: B.btnBg }} onClick={onBoard}>{toResult ? '結果へ' : '盤面へ'}</button>
               {B.sec && onMore && (
                 <button type="button" className="px2" onClick={onMore} style={{ flex: 'none', height: 52, padding: 2, boxSizing: 'border-box', background: '#3D74B8', border: 0, cursor: 'pointer' }}>
                   <span className="px2 dot" style={{ height: '100%', boxSizing: 'border-box', padding: '0 16px', background: '#071630', color: '#EAF6FF', fontSize: 13, display: 'flex', alignItems: 'center' }}>{B.sec}</span>
