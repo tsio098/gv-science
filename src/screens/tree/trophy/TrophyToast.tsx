@@ -10,6 +10,7 @@ import { toastNameSize, toastWidth, type ToastItem, type ToastKind } from './toa
 import { EventToastCard } from './EventToast';
 import { BottleToastCard } from './BottleToast';
 import { XmasToastCard } from './XmasToast';
+import { NyToastCard } from './NyToast';
 import { isBottleToast } from './toastQueue';
 
 const ROUTE_BG = 'linear-gradient(180deg,#0C4250,#062530)';
@@ -58,6 +59,9 @@ const NOTE_LOOK: Record<Exclude<ToastKind, 'trophy'>, Look> = {
   // クリスマス（2026-12-05〜）: 絵は XmasToast.tsx。ここは下にのぞく次の通知の色だけ
   xmasTrophy: { c: '#FFD86B', d: '#040B1A', rgb: '255,216,107', chrome: CHROME.G, bg: 'linear-gradient(180deg,#0B2A4C,#040B1A)', subc: '#C4DDEC' },
   xmasNote: { c: '#9FE6F2', d: '#040B1A', rgb: '159,230,242', chrome: CHROME.G, bg: 'linear-gradient(180deg,#0B2A4C,#040B1A)', subc: '#C4DDEC' },
+  // お正月（札は NyToast.tsx・ここの色は使わない）
+  nyTrophy: { c: '#FFD86B', d: '#02050E', rgb: '255,216,107', chrome: CHROME.G, bg: 'linear-gradient(180deg,#12244F,#050B1C)', subc: '#C9D6F5' },
+  nyNote: { c: '#00E5FF', d: '#02050E', rgb: '0,229,255', chrome: CHROME.G, bg: 'linear-gradient(180deg,#12244F,#050B1C)', subc: '#C9D6F5' },
   xmasReport: { c: '#9FE6F2', d: '#040B1A', rgb: '159,230,242', chrome: CHROME.G, bg: 'linear-gradient(180deg,#0B2A4C,#040B1A)', subc: '#C4DDEC' },
   // 先生からの警告のお知らせ（2026-12-12・ボード X01）: 赤の札・赤のクローム・オーナメント（WarnOrnament）
   warn: { c: '#FF3B53', d: '#5A0A1C', rgb: '255,59,83', chrome: CHROME.F, bg: 'linear-gradient(180deg,#4A0A16,#16040A)', subc: '#FFB0BC' },
@@ -429,6 +433,8 @@ export function ToastLayer({
     >
       {isBottleToast(item) ? (
         <BottleToastCard key={item.key} item={item} wide={wide} out={out} onTap={onTap} />
+      ) : item.kind === 'nyTrophy' || item.kind === 'nyNote' ? (
+        <NyToastCard key={item.key} item={item} more={more} peek={!!peek} wide={wide} out={out} onTap={onTap} />
       ) : item.kind === 'xmasTrophy' || item.kind === 'xmasNote' || item.kind === 'xmasReport' ? (
         <XmasToastCard key={item.key} item={item} more={more} wide={wide} out={out} onTap={onTap} />
       ) : item.kind === 'evClear' || item.kind === 'evTicket' ? (

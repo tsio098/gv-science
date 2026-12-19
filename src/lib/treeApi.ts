@@ -760,7 +760,7 @@ export const redeemTreeTicket = (kind: TreeTicketKind, id: string, sig: string) 
   kind === 'grand' ? redeemArenaTicket(id, sig) : post<{ ok: boolean; usedAt: number }>('/tree/ticket/use', { kind, id, sig });
 export const redeemArenaTicket = (id: string, sig: string) => post<{ ok: boolean; usedAt: number }>('/tree/arena/ticket/use', { id, sig });
 // 先生の ?evnow のときはその日付でボトルの通知を出す（11/1 より前に NEW BOTTLE! / ??? を確かめる・2026-10-25）
-export const fetchTreeEvents = () => get<{ events: TreeEvent[]; bottle?: BottleNotice; xmas?: XmasNotices }>(`/tree/events?${C2}${evQ()}`);
+export const fetchTreeEvents = () => get<{ events: TreeEvent[]; bottle?: BottleNotice; xmas?: XmasNotices; ny?: NyNotices | null }>(`/tree/events?${C2}${evQ()}`);
 export const markTreeEventsSeen = (keys: string[]) => post<{ ok: boolean }>('/tree/events/seen', { keys });
 // 先生の ?evnow のときはその日付でイベントのバナーを出す（Proxy は先生だけ now= を使う・2026-10-23）
 export const fetchTreeHome = (subject: string) =>
@@ -1726,6 +1726,25 @@ export type XmasNoticeItem =
   | { key: string; type: 'ggift'; id: string; from: XmasWho | null }
   /** 5 日ごとの AI レポートが届いた（F01 の REPORT・12-05 追加）*/
   | { key: string; type: 'report'; period: number; label: string };
+/** お正月の左上のトーストにする出来事（GET /tree/events の ny・Proxy src/newyear_notice.js）。team = 自分のチーム */
+export type NyNoticeTeam = { slot: number; name: string };
+export type NyNoticeItem =
+  | { key: string; type: 'entry'; until: number }
+  | { key: string; type: 'team'; how: 'assigned'; team: NyNoticeTeam; size: number; lv: number | null }
+  | { key: string; type: 'team'; how: 'added'; team: NyNoticeTeam; lead: string }
+  | { key: string; type: 'draft' | 'start'; team: NyNoticeTeam; until: number }
+  /** also = DAY と一緒に既読にするキー（朝の集計より前に奪われた分）*/
+  | { key: string; type: 'day'; day: number; team: NyNoticeTeam; rank: number; count: number; plus: number; minus: number; also?: string[] }
+  | { key: string; type: 'duel'; foe: { name: string; team: string }; lost: boolean; took: number }
+  /** one = 1 マスだけのとき（取った子・守りの点 ×10 で表示）*/
+  | { key: string; type: 'taken'; team: NyNoticeTeam; n: number; by: { slot: number; team: string; n: number }[]; one?: { team: string; slot: number; name: string; before: number | null; after: number | null } }
+  | { key: string; type: 'boss6' }
+  | { key: string; type: 'bossdown'; boss: number; took: boolean; by: string; me: boolean }
+  | { key: string; type: 'supply'; items: string[]; held: number }
+  | { key: string; type: 'captured'; items: string[] };
+export interface NyNotices {
+  items: NyNoticeItem[];
+}
 export interface XmasNotices {
   items: XmasNoticeItem[];
 }

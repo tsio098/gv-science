@@ -129,3 +129,18 @@ test('先生用の節目の見本（demo: キー・seenKey なし）も本物と
   assert.equal(toastMs(demo), toastMs(real));
   assert.notEqual(toastMs(demo), 4500);
 });
+
+test('お正月: 出す前に件数が増えた札・DAY が既読にする TAKEN は、待っている古い札を外す', () => {
+  const ny = (key, seenKeys = [key]) => ({ key, kind: 'nyNote', head: 'TAKEN', main: 'x', ny: { look: 'taken', seenKeys } });
+  const q = [ny('ny_taken:0-3'), ny('ny_taken:1-2'), ny('ny_supply:2')];
+  const a = mergeToasts(q, [ny('ny_taken:0-5'), ny('ny_supply:4')]);
+  assert.deepEqual(a.map((t) => t.key), ['ny_taken:1-2', 'ny_taken:0-5', 'ny_supply:4']);
+  // DAY の also（朝より前の 4 件）は 3 件の TAKEN を含む・5 件の TAKEN は残す
+  const b = mergeToasts([ny('ny_taken:0-3'), ny('ny_taken:0-6')], [ny('ny_day:5', ['ny_day:5', 'ny_taken:0-4'])]);
+  assert.deepEqual(b.map((t) => t.key), ['ny_taken:0-6', 'ny_day:5']);
+  // 同じ数（朝までの 4 件・そのあと増えていない）も DAY だけ・逆の順（6 件が先・4 件が後）でも 6 件だけ・出した札（shown）は外す理由にしない
+  assert.deepEqual(mergeToasts([ny('ny_taken:0-4')], [ny('ny_day:5', ['ny_day:5', 'ny_taken:0-4'])]).map((t) => t.key), ['ny_day:5']);
+  assert.deepEqual(mergeToasts([ny('ny_taken:0-6')], [ny('ny_taken:0-4')]).map((t) => t.key), ['ny_taken:0-6']);
+  assert.deepEqual(mergeToasts([], [ny('ny_taken:0-4'), ny('ny_taken:0-6')]).map((t) => t.key), ['ny_taken:0-6']);
+  assert.deepEqual(mergeToasts([ny('ny_taken:0-4')], [ny('ny_taken:0-6')], new Set(['ny_taken:0-6'])).map((t) => t.key), ['ny_taken:0-4']);
+});

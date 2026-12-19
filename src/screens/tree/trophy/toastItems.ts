@@ -1,7 +1,10 @@
 /**
  * API の応答 → 通知（ToastItem）。文言はボード「通知のバリエーション」（実装手順_トロフィー §5.4・§5.5）。
  */
-import type { ArenaSeason, Level30Got, Level50Got, QType, SubmitResult, TreeManifest, TreeNotice, TreeProgress, TreeStage, TrophyGet, TrophyItem, TrophyNear, XmasNoticeItem } from '../../../lib/treeApi';
+import type { ArenaSeason, Level30Got, Level50Got, QType, SubmitResult, TreeManifest, TreeNotice, TreeProgress, TreeStage, TrophyGet, TrophyItem, TrophyNear, XmasNoticeItem, NyNoticeItem } from '../../../lib/treeApi';
+import { NY_BOSS_NAMES, BOSS_IMG } from '../event/newyear/board/nyWorld';
+import { nyItem, nyItemImg } from '../event/newyear/nyItemText';
+import type { NyItemId } from '../event/newyear/nyApi';
 import { FIELD_TEST, gradeLabel } from '../../../lib/treeApi';
 import { MASTER_AT, fmtScore } from '../treeTheme';
 import type { ToastItem } from './toastQueue';
@@ -40,6 +43,8 @@ export function eventTicketToast(g: { subject: string; eventId: string; usableFr
 export function trophyToast(t: TrophyGet, subjectName: string, stage: TreeStage = 'front'): ToastItem {
   // クリスマスのトロフィー（EVENT・SECRET・FIRST・OOPS）は 1 つずつ R02 の札（EVENT CLEAR!! にまとめない）
   if (t.eventKind === 'xmas') return xmasTrophyToast(t);
+  // お正月のトロフィー（ボード R02 の EVENT・SECRET・FIRST・OOPS）
+  if (t.eventKind === 'newyear') return nyTrophyToast(t);
   // EVENT トロフィーは TROPHY GET! を出さず EVENT CLEAR!! の 1 件にまとめる（2026-10-20）
   // 札の絵柄はトロフィーの eventKind（2026-10-22 修正: 'halloween' 固定で、次のイベントの通知もハロウィンの札になっていた）
   if (t.grade === 'E' || t.event) return eventClearToast(t, subjectName);
@@ -252,7 +257,7 @@ export const BOTTLE_FRAG_ID = 'ev_bottle_frag';
 
 /** ボトルの EVENT CLEAR!! が科目ごとに並んでいたら 1 件にまとめる（提出の結果・pending）。100 pt と欠片の隠しトロフィーは別々にまとめる（id ごと）*/
 export function mergeBottleClear(items: ToastItem[], subjectName: (s: string) => string): ToastItem[] {
-  let out = items;
+  let out = nyMergeTrophies(items);
   const ids = [...new Set(items.filter((t) => t.kind === 'bottleClear' && t.trophy).map((t) => t.trophy!.id))];
   for (const id of ids) {
     const clears = out.filter((t) => t.kind === 'bottleClear' && t.trophy && t.trophy.id === id);
@@ -376,3 +381,100 @@ const xmasMd = (ms: number) => {
   const d = new Date(ms + 9 * 3600_000);
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
 };
+
+/* ── お正月「RULE THE WAVES」（2026-12-22〜・ボード ⑩ R02・札は NyToast.tsx）────────── */
+
+/** 隠しのお正月のトロフィー（SECRET の札・Proxy src/trophies.js NY_TROPHIES_DEF の隠し）*/
+const NY_SECRET = new Set(['ny_sunrise', 'ny_kraken', 'ny_all10', 'ny_retake', 'ny_support', 'ny_supply']);
+
+/** お正月のトロフィー → 通知（科目ごとに付くので mergeBottleClear で 1 件にまとめる）*/
+export function nyTrophyToast(t: Pick<TrophyGet, 'subject' | 'id' | 'grade' | 'name' | 'pt' | 'desc'>): ToastItem {
+  const f = t.grade === 'F', z = t.grade === 'Z';
+  const look = f ? 'first' : z ? 'oops' : NY_SECRET.has(t.id) ? 'secret' : 'event';
+  return {
+    key: `trophy:${t.subject}:${t.id}`, kind: 'nyTrophy', grade: t.grade,
+    head: f ? 'FIRST CLEAR!!' : z ? 'OOPS...' : 'EVENT TROPHY',
+    main: t.name, sub: t.desc || undefined, pt: t.pt,
+    trophy: { subject: t.subject, id: t.id },
+    // OOPS の判はボードでは「5/10」（点）。点は通知に届かない → Claude の仮「-1」（あと 1 問）
+    ny: { look, right: `+${t.pt}PT`, stamp: f ? '1ST' : z ? '-1' : look === 'secret' ? 'SECRET' : undefined },
+  };
+}
+
+/** 同じお正月のトロフィーが科目の数だけ届く → 最初の 1 件に（既読はまとめて送る）*/
+function nyMergeTrophies(items: ToastItem[]): ToastItem[] {
+  const first = new Map<string, ToastItem>();
+  const out: ToastItem[] = [];
+  for (const t of items) {
+    if (t.kind !== 'nyTrophy' || !t.trophy) { out.push(t); continue; }
+    const f = first.get(t.trophy.id);
+    if (!f) { const c = { ...t, moreTrophies: [...(t.moreTrophies ?? [])] }; first.set(t.trophy.id, c); out.push(c); }
+    else f.moreTrophies!.push(t.trophy, ...(t.moreTrophies ?? []));
+  }
+  return out;
+}
+
+/** 日本時間の「12/24 0:00」*/
+const nyMd = (ms: number) => {
+  const d = new Date(ms + 9 * 3600e3);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+};
+const nyLeft = (ms: number) => {
+  const s = Math.max(0, Math.floor((ms - Date.now()) / 1000));
+  return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
+/** 知らない道具の id は名前「道具」・絵は無し（札は魚雷の絵）*/
+const nyKnown = (id: string | undefined): id is NyItemId => !!id && nyItem(id as NyItemId).id === id;
+const nyItemName = (id: string | undefined) => (nyKnown(id) ? nyItem(id).name : '道具');
+
+/** お正月の出来事（GET /tree/events の ny）→ 通知。表示したら /tree/events/seen（キーは Proxy の NY_SEEN_RE）*/
+export function nyNoticeToast(n: NyNoticeItem): ToastItem | null {
+  const note = (look: NonNullable<ToastItem['ny']>['look'], head: string, main: string, sub: string, open: 'board' | 'items' = 'board', more: Partial<NonNullable<ToastItem['ny']>> = {}): ToastItem => ({
+    key: n.key, kind: 'nyNote', head, main, sub, ny: { look, open, right: '▶', seenKeys: [n.key], ...more },
+  });
+  switch (n.type) {
+    case 'entry':
+      return note('entry', 'ENTRY OPEN', 'お正月の海戦、|参加受付中', `${nyMd(n.until)} まで`);
+    case 'team':
+      return n.how === 'added'
+        ? note('team', 'TEAM', `${n.team.name}に入った`, `代表 ${n.lead}`)
+        : note('team', 'TEAM', `${n.team.name}に配属`, `${n.size} 人${n.lv == null ? '' : ` · Lv.${n.lv}`}`);
+    case 'draft':
+      return note('draft', 'DRAFT', 'バフを選ぶ番', `残り ${nyLeft(n.until)}`);
+    case 'start':
+      return note('start', 'RULE THE WAVES', '開戦', `${nyMd(n.until)} まで`);
+    case 'day':
+      return note('day', `DAY ${n.day}`, `${n.team.name} ${n.rank} 位 · ${n.count} マス`, `きのう +${n.plus} / −${n.minus}`, 'board', { seenKeys: [n.key, ...(n.also ?? [])] });
+    case 'duel':
+      return n.lost
+        ? note('lose', 'DUEL', `${n.foe.name}（${n.foe.team}）に|敗れた`, n.took ? `${n.took} マス取られた` : 'マスは取られなかった')
+        : note('held', 'DUEL', `${n.foe.name}（${n.foe.team}）から|守った`, 'マスはそのまま');
+    case 'taken': {
+      const o = n.one;
+      const sub = o
+        ? `${o.team} ${o.name}${o.before != null && o.after != null ? ` · ${Math.round(o.before * 10)} → ${Math.round(o.after * 10)}` : ''}`
+        : n.by.map((b) => `${b.team} ${b.n}`).join(' · ');
+      return n.n > 1 ? note('taken3', 'TAKEN', `${n.n} マス奪われた`, sub) : note('taken', 'TAKEN', 'マスを奪われた', sub);
+    }
+    case 'boss6':
+      return note('boss', 'BOSS', 'ABYSSからの使者、|6 体 出現', '12/29 5:00');
+    case 'bossdown': {
+      const name = NY_BOSS_NAMES[n.boss] ?? 'ボス';
+      // 右端の「+5」（ボード）は何の数か決まっていない → Claude の仮「▶」・占領できなかったときの文も Claude の仮
+      const img = n.boss === 0 ? '/tree/newyear/toast/squid.png' : `/tree/newyear/board/${BOSS_IMG[n.boss] ?? BOSS_IMG[0]}.png`;
+      return note('down', 'BOSS DOWN', n.took ? `${name}を占領` : `${name}を倒した`, `とどめ ${n.by}`, 'board', { img });
+    }
+    case 'supply': {
+      const first = n.items[0];
+      const main = n.items.length > 1 ? `${nyItemName(first)}ほか ${n.items.length - 1} つが届いた` : `${nyItemName(first)}が届いた`;
+      return note('supply', 'SUPPLY', main, `道具 ${n.held}`, 'items', { img: nyKnown(first) ? nyItemImg(first) : undefined });
+    }
+    case 'captured': {
+      const first = n.items[0];
+      const main = n.items.length > 1 ? `${nyItemName(first)}ほか ${n.items.length - 1} つを奪われた` : `${nyItemName(first)}を奪われた`;
+      return note('captured', 'CAPTURED', main, '拿捕された', 'items', { img: nyKnown(first) ? nyItemImg(first) : undefined });
+    }
+    default:
+      return null;
+  }
+}

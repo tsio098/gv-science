@@ -1,5 +1,5 @@
 Copyright 2021 The Yuji Project Authors (https://github.com/Kinutafontfactory/Yuji)
-YujiBoku-umi.woff2 = Yuji Boku の「海を制す」4 字だけの部分集合（Google Fonts の text= で取得・2026-12-19）
+YujiBoku-ny.woff2 = Yuji Boku の「海を制す開戦」6 字だけの部分集合（Google Fonts の text= で取得・2026-12-19）
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

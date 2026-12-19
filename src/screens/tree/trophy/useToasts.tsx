@@ -12,6 +12,8 @@ import { ToastLayer } from './TrophyToast';
 import { XmasWinScene } from './XmasToast';
 import { isPartyToast, mergeToasts, pickToast, seaToastN, toastMs, type ToastItem, type ToastPick } from './toastQueue';
 import { reportRead } from '../event/xmas/xmasReportOpen';
+import { NY_SEQ, nySfx } from '../event/newyear/nySfx';
+import type { NyOpen } from './toastQueue';
 
 const OUT_MS = 320;
 
@@ -60,6 +62,10 @@ export function sfxFor(t: ToastItem): SfxName {
       return t.xmas?.icon === 'ticket' ? 'evTicket' : t.xmas?.icon === 'star' && t.xmas.stamp === '100%' ? 'evClear' : 'news';
     case 'xmasReport':
       return 'news';
+    // お正月: 音は nySfx（R02 の譜面・playToastSfx）。ここは使われない
+    case 'nyTrophy':
+    case 'nyNote':
+      return 'news';
   }
 }
 
@@ -106,6 +112,11 @@ export function xmasToastSeqFor(t: ToastItem): XmasNote[] | null {
   return null;
 }
 function playToastSfx(t: ToastItem, speed: number) {
+  // お正月の 22 枚（ボード R02 の譜面・札の名前＝譜面の名前・0.62 秒から）
+  if (t.ny) {
+    nySfx(NY_SEQ[t.ny.look], 0.62 / speed);
+    return;
+  }
   const x = xmasToastSeqFor(t);
   // A06 の節目・THREAD は譜面の頭から（THREAD の「カチッ」= 通知が入るコマ 0.32 秒 − ボードの 0.1 秒）。ほかは 0.62 秒（R02 TIMING）
   const d = x === XT.toastThread ? 0.22 : x && msSeq(t) === x ? 0.05 : (SFX_DELAY.news ?? 0.62);
@@ -135,6 +146,7 @@ export function useToasts({
   onOpenEvent,
   onOpenBottle,
   onOpenXmas,
+  onOpenNy,
 }: {
   paused: boolean;
   /** 表示を始めた（畳んで出さない分も含む）*/
@@ -149,6 +161,8 @@ export function useToasts({
   onOpenBottle?: (to: 'event' | 'invite') => void;
   /** クリスマスの出来事の通知をタップ → クリスマスの画面（sub = 箱など・null = ツリー）/ 'tickets' = チケット画面 */
   onOpenXmas?: (open: string | null) => void;
+  /** お正月の出来事の通知をタップ → お正月の画面（board）/ 道具（items）/ チケット（tickets）*/
+  onOpenNy?: (open: NyOpen) => void;
 }) {
   const [queue, setQueue] = useState<ToastItem[]>([]);
   const [cur, setCur] = useState<(ToastPick & { n: number }) | null>(null);
@@ -169,8 +183,8 @@ export function useToasts({
   }, [paused]);
   const seq = useRef(0);
   const wide = useWideToast();
-  const cb = useRef({ onShown, onOpenTrophy, onOpenTickets, onOpenEvent, onOpenBottle, onOpenXmas });
-  cb.current = { onShown, onOpenTrophy, onOpenTickets, onOpenEvent, onOpenBottle, onOpenXmas };
+  const cb = useRef({ onShown, onOpenTrophy, onOpenTickets, onOpenEvent, onOpenBottle, onOpenXmas, onOpenNy });
+  cb.current = { onShown, onOpenTrophy, onOpenTickets, onOpenEvent, onOpenBottle, onOpenXmas, onOpenNy };
 
   const push = useCallback((items: ToastItem[]) => {
     if (!items.length) return;
@@ -281,6 +295,9 @@ export function useToasts({
         window.clearTimeout(winTimer.current);
         cb.current.onOpenXmas?.(cur.item.xmas.open);
       }
+    }
+    else if (cur.item.kind === 'nyNote') {
+      if (cur.item.ny?.open) cb.current.onOpenNy?.(cur.item.ny.open);
     }
     else if (cur.item.kind === 'evClear' && cur.item.ev) cb.current.onOpenEvent?.(cur.item.ev.subject);
     else if (!cur.peek && cur.item.trophy) cb.current.onOpenTrophy?.(cur.item.trophy);

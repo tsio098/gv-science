@@ -38,6 +38,8 @@ interface Props {
   /** 出題中（トーストを止める）*/
   onSolving?: (on: boolean) => void;
   onReport: (sessionId: string, qid: string, message: string, label: string, img: string | null) => Promise<'sent' | 'already' | 'error'>;
+  /** items = 道具の一覧で開く（SUPPLY・CAPTURED のトースト）*/
+  open?: 'items';
 }
 
 /** 挑戦（束 D）: 盤面のシート → M02 → 出題 → M10（占領・奪取のとき）→ M04 → 盤面 */
@@ -72,7 +74,7 @@ function studentScreen(v: NyTeamView): Screen {
   return inTeam ? 'board' : 'join';
 }
 
-export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport }: Props) {
+export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open }: Props) {
   const staff = me.grade === '先生';
   const now = useEvNow();
   const [view, setView] = useState<NyTeamView | null>(null);
@@ -84,14 +86,15 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport }: Props) 
   const [reported, setReported] = useState<Record<string, 'sent' | 'already'>>({});
   const [duel, setDuel] = useState<Duel | null>(null);
   const [news, setNews] = useState<NyDuelNews[] | null>(null);
-  const [items, setItems] = useState<Items | null>(null);
+  const [items, setItems] = useState<Items | null>(open === 'items' ? { k: 'list' } : null);   // SUPPLY・CAPTURED のトーストから = 道具の一覧で開く
   const [boss, setBoss] = useState<{ k: 'entry'; cell: number } | { k: 'battle' | 'result'; view: NyBossView } | null>(null);
   const [parts, setParts] = useState(false);
   const [story, setStory] = useState(false);
   const [boardKey, setBoardKey] = useState(0);   // アイテムを使ったあと盤面を作り直す（霧・印・守備スコアを取り直す）
   useEffect(() => {
-    onSolving?.(play?.k === 'play' || boss?.k === 'battle');   // ボス戦は出題のあいだも通知を止めたいので戦闘の間ずっと
-  }, [play?.k, boss?.k, onSolving]);
+    // ボス戦・一騎打ちは戦闘の間ずっと通知を止める（通知をタップすると NewyearFlow を開き直すので戦闘が消える・J2 Codex）
+    onSolving?.(play?.k === 'play' || boss?.k === 'battle' || duel?.k === 'battle');
+  }, [play?.k, boss?.k, duel?.k, onSolving]);
   const shown = useRef(false);
   const load = useCallback(() => {
     // 一度出したあとの取り直しの失敗は、いまの画面のまま（ドラフト中の 30 秒ごと）
@@ -213,7 +216,8 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport }: Props) 
           onMore={() => setDuel({ k: 'list', kind: 'spar' })}
         />
       )}
-      {sc === 'board' && !play && !duel && items?.k === 'list' && view.me?.slot != null && (
+      {/* SUPPLY・CAPTURED のトーストから開いたときは、翌朝の知らせを取り終えて閉じてから道具の一覧（取れなかったら [] ）*/}
+      {sc === 'board' && !play && !duel && news?.length === 0 && items?.k === 'list' && view.me?.slot != null && (
         <NyItems
           myTeam={teamName(view.me.slot)}
           onBack={() => { setItems(null); setBoardKey((x) => x + 1); }}

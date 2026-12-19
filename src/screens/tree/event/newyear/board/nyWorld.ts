@@ -29,7 +29,7 @@ export interface NySheet {
 
 export const NY_BOSS_NAMES = ['ダイオウイカ', 'ミツクリザメ', 'リュウグウノツカイ', 'ダイオウグソクムシ', 'チョウチンアンコウ', 'デメニギス', 'フクロウナギ'];
 const BOSS_BUFF = ['占領した子の 1 日の挑戦 +1', 'チームの攻めの解答時間 −2 秒/問', '毎朝 チームの 1 人に 魚雷・偵察・機雷のどれか', '占領した子に要塞化 1', 'チームの守る側の支援 +3 秒/マス', '味方の支援 ×1.3', '挟撃・鶴翼 +15%'];
-const BOSS_IMG = ['boss_squid', 'boss_goblin', 'boss_oarfish', 'boss_isopod_v2_side', 'boss_anglerfish', 'boss_barreleye', 'boss_gulper'];
+export const BOSS_IMG = ['boss_squid', 'boss_goblin', 'boss_oarfish', 'boss_isopod_v2_side', 'boss_anglerfish', 'boss_barreleye', 'boss_gulper'];
 
 export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s: NySheet | null) => void; teamName: (slot: number) => string }) {
   const T = THREE;

@@ -10,7 +10,8 @@ import { setToastSpeed } from '../trophy/labSpeed';
 import { sfxFor } from '../trophy/useToasts';
 import type { ArenaSeason, TreeEvent, TrophyGet } from '../../../lib/treeApi';
 import type { ToastItem } from '../trophy/toastQueue';
-import { bottleClearToast, bottleMysteryToast, bottleNewToast, bottleReturnedToast, eventClearToast, eventTicketToast, level50Toast, noticeToast, trophyToast, xmasNoticeToast, xmasPartyToast, xmasTrophyToast } from '../trophy/toastItems';
+import { bottleClearToast, bottleMysteryToast, bottleNewToast, bottleReturnedToast, eventClearToast, eventTicketToast, level50Toast, noticeToast, trophyToast, xmasNoticeToast, xmasPartyToast, xmasTrophyToast, nyNoticeToast, nyTrophyToast } from '../trophy/toastItems';
+import type { NyNoticeItem } from '../../../lib/treeApi';
 import { Ico } from '../TreeIcons';
 import { rootClass } from '../treeTheme';
 import { FxScreen } from './FxScreen';
@@ -67,6 +68,8 @@ const SOUNDS: { name: SfxName; label: string }[] = [
   { name: 'evTicket', label: 'TICKET GET!' },
 ];
 const SOUND_LABEL = Object.fromEntries(SOUNDS.map((x) => [x.name, x.label])) as Record<SfxName, string>;
+
+const NY_LAB_TEAM = { slot: 0, name: '紅潮丸' };
 
 export function FxLabScreen({ grade, nickname, subject, subjectName, season, onTickets, onToasts, onBack }: Props) {
   const demoN = useRef(0);
@@ -229,11 +232,53 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
       label: 'クリスマス 箱が届いた・光の糸・ライブを見逃した',
       items: () => [xmasNoticeToast({ key: 'xmas_gift:lab', type: 'gift', id: 'lab' })!, xmasNoticeToast({ key: 'xmas_thread:1', type: 'thread' })!, xmasNoticeToast({ key: 'xmas_live_missed:1', type: 'live_missed' })!],
     },
+    // 2026-12-19 お正月（ボード ⑩ R02 の 22 枚）: トロフィー 4 枚・出来事。既読を送らない・タップで移動しない
+    {
+      label: 'お正月 トロフィー（EVENT・SECRET・FIRST・OOPS）',
+      items: () => [
+        nyLab(nyTrophyToast({ subject, id: 'ny_cap1', grade: 'E', name: 'この静かな海に|入ったのは、|われらが最初', pt: 1, desc: '初めてマスを占領' })),
+        nyLab(nyTrophyToast({ subject, id: 'ny_kraken', grade: 'E', name: '咆哮とともに浮かび、|海の上に果てる', pt: 6, desc: 'ボスにとどめ' })),
+        nyLab(nyTrophyToast({ subject, id: 'f_ny_mvp', grade: 'F', name: '私はわが魂の船長', pt: 12, desc: '全体の MVP' })),
+        nyLab(nyTrophyToast({ subject, id: 'z_ny_59', grade: 'Z', name: 'こんなに近く、|こんなに遠く', pt: 0, desc: 'あと 1 問で占領できない' })),
+      ],
+    },
+    { label: 'お正月 ENTRY・TEAM・DRAFT', items: () => nyNotes([
+      { key: 'ny_entry:1', type: 'entry', until: Date.parse('2026-12-24T00:00:00+09:00') },
+      { key: 'ny_team:1', type: 'team', how: 'added', team: NY_LAB_TEAM, lead: 'かいと' },
+      { key: 'ny_team:1', type: 'team', how: 'assigned', team: NY_LAB_TEAM, size: 6, lv: 2 },
+      { key: 'ny_draft:1', type: 'draft', team: NY_LAB_TEAM, until: Date.now() + 2 * 3600e3 },
+    ]) },
+    { label: 'お正月 開戦（RULE THE WAVES）', items: () => nyNotes([{ key: 'ny_start:1', type: 'start', team: NY_LAB_TEAM, until: Date.parse('2027-01-05T05:00:00+09:00') }]) },
+    { label: 'お正月 TAKEN（1 マス・3 マス）・DAY', items: () => nyNotes([
+      { key: 'ny_taken:0-1', type: 'taken', team: NY_LAB_TEAM, n: 1, by: [{ slot: 1, team: '青嵐', n: 1 }], one: { team: '青嵐', slot: 1, name: 'かいと', before: 82, after: 86.1 } },
+      { key: 'ny_taken:0-4', type: 'taken', team: NY_LAB_TEAM, n: 3, by: [{ slot: 1, team: '青嵐', n: 2 }, { slot: 2, team: '翠雨', n: 1 }] },
+      { key: 'ny_day:5', type: 'day', day: 5, team: NY_LAB_TEAM, rank: 2, count: 38, plus: 6, minus: 2 },
+    ]) },
+    { label: 'お正月 DUEL（敗れた・守った）', items: () => nyNotes([
+      { key: 'ny_duel:a', type: 'duel', foe: { name: 'かいと', team: '青嵐' }, lost: true, took: 2 },
+      { key: 'ny_duel:b', type: 'duel', foe: { name: 'まりな', team: '翠雨' }, lost: false, took: 0 },
+    ]) },
+    { label: 'お正月 BOSS・BOSS DOWN', items: () => nyNotes([
+      { key: 'ny_boss6:1', type: 'boss6' },
+      { key: 'ny_bossdown:a', type: 'bossdown', boss: 0, took: true, by: 'まりな', me: false },
+    ]) },
+    { label: 'お正月 SUPPLY・CAPTURED', items: () => nyNotes([
+      { key: 'ny_supply:1', type: 'supply', items: ['torpedo'], held: 3 },
+      { key: 'ny_captured:1', type: 'captured', items: ['torpedo'] },
+    ]) },
     {
       label: 'クリスマス 金のおすそわけが届いた（G01）',
       items: () => [xmasNoticeToast({ key: 'xmas_ggift:lab', type: 'ggift', id: 'lab', from: { grade: '高3', nickname: 'ガザミ' } })!],
     },
   ];
+
+  /** お正月の見本: 既読を送らない・タップで移動しない・キーを毎回変える */
+  function nyLab(t: ToastItem): ToastItem {
+    return { ...t, key: `${t.key}:lab:${Date.now()}:${Math.random()}`, trophy: undefined, moreTrophies: undefined, ny: t.ny ? { ...t.ny, open: null, seenKeys: undefined } : undefined };
+  }
+  function nyNotes(list: NyNoticeItem[]): ToastItem[] {
+    return list.map((n) => nyNoticeToast(n)).filter((t): t is ToastItem => !!t).map(nyLab);
+  }
 
   /** 確認用: 既読（/tree/events/seen・トロフィー）を送らない・キーを毎回変える */
   function labBottle(t: ToastItem): ToastItem {

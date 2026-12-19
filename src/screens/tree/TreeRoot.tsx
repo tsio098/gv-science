@@ -100,6 +100,7 @@ import {
   bottleClearToast,
   bottleMysteryToast,
   xmasNoticeToast,
+  nyNoticeToast,
   bottleNewToast,
   bottleReturnedToast,
   eventTicketToast,
@@ -114,7 +115,7 @@ import {
 } from './trophy/toastItems';
 import { openReportNext, reportRead } from './event/xmas/xmasReportOpen';
 import { dropTrophyMemo, loadTrophies } from './trophy/trophyData';
-import type { ToastItem } from './trophy/toastQueue';
+import type { NyOpen, ToastItem } from './trophy/toastQueue';
 import '../../styles/tree.css';
 import '../../styles/tree-trophy.css';
 
@@ -224,7 +225,8 @@ type View =
   // クリスマス「LET THERE BE LIGHT」（別チャンク・2026-12-05〜）。sub = 最初に開く画面（予告のノード → 遊び方 など）
   /** n: REPORT のトーストから開くたびに変える（クリスマスの画面を開いたままでも、その回を開き直す）*/
   | { kind: 'xmas'; sub?: XmasSub | null; n?: number }
-  | { kind: 'newyear' };
+  /** open = 道具の一覧で開く・n = 開き直す（トーストから・NewyearFlow の key）*/
+  | { kind: 'newyear'; open?: 'items'; n?: number };
 
 /**
  * 演出を止めるフラグ（LIFF WebView でアニメーションが固まったとき用）。
@@ -343,7 +345,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
     // まとめた EVENT CLEAR!!（ボトル・選んでいる科目それぞれ）は全部のトロフィーを既読に
     const trophies = items.flatMap((t) => (t.trophy ? [t.trophy, ...(t.moreTrophies ?? [])] : []));
     // ボトルの通知（NEW BOTTLE! / ???）は出したら既読（/tree/events/seen・1 回だけ）
-    const bottleSeen = items.map((t) => t.bottle?.seenKey ?? t.xmas?.seenKey).filter((k): k is string => !!k);
+    const bottleSeen = items.flatMap((t) => t.ny?.seenKeys ?? [t.bottle?.seenKey ?? t.xmas?.seenKey]).filter((k): k is string => !!k);
     if (bottleSeen.length) markTreeEventsSeen(bottleSeen).catch(() => {});
     const keys = items.filter((t) => t.noticeKey).map((t) => t.noticeKey!);
     // 一度に送るのは 50 件ずつ（公開前の到達者は何十件もまとめて届く。Proxy は 1 回 100 件まで）
@@ -392,7 +394,12 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
       setView({ kind: 'xmas', sub: 'recap', n: Date.now() });
     } else setView({ kind: 'xmas', sub: (open as XmasSub | null) ?? null });
   }, [onToastTickets]);
-  const toasts = useToasts({ paused: toastPaused, onShown: onToastShown, onOpenTrophy: onToastOpen, onOpenTickets: onToastTickets, onOpenEvent: onToastEvent, onOpenBottle: onToastBottle, onOpenXmas: onToastXmas });
+  // お正月の出来事の通知をタップ → チケット画面 / お正月の画面（時期に合う画面・道具の一覧）
+  const onToastNy = useCallback((open: NyOpen) => {
+    if (open === 'tickets') onToastTickets();
+    else setView({ kind: 'newyear', open: open === 'items' ? 'items' : undefined, n: Date.now() });
+  }, [onToastTickets]);
+  const toasts = useToasts({ paused: toastPaused, onShown: onToastShown, onOpenTrophy: onToastOpen, onOpenTickets: onToastTickets, onOpenEvent: onToastEvent, onOpenBottle: onToastBottle, onOpenXmas: onToastXmas, onOpenNy: onToastNy });
   const pushToasts = toasts.push;
   /**
    * 未通知の獲得とお知らせ（ツリーを開いた・科目を切り替えたとき）。古い Proxy は空。
@@ -492,6 +499,9 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
         // REPORT はこのセッションで開いた回なら出さない（LINE から来た・もう読んだ）
         const xs = (r.xmas?.items ?? []).filter((n) => n.type !== 'report' || !reportRead.has(n.period)).map(xmasNoticeToast).filter((t): t is ToastItem => !!t);
         if (xs.length) bottleToasts.current = [...bottleToasts.current, ...xs];
+        // お正月の出来事（ENTRY・TEAM・DRAFT・開戦・DAY・DUEL・TAKEN・BOSS・BOSS DOWN・SUPPLY・CAPTURED）も同じ所に
+        const ns = (r.ny?.items ?? []).map(nyNoticeToast).filter((t): t is ToastItem => !!t);
+        if (ns.length) bottleToasts.current = [...bottleToasts.current, ...ns];
         const list = (r.events ?? []).filter((e) => !fxSeen.current.has(e.key));
         if (!list.length || eventsShown.current) return;
         void preloadFxImages(); // 演出の画像を先にデコード（カクつき対策）
@@ -1658,6 +1668,8 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
       {view.kind === 'newyear' && (
         <Suspense fallback={<div className={rootClass()}><div className="tr-center"><div className="tr-spinner" /></div></div>}>
           <NewyearFlow
+            key={view.n ?? 0}
+            open={view.open}
             me={me}
             onSolving={setXmasSolving}
             onReport={report}
