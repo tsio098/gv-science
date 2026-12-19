@@ -541,7 +541,8 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
       {!first && <Rule t="どうする" />}
 
       <div style={{ margin: `${first ? 10 : 14}px 16px 0`, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {v.choices.map((c, i) => {
+        {v.choices.map((c0, i) => {
+          const c = picked && picked.k === c0.k ? { ...c0, eff: picked.eff } : c0;   // 選んだあとは選んだときの効き目（あとでチームが変わっても）
           const t = n.c[c.k], on = cur?.k === c.k, tool = toolOf(c);
           return (
             <button key={c.k} type="button" className={`nys-card${done && !on ? ' off' : ''}`} aria-pressed={on} disabled={done || busy} onClick={() => { setSel(c.k); setConf(false); }}>
