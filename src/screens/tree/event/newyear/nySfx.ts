@@ -35,6 +35,8 @@ function unlock() {
 }
 if (typeof document !== 'undefined') for (const ev of UNLOCK_EVENTS) document.addEventListener(ev, unlock, true);
 
+/** いま音を鳴らせるか（最初のタップのあと・効果音 ON・動きを減らす設定でない）。初日の出が「タップで今の位置から鳴らす」かを決める */
+export const nySfxReady = () => unlocked && !!ac && soundOn() && !reducedMotion();
 /** 譜面を鳴らす（前に鳴らしていたトーストの音は切る・ボードの play と同じ）*/
 export function nySfx(seq: NyNote[] | undefined, delay = 0.62) {
   if (!seq || !unlocked || !ac || !soundOn() || reducedMotion()) return;

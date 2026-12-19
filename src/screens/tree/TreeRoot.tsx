@@ -130,6 +130,8 @@ const PENDING_GAP_MS = 30_000;
 const AiScreen = lazy(() => importAiScreen().then((m) => ({ default: m.AiScreen })));
 const XmasFlow = lazy(() => importXmasFlow().then((m) => ({ default: m.XmasFlow })));
 const NewyearFlow = lazy(() => importNewyearFlow().then((m) => ({ default: m.NewyearFlow })));
+/** 元日の初日の出（R05・1/1 のあと最初に開いたとき 1 回）は別のチャンク */
+const NySunrise = lazy(() => import('./event/newyear/NySunrise').then((m) => ({ default: m.NySunrise })));
 /** LINE の通知「AI塩谷βから返事が届いたよ」のリンク（?open=tree&ai=<質問 ID>）。ツリーを開いた後に 1 回だけ使う */
 function takeAiParam(): string | null {
   try {
@@ -320,6 +322,13 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
   const [tickets, setTickets] = useState<TreeTicket[]>([]);
   /** まだ見ていない演出（順に 1 つずつ全画面で出す）*/
   const [events, setEvents] = useState<MergedTreeEvent[]>([]);
+  /** 元日の初日の出を出す（/tree/events の ny に sunrise）*/
+  const [sunrise, setSunrise] = useState(false);
+  /** この起動で出したか（既読の POST が失敗・遅れても 2 回は出さない）と、その既読の POST（閉じたら終わるのを待って pending）*/
+  const sunriseDone = useRef(false);
+  const sunriseSeen = useRef<Promise<unknown>>(Promise.resolve());
+  /** 出し始めたら（既読を送ったら）トロフィーの詳細が上に開いても出し続ける（出し直して既読を二重に送らない）*/
+  const [sunriseLive, setSunriseLive] = useState(false);
   /** 季節イベント（いま開いている科目・2026-10-20）。古い Proxy・イベントの無い時期は event: null */
   const [seasonEvent, setSeasonEvent] = useState<SeasonEventState | null>(null);
   /** 季節イベントを読み込み中（その間は「開催されていません」を出さない・2026-10-21 検証で修正）*/
@@ -346,7 +355,9 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
   /** クリスマスの出題中（XmasFlow の中の画面なので view.kind では分からない）*/
   const [xmasSolving, setXmasSolving] = useState(false);
   const playing = isSolvingView(view.kind) || ((view.kind === 'xmas' || view.kind === 'newyear') && xmasSolving);
-  const toastPaused = playing || !!events[0] || !manifest || !progress;
+  /** 初日の出を出す条件: ツリーの画面で、ほかの演出・共有・トロフィーの詳細が開いていない（生徒が選んだ行き先を上書きしない）*/
+  const sunriseOn = sunrise && view.kind === 'tree' && !events[0] && !playing && (sunriseLive || (!sharing && !toastDetail));
+  const toastPaused = playing || !!events[0] || sunriseOn || !manifest || !progress;
   const onToastShown = useCallback((items: ToastItem[]) => {
     // まとめた EVENT CLEAR!!（ボトル・選んでいる科目それぞれ）は全部のトロフィーを既読に
     const trophies = items.flatMap((t) => (t.trophy ? [t.trophy, ...(t.moreTrophies ?? [])] : []));
@@ -508,6 +519,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
         // お正月の出来事（ENTRY・TEAM・DRAFT・開戦・DAY・DUEL・TAKEN・BOSS・BOSS DOWN・SUPPLY・CAPTURED・OTOSHIDAMA・MINI）も同じ所に。
         // 終わりの RESULT・VICTORY はトロフィー（優勝・MVP）より先に出すので、すぐキューへ（R02）
         const ns = (r.ny?.items ?? []).map(nyNoticeToast).filter((t): t is ToastItem => !!t);
+        if (!sunriseDone.current && (r.ny?.items ?? []).some((n) => n.type === 'sunrise')) setSunrise(true);
         const early = ns.filter(isEarlyToast);
         if (early.length) pushToasts(early);
         if (ns.length > early.length) bottleToasts.current = [...bottleToasts.current, ...ns.filter((t) => !isEarlyToast(t))];
@@ -1790,7 +1802,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
         />
       )}
       {/* 出題中は演出・トロフィーの詳細を重ねない（閉じたときにツリーへ移って挑戦が消えていた・2026-10-22 デバッグで修正）*/}
-      {toastDetail && !playing && (
+      {toastDetail && !playing && !sunriseOn && (
         <TrophyDetailSheet
           item={toastDetail.item}
           fieldInfo={(id) => trophyFieldInfo(toastDetail.subject, id)}
@@ -1800,6 +1812,23 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
       )}
       {toasts.layer}
       {sharing && <TreeShareModal loginId={me.loginId} staff={me.grade === '先生'} onClose={() => setSharing(false)} />}
+      {sunriseOn && (
+        <Suspense fallback={null}>
+          <NySunrise
+            onShown={() => {
+              sunriseDone.current = true;
+              setSunriseLive(true);
+              sunriseSeen.current = markTreeEventsSeen(['ny_sunrise:1']).catch(() => {});
+            }}
+            onClose={() => {
+              setSunrise(false);
+              setSunriseLive(false);
+              void sunriseSeen.current.then(() => loadPending());   // 既読で付く隠しトロフィー（ny_sunrise）を取りにいく
+              setView({ kind: 'newyear', n: Date.now() });
+            }}
+          />
+        </Suspense>
+      )}
       {events[0] && !playing && view.kind !== 'ai' && (
         <FxScreen
           key={events[0].key}

@@ -36,6 +36,7 @@ const DAY = 86400_000;
 // 節目の生き物の登場の見本（xmas のチャンク・押したときだけ読む）
 const SeaPreview = lazy(() => import('../event/xmas/XmasSea').then((m) => ({ default: m.SeaPreview })));
 const LivePreview = lazy(() => import('../event/xmas/XmasLive').then((m) => ({ default: m.LivePreview })));
+const NySunrise = lazy(() => import('../event/newyear/NySunrise').then((m) => ({ default: m.NySunrise })));
 const SEA_NS = [10, 25, 50, 80, 100];
 
 /** 見本のシーズン（n 番目・2 週間）。今シーズンが分かればそれを基準にする */
@@ -83,6 +84,8 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
   const [sea, setSea] = useState<number | null>(null);
   /** ライブの見本（0 = 閉じている・押すたびに最初から）*/
   const [live, setLive] = useState(0);
+  /** お正月 元日の初日の出（R05）の見本（既読もトロフィーも送らない）*/
+  const [sunrise, setSunrise] = useState(0);
   const who = { subject, grade, nickname };
   const cur = seasonAt(season, 0);
   const prev = seasonAt(season, -1);
@@ -405,6 +408,9 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
           <button type="button" className="tr-ghost" onClick={() => setLive((n) => n + 1)}>
             クリスマス ライブ（12/23 23:00・隠しトロフィー → ミニチケット）
           </button>
+          <button type="button" className="tr-ghost" onClick={() => setSunrise((n) => n + 1)}>
+            お正月 元日の初日の出（R05・約 11 秒・10.6 秒からタップで閉じる）
+          </button>
           {onTickets && (
             <button type="button" className="tr-ghost" onClick={onTickets}>
               <Ico id="i-ticket" size={16} />
@@ -421,6 +427,11 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
       {live > 0 && (
         <Suspense fallback={null}>
           <LivePreview key={live} onClose={() => setLive(0)} onToasts={demo} />
+        </Suspense>
+      )}
+      {sunrise > 0 && (
+        <Suspense fallback={null}>
+          <NySunrise key={sunrise} onShown={() => {}} onClose={() => setSunrise(0)} />
         </Suspense>
       )}
       {playing && <FxScreen key={`${playing.ev.key}:${playing.n}`} event={playing.ev} subjectName={subjectName} onClose={() => setPlaying(null)} />}

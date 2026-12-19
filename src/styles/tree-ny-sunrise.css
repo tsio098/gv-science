@@ -1,0 +1,4 @@
+/* 元日の初日の出（ボード ⑩ R05・NySunrise.tsx）: 筆の字（.brush .gin）と角の欠けた札（.px2）はボードのまま */
+.nysr-brush { font-family: 'Yuji Boku', 'Hiragino Mincho ProN', serif; font-weight: 400; white-space: nowrap; color: #ffffff; text-shadow: 3px 3px 0 #a0142c, 0 0 18px rgba(2, 5, 14, 0.55); }
+.nysr [data-t] { transform-origin: 50% 50%; }
+.nysr-px2 { font-family: 'DotGothic16', 'Hiragino Sans', sans-serif; clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 2px 4px, 2px 2px, 4px 2px); }
