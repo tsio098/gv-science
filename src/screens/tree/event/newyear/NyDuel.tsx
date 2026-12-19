@@ -10,6 +10,8 @@ import { TreeApiError } from '../../../../lib/treeApi';
 import type { NyDuelEv, NyDuelFoe, NyDuelInfo, NyDuelList as NyList, NyDuelNews, NyDuelView, NyNb } from './nyApi';
 import { nyDuelGet, nyDuelList, nyDuelStart, nyDuelStep } from './nyApi';
 import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
+import { NY_PART } from './nyPartText';
+import { NY_DUEL } from './nyDuelText';
 import { TimerChip } from './NyBoss';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
@@ -277,15 +279,19 @@ export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted, fr
 
 /* ───────── I04 対戦 ───────── */
 type Coin = { st: 'idle' | 'spin' | 'h' | 't' };
-interface SkillDef { name: string; short: string; icon: string; coins: number[]; eff: string; fx: 'tackle' | 'fang' | 'zap' }
+interface SkillDef { name: string; short: string; img: string; coins: number[]; eff: string; fx: 'tackle' | 'fang' | 'zap' }
 const SKILLS: Record<string, SkillDef> = {
-  tackle: { name: '体当たり', short: '体当たり', icon: 'sk_tackle', coins: [2, 2], eff: '効果なし', fx: 'tackle' },
-  guard: { name: '防御', short: '防御', icon: 'sk_guard', coins: [], eff: '表なら相手のスキル 1 つを防ぐ（枠 1 の防御は 1 つ目・枠 2 は 2 つ目）。2 つとも防御で両方 表なら反撃', fx: 'tackle' },
-  毒牙: { name: '毒牙', short: '毒牙', icon: 'sk_fang', coins: [2, 2], eff: '1 ヒットごとに相手の毒 +1（ラウンドの終わりに 1 つにつき 5）', fx: 'fang' },
-  チェインライトニング: { name: 'チェインライトニング', short: 'チェイン', icon: 'sk_chain', coins: [1, 1, 1, 1], eff: '裏が出たら、そこから先は当たらない', fx: 'zap' },
+  tackle: { name: '体当たり', short: '体当たり', img: A + 'sk_tackle.png', coins: [2, 2], eff: '効果なし', fx: 'tackle' },
+  guard: { name: '防御', short: '防御', img: A + 'sk_guard.png', coins: [], eff: '表なら相手のスキル 1 つを防ぐ（防御 1 つなら相手の 1 つ目のスキル、2 つなら 1 つ目と 2 つ目）。2 つとも防御で両方 表なら相手に 2.5 の反撃（特攻のパーツの分は別）', fx: 'tackle' },
+  毒牙: { name: '毒牙', short: '毒牙', img: A + 'sk_fang.png', coins: [2, 2], eff: NY_DUEL['毒牙'], fx: 'fang' },
+  チェインライトニング: { name: 'チェインライトニング', short: 'チェイン', img: A + 'sk_chain.png', coins: [1, 1, 1, 1], eff: NY_DUEL['チェインライトニング'], fx: 'zap' },
 };
-// shortcut: パーツのわざの絵と説明はまだ（配り方 n76 が決まるまでパーツなし）。来たら SKILLS に足す
-const skillOf = (k: string): SkillDef => SKILLS[k] ?? { name: k, short: k.length > 6 ? k.slice(0, 5) + '…' : k, icon: 'sk_tackle', coins: [], eff: '', fx: 'tackle' };
+// パーツのわざ: 絵はボス戦と同じパーツの絵・説明は一騎打ち版（nyDuelText.ts・説明文 §3-2）。演出は体当たりと同じ（Claude の仮）
+const skillOf = (k: string): SkillDef => SKILLS[k] ?? {
+  name: k, short: k.length > 6 ? k.slice(0, 5) + '…' : k,
+  img: NY_PART[k]?.icon ? NY_ASSET + 'parts/' + NY_PART[k].icon + '.png' : A + 'sk_tackle.png',
+  coins: NY_PART[k]?.coins ?? [], eff: NY_DUEL[k] ?? '', fx: 'tackle',
+};
 const FXD = { tackle: { d: 0.54 }, fang: { d: 0.6 }, zap: { d: 0.48 }, guard: { d: 0.8 } } as const;
 type FxKind = keyof typeof FXD;
 interface Fx { id: number; kind: FxKind; l: number; t: number; flip: boolean }
@@ -560,8 +566,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     );
   };
   const tips: Record<string, { top: number; ink: string; name: string; eff: string }> = {
-    'psn-en': { top: 338, ink: '#C77DFF', name: '毒 ' + sc.poison.foe, eff: `ラウンドの終わりに 毒 1 つにつき 5 ダメージ（いま ${sc.poison.foe * 5}）· 4 まで` },
-    'psn-me': { top: 572, ink: '#C77DFF', name: '毒 ' + sc.poison.me, eff: `ラウンドの終わりに 毒 1 つにつき 5 ダメージ（いま ${sc.poison.me * 5}）· 4 まで` },
+    'psn-en': { top: 338, ink: '#C77DFF', name: '毒 ' + sc.poison.foe, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.foe * 1.25}・特攻のパーツの分は別）· 4 まで` },
+    'psn-me': { top: 572, ink: '#C77DFF', name: '毒 ' + sc.poison.me, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.me * 1.25}・特攻のパーツの分は別）· 4 まで` },
     top: { top: 92, ink: '#FF5068', name: 'トップ −10%', eff: 'いま 1 位のチームの子は、表面確率が 10% 下がる' },
     tide: { top: 120, ink: '#00E5FF', name: '潮', eff: '9 ラウンド目から、防御のコインの表が毎ラウンド 5% ずつ下がる（両方）。甲は増えない' },
   };
@@ -581,7 +587,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           <Coins id={id} def={gk ? [0] : sk.coins} big />
         </div>
         <button type="button" onClick={() => { if (busy || end) return; setOpen(open === no ? 0 : no); setTip(null); }} aria-label={`枠 ${no}・${sk.name}（押して選ぶ）`} aria-expanded={open === no} style={{ position: 'absolute', left: 10, top: 26, width: 78, height: 78, padding: 0, border: 0, margin: 0, background: 'transparent', cursor: 'pointer' }}>
-          <img className="nyd-pix" src={A + sk.icon + '.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 78, height: 78 }} />
+          <img className="nyd-pix" src={sk.img} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 78, height: 78 }} />
           <img className="nyd-pix" src={A + frame + '.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 78, height: 78 }} />
         </button>
         <div aria-hidden="true" style={{ position: 'absolute', left: 2, top: 112, width: 94, height: 24, background: ink, clipPath: 'polygon(10px 0,100% 0,84px 100%,0 100%)' }} />
@@ -601,7 +607,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           {vis && sc.cs[id] && <Coins id={id} def={[]} big={false} />}
         </div>
         <div style={{ position: 'absolute', left: 9, top: 20, width: 52, height: 52 }}>
-          {vis ? <img className="nyd-pix" src={A + sk!.icon + '.png'} alt={sk!.name} style={{ position: 'absolute', left: 0, top: 0, width: 52, height: 52 }} />
+          {vis ? <img className="nyd-pix" src={sk!.img} alt={sk!.name} style={{ position: 'absolute', left: 0, top: 0, width: 52, height: 52 }} />
             : <span role="img" aria-label="まだ見えない行動" className="rj" style={{ position: 'absolute', left: 0, top: 0, width: 52, height: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, fontWeight: 700, color: '#8A9AC8', background: '#050B1C' }}>?</span>}
           <img className="nyd-pix" src={A + (sc.act === id ? 'fr_cyan' : 'fr_steel') + '.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 52, height: 52 }} />
         </div>
@@ -733,7 +739,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         )}
 
         {open > 0 && !busy && !end && (
-          <div role="dialog" aria-label={`枠 ${open} の行動（スキルか防御）`} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 204, boxSizing: 'border-box', borderTop: '1.5px solid #E6B65C', background: '#0A1328', padding: '10px 16px 16px', display: 'flex', flexDirection: 'column', gap: 10, animation: rm.current ? 'none' : 'nyd-sheetIn .22s ease-out' }}>
+          <div role="dialog" aria-label={`枠 ${open} の行動（スキルか防御）`} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, minHeight: 204, maxHeight: 460, boxSizing: 'border-box', borderTop: '1.5px solid #E6B65C', background: '#0A1328', padding: '10px 16px 16px', display: 'flex', flexDirection: 'column', gap: 10, animation: rm.current ? 'none' : 'nyd-sheetIn .22s ease-out' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 36 }}>
               <span style={{ fontSize: 13, color: '#A9B6DC' }}>枠 {open} の行動（スキルか防御）</span>
               <button type="button" onClick={() => setOpen(0)} aria-label="閉じる" style={{ width: 44, height: 36, border: 0, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3L13 13M13 3L3 13" stroke="#E8EEFF" strokeWidth="1.6" fill="none" /></svg></button>
@@ -743,13 +749,14 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
                 const sk = skillOf(k), on = k === cur;
                 return (
                   <button key={k} type="button" aria-pressed={on} onClick={() => setPicks((p) => p.map((x, i) => (i === open - 1 ? k : x)))} style={{ height: 66, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, padding: '0 4px', border: `1.5px solid ${on ? '#E6B65C' : '#1C2C58'}`, background: on ? '#0C1B3A' : '#050B1C', color: '#E8EEFF', fontSize: 11, cursor: 'pointer', minWidth: 0 }}>
-                    <img className="nyd-pix" src={A + sk.icon + '.png'} alt="" style={{ width: 39, height: 39 }} />
+                    <img className="nyd-pix" src={sk.img} alt="" style={{ width: 39, height: 39 }} />
                     <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{sk.short}</span>
                   </button>
                 );
               })}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: '1px solid #1C2C58', paddingTop: 10 }}>
+            {/* パーツのわざの説明は長いので、シートは 204 から 460 まで伸び、それでも入らなければ説明だけ動かす（Claude の仮） */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: '1px solid #1C2C58', paddingTop: 10, minHeight: 0, overflowY: 'auto' }}>
               <span style={{ fontSize: 15, lineHeight: 1.2 }}>{skillOf(cur).name}</span>
               <span style={{ fontSize: 12, lineHeight: 1.4, color: '#C8D2F0' }}>{skillOf(cur).eff}</span>
             </div>

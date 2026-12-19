@@ -8,6 +8,7 @@ import { TreeApiError } from '../../../../lib/treeApi';
 import type { NyPart, NySlot } from './nyApi';
 import { nyParts, nyWearPart } from './nyApi';
 import { NY_BONUS, NY_PART } from './nyPartText';
+import { NY_DUEL_TOKKO } from './nyDuelText';
 import { NY_ASSET } from './nyTeams';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
@@ -86,6 +87,7 @@ export function PartRow({ skill, slot, right, onTap, open }: { skill: string; sl
           {t?.sk && t.coins.length > 0 && <span style={{ fontSize: 11, color: '#9FC3DA' }}>コイン {t.coins.join('・')}</span>}
         </span>
         {open && t && <span style={{ fontSize: 12, lineHeight: 1.6, color: '#C4DDEC' }}>{t.desc}</span>}
+        {open && NY_DUEL_TOKKO[skill] && <span style={{ fontSize: 12, lineHeight: 1.6, color: '#FFD86B' }}>{NY_DUEL_TOKKO[skill]}</span>}
       </span>
     </button>
     {right}
