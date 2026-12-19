@@ -125,6 +125,8 @@ export const isBottleToast = (t: Pick<ToastItem, 'kind'>) => t.kind === 'bottleN
 /** LEVEL 30 / LEVEL 50（同じ見た目・大きさ）*/
 export const isLevelToast = (t: Pick<ToastItem, 'kind'>) => t.kind === 'level30' || t.kind === 'level50';
 export const isLateToast = (t: ToastItem) => LATE[t.kind] != null;
+/** お正月の終わりの RESULT・VICTORY: 畳まず、ほかの通知より先に 1 件ずつ（R02: RESULT → VICTORY → トロフィー → OTOSHIDAMA）*/
+export const isEarlyToast = (t: ToastItem) => t.kind === 'nyNote' && (t.ny?.look === 'result' || t.ny?.look === 'victory');
 /** RANK DOWN は残念（順位の残念と同時に出る）より前 */
 export const toastRank = (t: ToastItem) => ((t.kind === 'trophy' || t.kind === 'xmasTrophy' || t.kind === 'nyTrophy') && t.grade ? GRADE_RANK[t.grade] : t.kind === 'rankDown' ? 5 : LATE[t.kind] ?? 7);
 
@@ -177,6 +179,11 @@ export interface ToastPick {
 /** キューから次に出すものを選ぶ。3 件以上は先頭 + ほか n 件に畳み、全部を消費する */
 export function pickToast(queue: ToastItem[]): ToastPick | null {
   if (!queue.length) return null;
+  const early = queue.filter(isEarlyToast);
+  if (early.length) {
+    const item = early[0]!;   // 届いた順（Proxy が RESULT → VICTORY の順に返す）
+    return { item, more: 0, peek: null, consumed: [item], rest: queue.filter((t) => t !== item) };
+  }
   // LEVEL 30・EVENT CLEAR!!・TICKET GET! は畳まない: ほかの通知が残っている間は後ろに置いておき、なくなってから 1 件ずつ出す
   const late = sortToasts(queue.filter(isLateToast));
   const main = sortToasts(queue.filter((t) => !isLateToast(t)));

@@ -423,13 +423,18 @@ const nyLeft = (ms: number) => {
   const s = Math.max(0, Math.floor((ms - Date.now()) / 1000));
   return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
+/** 日本時間の「1/7」*/
+const nyMonthDay = (ms: number) => {
+  const d = new Date(ms + 9 * 3600e3);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+};
 /** 知らない道具の id は名前「道具」・絵は無し（札は魚雷の絵）*/
 const nyKnown = (id: string | undefined): id is NyItemId => !!id && nyItem(id as NyItemId).id === id;
 const nyItemName = (id: string | undefined) => (nyKnown(id) ? nyItem(id).name : '道具');
 
 /** お正月の出来事（GET /tree/events の ny）→ 通知。表示したら /tree/events/seen（キーは Proxy の NY_SEEN_RE）*/
 export function nyNoticeToast(n: NyNoticeItem): ToastItem | null {
-  const note = (look: NonNullable<ToastItem['ny']>['look'], head: string, main: string, sub: string, open: 'board' | 'items' = 'board', more: Partial<NonNullable<ToastItem['ny']>> = {}): ToastItem => ({
+  const note = (look: NonNullable<ToastItem['ny']>['look'], head: string, main: string, sub: string, open: 'board' | 'items' | 'tickets' = 'board', more: Partial<NonNullable<ToastItem['ny']>> = {}): ToastItem => ({
     key: n.key, kind: 'nyNote', head, main, sub, ny: { look, open, right: '▶', seenKeys: [n.key], ...more },
   });
   switch (n.type) {
@@ -474,6 +479,16 @@ export function nyNoticeToast(n: NyNoticeItem): ToastItem | null {
       const main = n.items.length > 1 ? `${nyItemName(first)}ほか ${n.items.length - 1} つを奪われた` : `${nyItemName(first)}を奪われた`;
       return note('captured', 'CAPTURED', main, '拿捕された', 'items', { img: nyKnown(first) ? nyItemImg(first) : undefined });
     }
+    // 終わり（R02・1/5 5:00 のあと）: RESULT → VICTORY →（トロフィー）→ OTOSHIDAMA／MINI（並びは toastQueue の isEarlyToast と LATE）
+    case 'result':
+      return note('result', 'RESULT', '海戦が終わった', `1 位 ${n.winner.name} · ${n.winner.count} マス`);
+    case 'victory':
+      return note('victory', 'VICTORY!!', `${n.team.name}、優勝`, 'トロフィー「波を統べよ」', 'board', { right: '+6PT', stamp: 'WIN' });
+    case 'ticket':
+      return note('ticket', 'OTOSHIDAMA', 'お年玉が届いた', `優勝 · ${nyMonthDay(n.from)} のみ`, 'tickets', { right: 'TAP ▶', stamp: 'GET!' });
+    case 'mini':
+      return note('mini', 'MINI TICKET', '皆勤のお年玉が届いた', `全日 参戦 · ${nyMonthDay(n.from)} のみ`, 'tickets', { right: 'TAP ▶', lamps: n.days });
+    // 初日の出は札にしない（TreeRoot が R05 の場面で出す）
     default:
       return null;
   }

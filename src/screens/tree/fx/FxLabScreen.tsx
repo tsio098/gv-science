@@ -262,6 +262,18 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
       { key: 'ny_boss6:1', type: 'boss6' },
       { key: 'ny_bossdown:a', type: 'bossdown', boss: 0, took: true, by: 'まりな', me: false },
     ]) },
+    // 終わり（1/5 5:00 のあと・R02 の並び）: 優勝チーム = RESULT → VICTORY → トロフィー → OTOSHIDAMA／ほか = RESULT → トロフィー → MINI
+    { label: 'お正月 終わり（優勝チーム）', items: () => [
+      ...nyNotes([{ key: 'ny_result:1', type: 'result', team: NY_LAB_TEAM, rank: 1, count: 142, winner: { ...NY_LAB_TEAM, count: 142 }, mvp: 420, days: 8 }]),
+      ...nyNotes([{ key: 'ny_victory:1', type: 'victory', team: NY_LAB_TEAM }]),
+      nyLab(nyTrophyToast({ subject, id: 'ny_win', grade: 'E', name: '波を統べよ', pt: 6, desc: '優勝チーム' })),
+      ...nyNotes([{ key: 'ny_ticket:1', type: 'ticket', from: Date.parse('2027-01-07T00:00:00+09:00'), until: Date.parse('2027-01-08T00:00:00+09:00') }]),
+    ] },
+    { label: 'お正月 終わり（ほかのチーム・全日参戦）', items: () => [
+      ...nyNotes([{ key: 'ny_result:1', type: 'result', team: { slot: 3, name: '青嵐' }, rank: 2, count: 96, winner: { ...NY_LAB_TEAM, count: 142 }, mvp: 260, days: 11 }]),
+      nyLab(nyTrophyToast({ subject, id: 'ny_days6', grade: 'E', name: '各員がその務めを|果たすことを期待する', pt: 1, desc: '6 日 参戦' })),
+      ...nyNotes([{ key: 'ny_mini:1', type: 'mini', days: 11, from: Date.parse('2027-01-07T00:00:00+09:00'), until: Date.parse('2027-01-08T00:00:00+09:00') }]),
+    ] },
     { label: 'お正月 SUPPLY・CAPTURED', items: () => nyNotes([
       { key: 'ny_supply:1', type: 'supply', items: ['torpedo'], held: 3 },
       { key: 'ny_captured:1', type: 'captured', items: ['torpedo'] },

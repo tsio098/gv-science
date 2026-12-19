@@ -144,3 +144,16 @@ test('お正月: 出す前に件数が増えた札・DAY が既読にする TAKE
   assert.deepEqual(mergeToasts([], [ny('ny_taken:0-4'), ny('ny_taken:0-6')]).map((t) => t.key), ['ny_taken:0-6']);
   assert.deepEqual(mergeToasts([ny('ny_taken:0-4')], [ny('ny_taken:0-6')], new Set(['ny_taken:0-6'])).map((t) => t.key), ['ny_taken:0-4']);
 });
+
+test('お正月の終わり: RESULT → VICTORY は畳まずトロフィーより先・OTOSHIDAMA はトロフィーの後（R02）', () => {
+  const ny = (key, look) => ({ key, kind: 'nyNote', head: look, main: look, ny: { look } });
+  const nt = (key, grade) => ({ key, kind: 'nyTrophy', grade, head: 'EVENT TROPHY', main: key });
+  let q = [ny('t', 'ticket'), nt('mvp', 'F'), nt('win', 'E'), nt('d6', 'E'), ny('r', 'result'), ny('v', 'victory')];
+  const order = [];
+  while (q.length) {
+    const p = pickToast(q);
+    order.push(p.consumed.map((t) => t.key).join('+'));
+    q = p.rest;
+  }
+  assert.deepEqual(order, ['r', 'v', 'mvp+win+d6', 't']);
+});

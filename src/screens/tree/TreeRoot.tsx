@@ -116,6 +116,7 @@ import {
 import { openReportNext, reportRead } from './event/xmas/xmasReportOpen';
 import { dropTrophyMemo, loadTrophies } from './trophy/trophyData';
 import type { NyOpen, ToastItem } from './trophy/toastQueue';
+import { isEarlyToast } from './trophy/toastQueue';
 import '../../styles/tree.css';
 import '../../styles/tree-trophy.css';
 
@@ -267,6 +268,11 @@ function demoTickets(me: TreeMe, arena: ArenaInfo | null, subject: string): Tree
       ...base, kind: 'event' as const, id: `demo-xmas-${variant}`, pair: null, premium: false, eventId: 'xmas-2026', eventKind: 'xmas', eventName: 'LET THERE BE LIGHT',
       testRate: 0, usableFrom: null, usableUntil: null, variant,
     })),
+    // お正月のお年玉・ミニチケット（R04）の見本
+    ...(['otoshidama', 'mini'] as const).map((sub) => ({
+      ...base, subject: sub, kind: 'event' as const, id: `demo-ny-${sub}`, pair: null, premium: false, eventId: 'newyear-2027', eventKind: 'newyear', eventName: 'RULE THE WAVES',
+      testRate: 0, usableFrom: Date.parse('2027-01-07T00:00:00+09:00'), usableUntil: Date.parse('2027-01-08T00:00:00+09:00'), team: { slot: 0, name: '紅潮丸' },
+    })),
   ];
 }
 
@@ -358,7 +364,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
       dropTrophyMemo();
     }
     // LV.30 / LV.50 チケット・イベントのチケットが出た → ヘッダーのチケットの枚数を取り直す（一覧の「LV.50 チケットを見る」も）
-    if (items.some((t) => t.kind === 'level30' || t.kind === 'level50' || t.kind === 'evTicket' || t.xmas?.icon === 'ticket' || t.xmas?.icon === 'mini')) {
+    if (items.some((t) => t.kind === 'level30' || t.kind === 'level50' || t.kind === 'evTicket' || t.xmas?.icon === 'ticket' || t.xmas?.icon === 'mini' || t.ny?.look === 'ticket' || t.ny?.look === 'mini')) {
       dropTrophyMemo();
       loadTicketsRef.current();
     }
@@ -499,9 +505,12 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
         // REPORT はこのセッションで開いた回なら出さない（LINE から来た・もう読んだ）
         const xs = (r.xmas?.items ?? []).filter((n) => n.type !== 'report' || !reportRead.has(n.period)).map(xmasNoticeToast).filter((t): t is ToastItem => !!t);
         if (xs.length) bottleToasts.current = [...bottleToasts.current, ...xs];
-        // お正月の出来事（ENTRY・TEAM・DRAFT・開戦・DAY・DUEL・TAKEN・BOSS・BOSS DOWN・SUPPLY・CAPTURED）も同じ所に
+        // お正月の出来事（ENTRY・TEAM・DRAFT・開戦・DAY・DUEL・TAKEN・BOSS・BOSS DOWN・SUPPLY・CAPTURED・OTOSHIDAMA・MINI）も同じ所に。
+        // 終わりの RESULT・VICTORY はトロフィー（優勝・MVP）より先に出すので、すぐキューへ（R02）
         const ns = (r.ny?.items ?? []).map(nyNoticeToast).filter((t): t is ToastItem => !!t);
-        if (ns.length) bottleToasts.current = [...bottleToasts.current, ...ns];
+        const early = ns.filter(isEarlyToast);
+        if (early.length) pushToasts(early);
+        if (ns.length > early.length) bottleToasts.current = [...bottleToasts.current, ...ns.filter((t) => !isEarlyToast(t))];
         const list = (r.events ?? []).filter((e) => !fxSeen.current.has(e.key));
         if (!list.length || eventsShown.current) return;
         void preloadFxImages(); // 演出の画像を先にデコード（カクつき対策）
@@ -513,7 +522,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
         st.busy = false;
         then();
       });
-  }, []);
+  }, [pushToasts]);
   /**
    * ツリー・結果画面（isPendingView）に移ったときも取り直す（30 秒に 1 回まで）。問題を解いている画面にいる間は取らない（先生の指示）。
    * 解き終わって結果画面に移ったときは 30 秒以内でも必ず取る。

@@ -1,0 +1,31 @@
+/* お正月のチケット（ボード ⑩ R04・NyTicket.tsx）。ボードの r04.py の CSS を写した（.env → .nyk）*/
+.nyk { position: relative; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5)); }
+.nyk-gr { position: absolute; inset: 0; }
+.nyk-back { position: absolute; inset: 0; }
+.nyk-pix { position: absolute; left: 0; top: 0; max-width: none; image-rendering: pixelated; pointer-events: none; }
+.nyk-brush { font-family: 'Yuji Boku', 'Hiragino Mincho ProN', serif; font-weight: 400; }
+.nyk-txt { position: absolute; display: flex; flex-direction: column; gap: 9px; }
+.nyk-slip { position: absolute; box-sizing: border-box; background: #fff9f1; border: 2px solid; padding: 5px; }
+.nyk-dash { position: absolute; left: 0; top: 0; pointer-events: none; }
+.nyk-flap { position: absolute; inset: 0; pointer-events: none; transform: translateX(var(--dx, 0px)) rotate(var(--rt, 0deg)); transform-origin: 50% 0; }
+.nyk.h .nyk-flap { transform-origin: 100% 50%; }
+.nyk.snap .nyk-flap { transition: transform 0.25s ease; }
+.nyk-plate { position: absolute; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: inset 0 0 0 2px #ffe9a0; }
+.nyk-hit { position: absolute; border: 0; padding: 0; background: transparent; cursor: grab; touch-action: pan-y; }
+.nyk-used { position: absolute; transform: rotate(-10deg); border: 4px solid; padding: 10px 16px; font-size: 24px; letter-spacing: 0.14em; background: rgba(255, 249, 241, 0.9); }
+/* 切ったあと: 封は消え、中の札が出る（基底の形＝最後の形・動きは .tear の間だけ）*/
+.nyk.open.v .nyk-slip { transform: translateY(-66px); }
+.nyk.open.h .nyk-slip { transform: translateX(74px); }
+.nyk.open .nyk-flap { opacity: 0; visibility: hidden; }
+.nyk.open .nyk-dash { opacity: 0; }
+.nyk.used .nyk-gr, .nyk.expired .nyk-gr { filter: grayscale(0.9); opacity: 0.62; }
+.nyk.used .nyk-slip { display: none; }
+@keyframes nykFlyV { 0% { transform: translateX(var(--dx, 0px)) rotate(var(--rt, 0deg)); opacity: 1; visibility: visible; } 25% { transform: translate(60px, -14px) rotate(5deg); opacity: 1; } 100% { transform: translate(300px, -40px) rotate(26deg); opacity: 0; visibility: visible; } }
+@keyframes nykFlyH { 0% { transform: translateX(var(--dx, 0px)) rotate(var(--rt, 0deg)); opacity: 1; visibility: visible; } 30% { transform: translate(50px, -6px) rotate(6deg); opacity: 1; } 100% { transform: translate(230px, 60px) rotate(30deg); opacity: 0; visibility: visible; } }
+@keyframes nykSlV { 0%, 30% { transform: none; } 70% { transform: translateY(-76px); } 85% { transform: translateY(-62px); } 100% { transform: translateY(-66px); } }
+@keyframes nykSlH { 0%, 30% { transform: none; } 70% { transform: translateX(86px); } 85% { transform: translateX(70px); } 100% { transform: translateX(74px); } }
+.nyk.tear.v .nyk-flap { animation: nykFlyV 0.6s steps(10) both; }
+.nyk.tear.h .nyk-flap { animation: nykFlyH 0.6s steps(10) both; }
+.nyk.tear.v .nyk-slip { animation: nykSlV 1s steps(14) both; }
+.nyk.tear.h .nyk-slip { animation: nykSlH 1s steps(14) both; }
+@media (prefers-reduced-motion: reduce) { .nyk.tear .nyk-flap, .nyk.tear .nyk-slip { animation: none; } }

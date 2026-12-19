@@ -1741,7 +1741,15 @@ export type NyNoticeItem =
   | { key: string; type: 'boss6' }
   | { key: string; type: 'bossdown'; boss: number; took: boolean; by: string; me: boolean }
   | { key: string; type: 'supply'; items: string[]; held: number }
-  | { key: string; type: 'captured'; items: string[] };
+  | { key: string; type: 'captured'; items: string[] }
+  /** 元日の初日の出（1/1 0:00 のあと最初に開いたとき・札でなく R05 の場面で出す）*/
+  | { key: string; type: 'sunrise' }
+  /** 終わり（1/5 5:00 のあと・束 J3）: rank = 自分のチームの順位・winner = 優勝チーム・mvp = 自分の MVP スコア・days = 参加した日 */
+  | { key: string; type: 'result'; team: NyNoticeTeam; rank: number; count: number; winner: NyNoticeTeam & { count: number }; mvp: number; days: number }
+  | { key: string; type: 'victory'; team: NyNoticeTeam }
+  /** お年玉（優勝チームで 6 日以上）・ミニ（11 日すべて・優勝チーム以外）。from〜until = 使える時刻 */
+  | { key: string; type: 'ticket'; from: number; until: number }
+  | { key: string; type: 'mini'; days: number; from: number; until: number };
 export interface NyNotices {
   items: NyNoticeItem[];
 }

@@ -21,6 +21,7 @@ import { EvDayTag } from './event/EvParts';
 import { XMAS_MINI, XMAS_TICKET_AC, XmasTicketArt, XmasTicketLogo, xmasVariant } from './XmasTicketArt';
 import { xmasSfx } from './event/xmas/xmasSfx';
 import { ticketUse } from './event/xmas/xmasToastSeq';
+import { NyTicket } from './event/newyear/NyTicket';
 import '../../styles/tree-xmas-notice.css';
 import '../../styles/tree-ticket.css';
 import '../../styles/tree-event.css';
@@ -72,6 +73,12 @@ export function ArenaTicketScreen({ tickets, subjectName, onUsed, onBack, demo =
       <div className="tr-ar-head">
         {evOnly && tickets[0]!.eventKind === 'xmas' ? (
           <XmasTicketLogo />
+        ) : evOnly && tickets[0]!.eventKind === 'newyear' ? (
+          // お正月: 見出しの絵は無い → トーストのぽち袋＋OTOSHIDAMA（Claude の仮）
+          <>
+            <img className="crown" src="/tree/newyear/toast/win.png" alt="" style={{ width: 20, imageRendering: 'pixelated' }} />
+            <span className="tt-arc" style={{ fontSize: 12, color: '#FFE9A0', letterSpacing: '.08em' }}>OTOSHIDAMA</span>
+          </>
         ) : evOnly ? (
           <>
             <img className="crown" src={EV_ASSET(tickets[0]!.eventKind ?? 'halloween').icon2x} alt="" style={{ width: 28, imageRendering: 'pixelated' }} />
@@ -105,10 +112,15 @@ export function ArenaTicketScreen({ tickets, subjectName, onUsed, onBack, demo =
               <div className="tk-cap">
                 {demo
                   ? t.kind === 'abyss' ? 'ABYSS（見本）' : t.kind === 'level30' ? 'LV.30（見本）' : t.kind === 'level50' ? 'LV.50（見本）' : t.kind === 'event' ? 'イベント（見本）' : t.premium ? 'プレミアム（見本）' : '通常（見本）'
+                  : t.eventKind === 'newyear' ? `${t.subject === 'mini' ? 'ミニチケット' : 'お年玉'} · ${t.eventName ?? 'RULE THE WAVES'}`
                   : `${t.subject === 'live' ? 'LIVE' : subjectName(t.subject)} · ${t.kind === 'abyss' ? 'ABYSS' : t.kind === 'level30' ? 'LV.30' : t.kind === 'level50' ? 'LV.50' : t.kind === 'event' ? (t.eventName ?? 'EVENT') : '総合優勝'}`}
               </div>
             )}
-            <Ticket ticket={t} wide={wide} onUsed={onUsed} demo={demo} subjectName={subjectName(t.subject)} />
+            {t.kind === 'event' && t.eventKind === 'newyear' ? (
+              <NyTicket ticket={t} wide={wide} onUsed={onUsed} demo={demo} />
+            ) : (
+              <Ticket ticket={t} wide={wide} onUsed={onUsed} demo={demo} subjectName={subjectName(t.subject)} />
+            )}
           </div>
         ))}
         {demo && (
