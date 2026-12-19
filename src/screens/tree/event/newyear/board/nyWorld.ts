@@ -17,6 +17,8 @@ export interface NyWorldData {
   isolated: number[];
   marks: { cell: number; kind: string; slot: number }[];
   koma: { cell: number; slot: number; name: string; me: boolean }[];
+  /** 自分のコマを動かせる数（1 以上なら、コマの隣の自軍の海が緑の点線）*/
+  moves?: number;
 }
 export interface NySheet {
   i: number;
@@ -25,6 +27,8 @@ export interface NySheet {
   condK: string; cond: string; condC: string;
   /** 押せるボタン（attack / capture / reinforce / boss）と支援 */
   act: string; btn: string; sup: boolean; why: string;
+  /** 自分のコマを動かせるマス（ボード I01）*/
+  mv: boolean;
 }
 
 export const NY_BOSS_NAMES = ['ダイオウイカ', 'ミツクリザメ', 'リュウグウノツカイ', 'ダイオウグソクムシ', 'チョウチンアンコウ', 'デメニギス', 'フクロウナギ'];
@@ -506,7 +510,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   const tg = (t, i, good, team) => good ? { t, i: PIXI[i] || PIXI.buff, c: TEAM[M ?? 0][0], bd: TEAM[M ?? 0][2], bg: '#1E0E22' } : { t, i: PIXI[i] || PIXI.buff, c: team != null ? TEAM[team][0] : '#FFB4C0', bd: team != null ? TEAM[team][2] : '#6E1430', bg: '#0A1328' };
   const shown = (d) => { const v = Math.round(d) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };   // 守りは 10 倍で持つ
   function sheetOf(c) {
-    const s = { i: c.i, title: '', g: 'M0 0h5v5H0z', c: '#3C6FA8', numK: '', num: '', numSub: '', numC: '#FFFFFF', tags: [], condK: '', cond: '', condC: '#E8EEFF', act: '', btn: '', sup: false, why: '' };
+    const s = { i: c.i, title: '', g: 'M0 0h5v5H0z', c: '#3C6FA8', numK: '', num: '', numSub: '', numC: '#FFFFFF', tags: [], condK: '', cond: '', condC: '#E8EEFF', act: '', btn: '', sup: false, why: '', mv: MV.has(c.i) };
     if (c.kind === 'rock') return Object.assign(s, { title: '岩礁', g: 'M2 0h1v1H2zM1 1h3v1H1zM0 2h5v3H0z', c: '#8A96BC', cond: '島 · 隣の数に入らない', why: '通れない・挑めない' });
     if (c.kind === 'boss') {
       const name = NY_BOSS_NAMES[c.boss];
@@ -515,12 +519,12 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
         act: c.ch ? 'boss' : '', btn: 'ボス戦', why: c.ch ? '' : 'まだ包囲していない' });
     }
     if (c.kind === 'hq') return Object.assign(s, { title: (c.own >= 0 ? OPT.teamName(c.own) : '空き') + ' の本陣', g: TG[c.base], c: c.own >= 0 ? TEAM[c.own][0] : '#6E7896', why: c.own === M ? '奪えない · 隣のマスに挑める' : '奪えない' });
-    if (c.own < 0) return Object.assign(s, { title: '中立のマス', condK: '条件', cond: '正解 6 問以上（正答率 60%）· スコアがそのまま守備スコアに', act: c.ch ? 'capture' : '', btn: '占領', why: c.ch ? '' : 'まだ隣に自軍のマスがない' });
+    if (c.own < 0) return Object.assign(s, { title: '中立のマス', tags: c.depot ? [tg('補給拠点', 'buff', true)] : [], condK: '条件', cond: '正解 6 問以上（正答率 60%）· スコアがそのまま守備スコアに', act: c.ch ? 'capture' : '', btn: '占領', why: c.ch ? '' : 'まだ隣に自軍のマスがない' });
     const t = TEAM[c.own][0], isoTag = iso.has(c.i) ? [tg('孤立', 'iso', false, c.own === M ? null : c.own)] : [];
     if (c.own === M) {
       if (isFort(c)) return Object.assign(s, { title: '自軍のマス · 要塞', g: TG[M], c: t, numK: '守備スコア', num: shown(c.def), tags: [tg('要塞 · 取られない', 'tower', true)], why: '要塞は補強できない' });
       return Object.assign(s, { title: '自軍のマス' + (c.mk === 'toride' ? ' · 砦' : ''), g: TG[M], c: t, numK: '守備スコア', num: shown(c.mk === 'toride' ? c.def * 1.2 : c.def), numSub: c.mk === 'toride' ? '（' + shown(c.def) + '）' : '',
-        tags: isoTag.concat(c.mk === 'toride' ? [tg('砦 守備スコア +20%', 'tower', true)] : []),
+        tags: isoTag.concat(c.mk === 'toride' ? [tg('砦 守備スコア +20%', 'tower', true)] : []).concat(c.enc >= 0 && c.enc !== M ? [tg('包囲 1 回目', 'iso', false, c.enc)] : []).concat(MINES.has(c.i) ? [tg('機雷', 'buff', true)] : []),
         condK: '補強', cond: 'スコア ' + shown(c.def) + ' を超えれば守備スコアを書き換え · 低ければそのまま', act: 'reinforce', btn: '補強' });
     }
     const tn = OPT.teamName(c.own);
@@ -529,9 +533,11 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     const f = fxOf(c), need = f.need, no = need > 1000;
     const tags = f.atk.map((a) => tg(a[0] + ' +' + a[1] + '%', a[2], true)).concat(f.tm.map((x) => x[1] < 0 ? tg(x[0] + ' ' + x[1] + ' 秒', x[2], true) : tg(x[0] + ' +' + x[1] + ' 秒', x[2], false, c.own)));
     if (c.mk === 'toride') tags.push(tg('砦 守備スコア +20%', 'tower', false, c.own));
+    if (SUPS.has(c.i)) tags.push(tg('支援マーク', 'buff', true));
     return Object.assign(s, { title: tn + ' のマス', g: TG[c.own], c: t, numK: '守備スコア', num: shown(f.def), numSub: c.mk === 'toride' ? '（' + shown(c.def) + '）' : '', tags,
       condK: '条件', cond: '正解 6 問以上 · スコア ' + (no ? '満点でも届かない' : need.toFixed(1) + ' 以上') + (f.mult > 1 ? '（×' + f.mult.toFixed(2) + '）' : ''), condC: no ? '#FFB4C0' : '#E8EEFF',
-      act: c.ch && !no ? 'attack' : '', btn: '攻撃', sup: !!c.ch && !no, why: no ? '満点でも守備スコアに届かない' : c.ch ? '' : '隣に自軍のマスがない' });
+      // 見積もり（陣形だけ）で届かなくても止めない: 支援マーク・バフ・総攻撃で届くことがある（決めるのは挑戦の前の画面 = Proxy の条件）
+      act: c.ch ? 'attack' : '', btn: '攻撃', sup: !!c.ch, why: c.ch ? '' : '隣に自軍のマスがない' });
   }
 
   // ---------- 盤面を入れ替える
@@ -540,7 +546,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   const selGem = new T.Mesh(new T.OctahedronGeometry(3.4, 0), new T.MeshBasicMaterial({ color: '#FFFFFF' })); selGem.scale.set(1, 1.5, 1); selHex.add(selGem);
   let selC = null;
   // アイテムでマスを選ぶ（M13・束 F）: PICK = 使えるマスか（挑めるマスと同じ流れる点線で光る）。艦砲射撃は選んだマスと隣を黄の点線
-  let PICK = null, PICK_ID = '', LAST = null, MINES = new Set(), TORIDES = new Set(), RESORT = new Set();
+  let PICK = null, PICK_ID = '', LAST = null, MINES = new Set(), TORIDES = new Set(), RESORT = new Set(), MV = new Set(), SUPS = new Set();
   const own0 = (c) => c.kind === '' && c.own === M;
   const PICKS = {
     torpedo: (c) => c.kind === '' && c.own >= 0 && c.own !== M && !isFort(c) && nbrs(c, (n) => n.own === M && n.kind !== 'boss').length > 0,
@@ -564,11 +570,13 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     for (const m of data.marks) if (m.kind === 'fort' || (m.kind === 'toride' && !mk.has(m.cell))) mk.set(m.cell, m.kind);
     MINES = new Set(data.marks.filter((m) => m.kind === 'mine').map((m) => m.cell));
     TORIDES = new Set(data.marks.filter((m) => m.kind === 'toride').map((m) => m.cell));
+    SUPS = new Set(data.marks.filter((m) => m.kind === 'sup' + M).map((m) => m.cell));   // 味方の支援マーク（Proxy は自分のチームの分だけ返す）
     if (data.done) RESORT = new Set(data.done);   // 再出撃で選べるマス（取り直すたびに）
     for (const c of list) {
       const s = data.cells.slice(c.i * 6, c.i * 6 + 6), open = c.day <= Math.min(dayNow, 12);
       c.vis = !open ? 0 : s === '??????' ? 1 : 2;
       c.own = c.vis === 2 && s[0] !== '-' ? +s[0] : -1; c.def = c.vis === 2 ? parseInt(s.slice(1, 4), 36) : 0; c.mk = mk.get(c.i) || ''; c.ch = 0;
+      c.enc = c.vis === 2 && s[4] !== '-' ? +s[4] : -1; c.depot = c.vis === 2 && (parseInt(s[5], 36) & 1) === 1;   // 包囲 1 回目のチーム・補給拠点
     }
     if (M != null) for (const c of list) {
       if (c.vis !== 2 || c.own === M || c.kind === 'rock' || c.kind === 'hq' || isFort(c)) continue;
@@ -577,8 +585,11 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     }
     // 艦砲射撃は霧の中のマスにも撃てる（Proxy は開いているマスならどこでも）
     if (PICK) for (const c of list) c.ch = (c.vis === 2 || (PICK_ID === 'bombard' && c.vis === 1)) && PICK(c) ? 1 : 0;
+    // コマを動かせるマス = 自分のコマの隣の自軍の海（Proxy の komaCanMove と同じ・アイテムを選ぶ間は出さない）
+    const myK = !PICK && (data.moves || 0) > 0 ? data.koma.find((k) => k.me) : null, kc = myK ? list[myK.cell] : null;
+    MV = new Set(kc ? nbrs(kc, (n) => n.vis === 2 && own0(n)).map((n) => n.i) : []);
     OWN_D.fill(0);
-    for (const c of list) { const o = ((c.r + OFF) * N + (c.q + OFF)) * 4; OWN_D[o] = c.vis === 2 ? c.own + 1 : 0; OWN_D[o + 1] = c.ch; OWN_D[o + 2] = c.kind === 'rock' ? 1 : 0; OWN_D[o + 3] = c.vis === 2 ? 255 : c.vis === 1 ? 128 : 0; }
+    for (const c of list) { const o = ((c.r + OFF) * N + (c.q + OFF)) * 4; OWN_D[o] = c.vis === 2 ? c.own + 1 : 0; OWN_D[o + 1] = c.ch; OWN_D[o + 2] = c.kind === 'rock' ? 1 : MV.has(c.i) ? 2 : 0; OWN_D[o + 3] = c.vis === 2 ? 255 : c.vis === 1 ? 128 : 0; }
     ownTex.needsUpdate = true;
     // 作り直す
     clearFx(); freeGroup(dyn); scene.remove(dyn); dyn = new T.Group(); scene.add(dyn);
@@ -598,6 +609,13 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       else if (c.own >= 0 && c.mk === 'toride') { lightToride(b, x, z, c.own); for (let i = 0; i < 7; i++) { const a = (i * 60 + 30) * Math.PI / 180, rr = i === 6 ? 0 : 12.5; foam(x + Math.cos(a) * rr, z + Math.sin(a) * rr, 1.6, 1); } }
     }
     if (b.p.length) dyn.add(b.mesh());
+    // 補給拠点 = 中立のマスから金の光の柱・味方の支援マーク = マスの面にチームの色の輪（ボード B03）
+    for (const c of list) {
+      if (c.vis !== 2 || c.kind) continue;
+      const [x, z] = W3(c.q, c.r);
+      if (c.depot && c.own < 0) { const m = new T.Mesh(new T.CylinderGeometry(7, 9, 1, 6, 1, true).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#FFD84A', transparent: true, opacity: 0.32, side: T.DoubleSide, depthWrite: false, fog: false })); m.position.set(x, 0.6, z); m.scale.set(1, 46, 1); m.renderOrder = 4; m.castShadow = false; dyn.add(m); }
+      if (SUPS.has(c.i) && M != null) { const m = new T.Mesh(new T.RingGeometry(9, 12, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: TEAM[M][0], fog: false })); m.position.set(x, 1.1, z); m.renderOrder = 4; dyn.add(m); }
+    }
     if (gb.p.length) { const m = gb.mesh(new T.MeshBasicMaterial({ vertexColors: true })); m.castShadow = false; dyn.add(m); }
     // 灯浮標（マスの角に 6 つ。守り 1000 で 6 つ点く）
     const pts = []; list.forEach((c) => { if (c.vis !== 2 || c.own < 0 || c.kind || isFort(c)) return; const n = Math.round(Math.min(1000, c.def / 10) / 1000 * 6), [x, z] = W3(c.q, c.r);

@@ -5,6 +5,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import '../../../../styles/tree-xmas-social.css';
+import { decoArt } from '../newyear/nyTeams';
 
 /** Proxy の中身の名前（src/xmas.js GIFT_ITEMS）→ 絵の名前 */
 const ART: Record<string, string> = { holly: 'holly', snow: 'snow', bell: 'bell', santa_hat: 'hat', coral: 'coral', star_wreath: 'wreath' };
@@ -48,6 +49,9 @@ export function useDecoPaths(on: boolean) {
 
 /** 飾りの絵だけ（size = 44 マスのセルの px）*/
 export function DecoArt({ item, size, paths }: { item: string; size: number; paths: Paths | null }) {
+  // お正月のチームの飾り（'ny' + 枠・132px の絵 = 44 マス × 3）
+  const ny = decoArt(item);
+  if (ny) return <img src={ny.src} width={size} height={size} alt="" aria-hidden="true" style={{ display: 'block', imageRendering: 'pixelated', filter: ny.filter }} />;
   const art = paths?.[ART[item] ?? ''];
   if (!art) return null;
   return (
@@ -63,7 +67,7 @@ export function DecoArt({ item, size, paths }: { item: string; size: number; pat
 export function DecoTile({ item, tile, paths, children }: { item: string | null | undefined; tile: number; paths: Paths | null; children: ReactNode }) {
   if (!item) return <>{children}</>;
   return (
-    <span className="xm-deco" aria-label={`飾り: ${DECO_NAME[item] ?? item}`}>
+    <span className="xm-deco" aria-label={`飾り: ${DECO_NAME[item] ?? (decoArt(item) ? 'チームの飾り' : item)}`}>
       {children}
       <span className="xm-deco-art" style={{ width: tile * 2, height: tile * 2, marginLeft: -tile, marginTop: -tile }}>
         <DecoArt item={item} size={tile * 2} paths={paths} />

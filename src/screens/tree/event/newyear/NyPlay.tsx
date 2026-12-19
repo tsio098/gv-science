@@ -170,7 +170,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
                       </div>
                       {c.own >= 0 && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                          <span style={{ fontSize: 12, color: '#9FC3DA' }}>守備スコア{c.defUp ? ` （砦 +${Math.round(c.defUp * 100)}%）` : ''}</span>
+                          <span style={{ fontSize: 12, color: '#9FC3DA' }}>守備スコア{c.defUp ? ` （砦 +${Math.round(c.defUp * 100)}%）` : ''}{c.komaUp ? ` （コマ +${Math.round(c.komaUp * 100)}%）` : ''}</span>
                           <span className="arc chrome" style={{ fontSize: 28, lineHeight: 1, backgroundImage: SEAC }}>{f1(c.def)}</span>
                         </div>
                       )}

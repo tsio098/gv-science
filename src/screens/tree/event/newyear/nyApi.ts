@@ -98,6 +98,8 @@ export interface NyBoardView {
   scout?: number | null;
 }
 export const nyBoard = () => nyGet<NyBoardView>('board');
+/** 自分のコマを隣の自軍の海へ 1 つ動かす（I01）*/
+export const nyKomaMove = (cell: number) => nyPost<{ ok: true; cell: number }>('koma/move', { cell });
 
 /** 結果の画面（束 J4・Proxy src/newyear_result.js）。ready: false = 1/5 5:00 のあとトロフィーとチケットを渡し終えるまで */
 export interface NyResultMvp { name: string; slot: number | null; score: number; cap: number; duel: number; boss: number; kill: number; wear: string[] }

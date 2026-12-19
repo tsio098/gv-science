@@ -1260,6 +1260,8 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
           onStaffQuestions={me.grade === '先生' ? () => setView({ kind: 'staffQuestions' }) : undefined}
           onStaffEvent={me.grade === '先生' ? () => setView({ kind: 'eventStaff', back: { kind: 'tree' } }) : undefined}
           onFxLab={me.grade === '先生' ? () => setView({ kind: 'fxlab' }) : undefined}
+          // お正月の入口: 申請の受付（12/22 0:00）から終わりまで・高3・既卒と先生だけ（ノードは 12/26 からなので、それまではここと通知から入る）
+          onNewyear={/高3|既卒|先生/.test(me.grade ?? '') && Date.now() >= Date.parse('2026-12-22T00:00:00+09:00') && Date.now() < Date.parse('2027-01-08T00:00:00+09:00') ? () => setView({ kind: 'newyear', n: Date.now() }) : undefined}
           // 期限の過ぎた季節イベントのチケットは数えない（2026-10-22 修正）
           tickets={usableTicketCount(tickets, Date.now())}
           onTickets={() => setView({ kind: 'tickets', back: { kind: 'tree' } })}

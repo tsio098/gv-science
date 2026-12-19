@@ -459,6 +459,8 @@ export interface NyCond {
   own: number;
   def: number;
   defUp: number;
+  /** 守る側のコマがいるマス +10%（ふつうの挑戦だけ）*/
+  komaUp?: number;
   thr: number;
   mult: number;
   bonus: { t: string; p: number }[];

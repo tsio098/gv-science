@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { NyBoardView, NyDuelFoe, NyDuelList, NyItemId } from '../nyApi';
-import { nyBoard, nyDuelList, nyUseItem } from '../nyApi';
+import { nyBoard, nyDuelList, nyKomaMove, nyUseItem } from '../nyApi';
 import { TreeApiError } from '../../../../../lib/treeApi';
 import { ITEM_WHY, nyItem, nyItemImg } from '../nyItemText';
 import { mdhm } from '../nyTeams';
@@ -69,6 +69,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   const [rec, setRec] = useState<NonNullable<NyBoardView['recovered']> | null>(null);
   const [iDone, setIDone] = useState<string | null>(null);
   const [iBusy, setIBusy] = useState(false);
+  const [mvBusy, setMvBusy] = useState(false);
   useEffect(() => { if (v?.recovered) setRec(v.recovered); }, [v]);
   const capStarted = useRef(false);
   // I01: 選んだマスにほかの子のコマがあれば、相手の一覧（表面確率・挑めるか）を取る。名前の札は盤面に出さず、タップしたときだけ見せる（12-19 先生）
@@ -102,7 +103,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   useEffect(() => {
     if (!v?.ready || !v.cells || !stageRef.current) return;
     names.current = new Map(v.teams.map((t) => [t.slot, t.name]));
-    const data = { map: v.map, day: v.day, cells: v.cells, slot: v.slot, isolated: v.isolated ?? [], marks: v.marks ?? [], koma: v.koma ?? [], done: v.done ?? [] };
+    const data = { map: v.map, day: v.day, cells: v.cells, slot: v.slot, isolated: v.isolated ?? [], marks: v.marks ?? [], koma: v.koma ?? [], done: v.done ?? [], moves: v.me?.moves ?? 0 };
     if (!world.current) {
       try {
         world.current = bootWorld(stageRef.current, NY_ASSET, { onSelect: setSh, teamName: (s) => names.current.get(s) ?? '' });
@@ -110,6 +111,8 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
         world.current.home();
         setBooted(true);
       } catch {
+        world.current?.dispose();   // 途中まで立ち上がった分を片づける（「もう一度」で最初から）
+        world.current = null;
         setErr('この端末では盤面を描けませんでした');
       }
     } else world.current.update(data);
@@ -332,6 +335,12 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
               );
             })}
             </div>
+            )}
+            {/* I01: 緑の点線のマス = 自分のコマを動かせる（動かしたら盤面を取り直す・動かせなくても取り直す）*/}
+            {sh.mv && !item && (v?.me?.moves ?? 0) > 0 && (
+              <button type="button" className="ny-cta2" disabled={mvBusy} onClick={() => { setMvBusy(true); nyKomaMove(sh.i).catch(() => {}).finally(() => { setMvBusy(false); w?.select(null); setN((x) => x + 1); }); }} style={{ borderColor: '#3DF29A', fontSize: 15 }}>
+                コマを動かす（あと {v?.me?.moves}）
+              </button>
             )}
             {going ? (
               <button type="button" className="ny-cta" disabled={!ok('attack')} onClick={() => act('attack', sh.i)}>続きから</button>

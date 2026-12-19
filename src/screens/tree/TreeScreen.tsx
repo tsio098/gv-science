@@ -78,6 +78,8 @@ interface Props {
   onStaffQuestions?: () => void;
   /** 先生用 季節イベントの生徒の状況（2026-10-21）*/
   onStaffEvent?: () => void;
+  /** お正月の入口（12/22 0:00 から・高3・既卒と先生だけ・決定 11-05 21:29・12-18）*/
+  onNewyear?: () => void;
   /** 先生用アカウントだけ: 演出の確認（5 つの演出を何度でも再生。2026-10-17 夕方）*/
   onFxLab?: () => void;
   /** 未使用のチケットの枚数（ABYSS・総合優勝）。1 枚以上のときだけヘッダーにボタン */
@@ -668,6 +670,19 @@ export function TreeScreen(props: Props) {
             >
               <Ico id="i-star" size={15} />
               アイコンの着せ替え
+            </button>
+          )}
+          {props.onNewyear && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenu(false);
+                props.onNewyear?.();
+              }}
+            >
+              <Ico id="i-star" size={15} />
+              RULE THE WAVES
             </button>
           )}
           {props.onStaff && (

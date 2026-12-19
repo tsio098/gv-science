@@ -132,7 +132,8 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   }, [drafting]);
   // 1/5 5:00 を盤面で迎えたら取り直す（phase が end になり結果の画面へ）。end が返るまで、返事が来てから 30 秒あけて繰り返す（Codex 12-19）
   const endAt = view ? Date.parse(view.times.end) : NaN;
-  const crossed = view?.phase === 'play' && now >= endAt;
+  // 申請の画面を開いたまま 12/24 0:00 を迎えたときも取り直す（締め切りのあとの画面へ）
+  const crossed = (view?.phase === 'play' && now >= endAt) || (view?.phase === 'apply' && now >= Date.parse(view.times.close));
   const crossTries = useRef(0);
   useEffect(() => {
     if (!crossed) { crossTries.current = 0; return; }
