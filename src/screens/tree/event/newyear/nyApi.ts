@@ -316,3 +316,47 @@ export type NyBossOp =
   | { op: 'retreat' };
 export const nyBossStep = (id: string, ver: number, o: NyBossOp) => nyPost<NyBossView>('boss/step', { id, ver, ...o });
 export const nyBossAway = (id: string, op: 'leave' | 'back', seq: number) => nyPost<NyBossView>('boss/step', { id, op, seq });
+
+/* ── 航海記（束 H・Proxy src/newyear_story.js）── */
+export type NyRoute = '紅' | '白' | '金';
+export type NyItemGot = 'fortress' | 'bombard' | 'toride' | 'torpedo' | 'mine';
+export interface NyStoryChoice {
+  /** 元の並び（本文 text.json の c[k]）*/
+  k: number;
+  flag?: boolean;
+  route?: NyRoute;
+  ending?: string;
+  /** 試練（フラグでやさしくなったものは alt = 'trial'）*/
+  trial?: string;
+  /** 効き目の文（「今日: …」「次の 1 回: …」「翌朝: 魚雷」）。選ぶときに送り返す */
+  eff?: string | null;
+  /** パーツ（スキル名・NY_PART の鍵）*/
+  part?: string | null;
+  alt?: 'trial' | 'part';
+  lot?: string[];
+}
+export interface NyStoryStep { day: number; node: string; k: number | null; res: 'ok' | 'ng' | '-' | null }
+export interface NyStoryView {
+  ok: true;
+  /** 0 = 12/25 出航の朝 … 10 = 1/4 */
+  day: number;
+  last: number;
+  over: boolean;
+  route: NyRoute | null;
+  fish: string;
+  flags: string[];
+  path: NyStoryStep[];
+  /** trial = 選んだときに見えていた試練 */
+  prev: (NyStoryStep & { got: { item: NyItemGot | null; part: string | null; n: number | null; lot?: string } | null; trial: string | null }) | null;
+  /** 次の場面の時刻（ms）*/
+  next: number | null;
+  ending?: string;
+  /** 昨日の試練の結果待ち・朝の処理待ち: 場面を出さない */
+  pending?: true;
+  node?: string;
+  choices?: NyStoryChoice[];
+  picked?: (NyStoryChoice & { at: number; now?: { state: 'ok' | 'ng' | 'wait'; got: number } }) | null;
+  mates?: { 紅: number; 白: number; 金: number; wait: number };
+}
+export const nyStory = () => nyGet<NyStoryView>('story');
+export const nyStoryPick = (body: { node: string; k: number; eff: string | null; name?: string }) => nyPost<NyStoryView>('story/pick', body);

@@ -16,7 +16,7 @@ import type { NySheet } from './nyWorld';
 import { bootWorld } from './nyWorld';
 
 type World = ReturnType<typeof bootWorld>;
-export type NyBoardAct = 'attack' | 'capture' | 'reinforce' | 'support' | 'boss' | 'duel' | 'spar' | 'parts' | 'items';
+export type NyBoardAct = 'attack' | 'capture' | 'reinforce' | 'support' | 'boss' | 'duel' | 'spar' | 'parts' | 'items' | 'story';
 /** 占領・奪取の演出（守りは点）*/
 export interface NyCapture { cell: number; from: { own: number; def: number }; to: { own: number; def: number } }
 const CHALLENGE = new Set(['attack', 'capture', 'reinforce']);
@@ -314,8 +314,10 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
                 <span style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 5 }}><svg viewBox="0 0 7 7" width="12" height="12" aria-hidden="true"><path shapeRendering="crispEdges" fill="#B8F6FF" d={BOSS_EYE} /></svg>ボス {v.boss}</span>
               </>
             )}
+            {/* 航海記（束 H・Claude の仮: 入口はここ）*/}
+            <button type="button" disabled={!ok('story')} onClick={() => act('story')} style={{ marginLeft: 'auto', height: 44, boxSizing: 'border-box', padding: '0 12px', border: '1.5px solid rgba(255,80,104,.55)', background: 'transparent', color: '#E8EEFF', fontSize: 12 }}>航海記</button>
             {v.items != null && (
-              <button type="button" disabled={!ok('items')} onClick={() => act('items')} style={{ marginLeft: 'auto', height: 44, boxSizing: 'border-box', padding: '0 12px', border: '1.5px solid rgba(0,229,255,.45)', background: 'transparent', color: '#E8EEFF', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button type="button" disabled={!ok('items')} onClick={() => act('items')} style={{ height: 44, boxSizing: 'border-box', padding: '0 12px', border: '1.5px solid rgba(0,229,255,.45)', background: 'transparent', color: '#E8EEFF', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 12 }}>アイテム</span><span className="px" style={{ fontSize: 8, color: '#00E5FF' }}>{v.items}</span>
               </button>
             )}

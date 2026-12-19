@@ -27,6 +27,7 @@ import { NyItems } from './NyItems';
 import type { NyBossView } from './nyApi';
 import { NyBossBattle, NyBossEntry, NyBossResult } from './NyBoss';
 import { NyPartsScreen } from './NyPartsScreen';
+import { NyStory } from './NyStory';
 import '../../../../styles/tree-newyear.css';
 
 interface Props {
@@ -86,6 +87,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport }: Props) 
   const [items, setItems] = useState<Items | null>(null);
   const [boss, setBoss] = useState<{ k: 'entry'; cell: number } | { k: 'battle' | 'result'; view: NyBossView } | null>(null);
   const [parts, setParts] = useState(false);
+  const [story, setStory] = useState(false);
   const [boardKey, setBoardKey] = useState(0);   // アイテムを使ったあと盤面を作り直す（霧・印・守備スコアを取り直す）
   useEffect(() => {
     onSolving?.(play?.k === 'play' || boss?.k === 'battle');   // ボス戦は出題のあいだも通知を止めたいので戦闘の間ずっと
@@ -224,19 +226,23 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport }: Props) 
       {sc === 'board' && !play && !duel && boss?.k === 'battle' && <NyBossBattle key={boss.view.id} init={boss.view} onEnd={(v) => setBoss({ k: 'result', view: v })} />}
       {sc === 'board' && !play && !duel && boss?.k === 'result' && <NyBossResult view={boss.view} onBoard={() => { setBoss(null); setBoardKey((x) => x + 1); }} />}
       {sc === 'board' && !play && !duel && !boss && parts && <NyPartsScreen onBack={() => setParts(false)} />}
-      {sc === 'board' && (!play || play.k === 'capture') && !duel && !boss && !parts && !news?.length && items?.k !== 'list' && (
+      {sc === 'board' && !play && !duel && !boss && !parts && story && (
+        <NyStory onBack={() => { setStory(false); setBoardKey((x) => x + 1); }} onParts={() => { setStory(false); setParts(true); }} />
+      )}
+      {sc === 'board' && (!play || play.k === 'capture') && !duel && !boss && !parts && !story && !news?.length && items?.k !== 'list' && (
         <Suspense fallback={<div className="tr-center"><div className="tr-spinner" /></div>}>
           <NyBoard
             key={`${boardKey}-${items?.k === 'pick' ? items.id : ''}`}
             now={now}
             onClose={back}
-            can={(a) => PLAY_ACTS.has(a) || DUEL_ACTS.has(a) || a === 'items' || a === 'boss' || a === 'parts'}
+            can={(a) => PLAY_ACTS.has(a) || DUEL_ACTS.has(a) || a === 'items' || a === 'boss' || a === 'parts' || a === 'story'}
             item={items?.k === 'pick' && !play ? { id: items.id, n: items.n } : null}
             onItemExit={(to) => { setItems(to === 'back' ? { k: 'list' } : null); setBoardKey((x) => x + 1); }}
             onResortie={(cell) => { setItems(null); setPlay({ k: 'brief', cell, support: false }); }}
             onAct={(a, cell) => {
               if (a === 'items') setItems({ k: 'list' });
               else if (a === 'parts') setParts(true);
+              else if (a === 'story') setStory(true);
               else if (a === 'boss' && cell != null) setBoss({ k: 'entry', cell });
               else if (a === 'duel' || a === 'spar') setDuel({ k: 'list', kind: a });
               else if (cell != null && PLAY_ACTS.has(a)) setPlay({ k: 'brief', cell, support: a === 'support' });
