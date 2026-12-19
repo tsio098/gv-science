@@ -138,7 +138,7 @@ export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack:
                 </div>
               </div></div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {['ボス戦は 1 日 1 回 · 始めた時点で今日の 1 回を使う', '最大 8 ラウンド · 途中で撤退もできる', '画面を離れると 5 秒で戦闘が終わる'].map((t) => (
+                {['1 日 1 回', '最大 8 ラウンド'].map((t) => (
                   <div key={t} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}><span aria-hidden="true" style={{ flex: 'none', width: 6, height: 6, marginTop: 6, background: '#FF5068' }} /><span style={{ fontSize: 12, lineHeight: 1.5, color: '#C4DDEC' }}>{t}</span></div>
                 ))}
               </div>
@@ -150,7 +150,7 @@ export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack:
           <div className="pxtop" style={{ padding: '2px 2px 0', background: '#3D74B8' }}>
             <div className="pxtop" style={{ padding: '16px 16px calc(26px + env(safe-area-inset-bottom, 0px))', background: '#06142C', display: 'flex' }}>
               {info && (info.can || info.id) ? (
-                <button type="button" className="nyp-cta px2 dot" disabled={busy} style={{ flex: 1, background: '#FF5068', color: '#140A05' }} onClick={start}>{info.id ? '続きから' : '挑戦する（今日の 1 回を使う）'}</button>
+                <button type="button" className="nyp-cta px2 dot" disabled={busy} style={{ flex: 1, background: '#FF5068', color: '#140A05' }} onClick={start}>{info.id ? '続きから' : '挑戦する'}</button>
               ) : (
                 <button type="button" className="nyp-cta px2 dot" disabled style={{ flex: 1, background: '#1C2C58', color: '#8A9AC8' }}>{why ?? '読み込み中'}</button>
               )}
