@@ -252,7 +252,8 @@ export interface NyDuelView {
 export interface NyDuelNews { id: string; day: number; /** 終えた時刻 */ at: number; name: string; slot: number; res: 0 | 1; took: number[]; info: NyDuelInfo | null }
 export const nyDuelList = () => nyGet<NyDuelList>('duel');
 export const nyDuelGet = (id: string) => nyGet<NyDuelView>(`duel?id=${encodeURIComponent(id)}`);
-export const nyDuelStart = (h: string, kind: 'duel' | 'spar') => nyPost<NyDuelView>('duel/start', { h, kind });
+/** cell = 選んだときの相手のマス（一騎打ち・動いていれば MOVED）*/
+export const nyDuelStart = (h: string, kind: 'duel' | 'spar', cell: number | null = null) => nyPost<NyDuelView>('duel/start', cell == null ? { h, kind } : { h, kind, cell });
 export const nyDuelStep = (id: string, slots: (string | null)[], giveup = false, ver?: number) => nyPost<NyDuelView>('duel/step', giveup ? { id, giveup: true } : { id, slots, ver });
 export const nyDuelNews = () => nyGet<{ ok: true; news: NyDuelNews[] }>('duel/news');
 export const nyDuelSeen = (ids: string[]) => nyPost<{ ok: true }>('duel/seen', { ids });

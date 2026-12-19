@@ -28,7 +28,7 @@ const hexPath = (cx: number, cy: number, r: number) =>
 /** 隣 6 つの並び（Proxy の nb と同じ地図の向き: 右・右上・左上・左・左下・右下）*/
 const NB_POS = [[0, 0], [1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 const WHY: Record<string, string> = {
-  used: '今日の回数は使い切りました', taken: 'ほかの子が先に挑みました', home: '本陣にいる子には挑めません', in_duel: '終わっていない対戦があります', closed: 'いまは挑めません',
+  moved: '相手のコマが動きました。選び直してください', used: '今日の回数は使い切りました', taken: 'ほかの子が先に挑みました', home: '本陣にいる子には挑めません', in_duel: '終わっていない対戦があります', closed: 'いまは挑めません',
   bad_foe: 'この子には挑めません', not_member: 'チームに入っていません', event_not_ready: '準備中です', retry: 'もう一度押してください', not_open: 'まだ始まっていません',
   stale: '画面が古かったので読み直しました', late: '時間切れ · 確認中',
 };
@@ -191,7 +191,9 @@ function TakeHex({ map, foeSlot, mySlot }: { map: NonNullable<NyDuelFoe['map']>;
     </svg>
   );
 }
-export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted }: {
+export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted, fromBoard }: {
+  /** 盤面のコマから入った（戻るは盤面へ）*/
+  fromBoard?: boolean;
   kind: Kind;
   foe: NyDuelFoe;
   L: NyList;
@@ -206,7 +208,7 @@ export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted }: 
   const start = () => {
     if (busy) return;
     setBusy(true); setErr(null);
-    nyDuelStart(foe.h, kind).then(onStarted).catch((e) => {
+    nyDuelStart(foe.h, kind, duel ? foe.cell : null).then(onStarted).catch((e) => {
       setBusy(false);
       // 終わっていない対戦があれば、そこへ
       if (e instanceof TreeApiError && e.code === 'IN_DUEL' && typeof e.detail?.id === 'string') nyDuelGet(e.detail.id).then(onStarted).catch((x) => setErr(whyOf(x)));
@@ -224,7 +226,7 @@ export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted }: 
   return (
     <div className="ny-page">
       <div className="ny-head">
-        <Back onClick={onBack} aria="相手の一覧へ戻る" />
+        <Back onClick={onBack} aria={fromBoard ? '盤面へ戻る' : '相手の一覧へ戻る'} />
         <h1 className="ny-h1"><span className="px">{duel ? 'DUEL' : 'PRACTICE'}</span><span className="sub">{duel ? '一騎打ち' : '模擬戦'}</span></h1>
         <span className="ny-head-r" style={{ whiteSpace: 'pre-line', lineHeight: 1.4 }}>{duel ? `一騎打ち 残り ${left}\n${untilText(L.next, now)}` : `模擬戦 残り ${left}`}</span>
       </div>

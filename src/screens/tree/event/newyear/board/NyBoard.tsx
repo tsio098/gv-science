@@ -6,8 +6,8 @@
  *   - item: アイテムでマスを選ぶ（ボード ⑪ M13・束 F）。使えるマスだけ光る → 選ぶ → 使う（POST /tree/newyear/item/use）。再出撃は使ってから挑戦の前の画面へ
  */
 import { useEffect, useRef, useState } from 'react';
-import type { NyBoardView, NyItemId } from '../nyApi';
-import { nyBoard, nyUseItem } from '../nyApi';
+import type { NyBoardView, NyDuelFoe, NyDuelList, NyItemId } from '../nyApi';
+import { nyBoard, nyDuelList, nyUseItem } from '../nyApi';
 import { TreeApiError } from '../../../../../lib/treeApi';
 import { ITEM_WHY, nyItem, nyItemImg } from '../nyItemText';
 import { mdhm } from '../nyTeams';
@@ -38,7 +38,9 @@ const DG_PAN = 'M8 1.5v13M1.5 8h13M8 1.5l-2 2M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1
 const DG_ROT = 'M11.6 5.2A5.4 5.4 0 1 0 13.2 9.6M13.6 2.4v3.6H10';
 const BOSS_EYE = 'M2 1h3v1H2zM1 2h1v1H1zM5 2h1v1H5zM0 3h1v1H0zM6 3h1v1H6zM1 4h1v1H1zM5 4h1v1H5zM2 5h3v1H2zM3 3h1v1H3zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5z';
 
-export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, onItemExit, onResortie }: {
+export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, onItemExit, onResortie, onFoe }: {
+  /** 盤面のコマから一騎打ち・模擬戦の入口（I01 → I03）*/
+  onFoe?: (kind: 'duel' | 'spar', foe: NyDuelFoe, L: NyDuelList) => void;
   now: number;
   /** アイテムでマスを選ぶ（M13）。n = 持っている数 */
   item?: { id: NyItemId; n: number } | null;
@@ -69,6 +71,18 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   const [iBusy, setIBusy] = useState(false);
   useEffect(() => { if (v?.recovered) setRec(v.recovered); }, [v]);
   const capStarted = useRef(false);
+  // I01: 選んだマスにほかの子のコマがあれば、相手の一覧（表面確率・挑めるか）を取る。名前の札は盤面に出さず、タップしたときだけ見せる（12-19 先生）
+  const [duelL, setDuelL] = useState<NyDuelList | null>(null);
+  const others = sh && !item && v?.koma ? v.koma.filter((k) => k.cell === sh.i && !k.me) : [];
+  const needL = others.length > 0 && !!onFoe;
+  // 盤面を取り直すたびに一覧も取り直す（古い一覧・失敗したままを残さない）
+  useEffect(() => {
+    setDuelL(null);
+    if (!needL) return;
+    let dead = false;
+    nyDuelList().then((x) => { if (!dead) setDuelL(x); }).catch(() => {});
+    return () => { dead = true; };
+  }, [needL, v, sh?.i]);   // マスを選び直したときも（失敗したままにしない）
 
   useEffect(() => {
     let dead = false;
@@ -284,6 +298,40 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
                 <span style={{ flex: 'none', fontSize: 11, color: '#8A9AC8' }}>{sh.condK}</span>
                 <span style={{ fontSize: 12, lineHeight: 1.45, color: sh.condC }}>{sh.cond}</span>
               </div>
+            )}
+            {duelL && others.length > 0 && (
+            // 本陣などに何人もいるときは、この中だけ動かす（閉じる・マスのボタンが外に出ないように）
+            <div style={{ maxHeight: '34vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 9 }}>
+            {others.map((k, n) => {
+              const mate = k.slot === duelL.slot, pool = mate ? duelL.mates : duelL.foes;
+              // 同じマス・チーム・名前で相手を引く（同じ名前が同じマスに 2 人いれば順に）。一覧の見える範囲は盤面と同じ（Proxy nyVisionOf）
+              const nth = others.slice(0, n).filter((o) => o.slot === k.slot && o.name === k.name).length;
+              const f = pool.filter((x) => x.cell === k.cell && x.slot === k.slot && x.name === k.name)[nth];
+              if (!f) return null;
+              const tn = names.current.get(k.slot) ?? '';
+              const left = mate ? duelL.sparLeft : duelL.duelLeft;
+              const no = !duelL.open ? 'いまは挑めません' : duelL.current ? '終わっていない対戦があります' : !mate && f.hit ? (duelL.day >= 12 ? '挑戦済み' : '挑戦済み · あす 5:00 から挑める') : !mate && f.home ? '本陣にいる子には挑めません' : left <= 0 || !f.can ? '今日の回数は使い切りました' : null;
+              // 取れるマスはボード I01・I03 と同じ決まりの言い方（霧の中の隣も候補になるので、ここでは言い分けない）
+              const info2 = no ?? (mate ? `表面確率 あなた ${duelL.p.spar}% 対 ${f.p}%` : `表面確率 あなた ${duelL.p.duel}% 対 ${f.p}%${f.top ? '（トップ −10%）' : ''} · 勝てばこのマス＋隣の${tn}のマス 1 つ`);
+              return (
+                <div key={`${k.slot}-${k.name}-${n}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 7, borderTop: '1px solid #15254D' }}>
+                  <div style={{ minHeight: 36, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    <span style={{ fontSize: 14, lineHeight: 1.3 }}>{f.name} · {tn}{!mate && f.top ? ' · いま 1 位' : ''}</span>
+                    <span style={{ fontSize: 11, lineHeight: 1.4, color: '#8A9AC8' }}>{info2}</span>
+                  </div>
+                  {!no && (
+                    <button type="button" onClick={() => onFoe?.(mate ? 'spar' : 'duel', f, duelL)}
+                      style={mate
+                        ? { height: 48, boxSizing: 'border-box', border: '1.5px solid #00E5FF', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }
+                        : { height: 48, border: 0, margin: 0, padding: 0, background: '#FFD86B', color: '#2A1A00', boxShadow: '0 0 12px rgba(255,216,107,.5)', font: 'inherit', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+                      <span style={{ fontSize: 15, lineHeight: 1 }}>{mate ? '模擬戦を挑む' : '一騎打ちを挑む'}</span>
+                      <span style={{ fontSize: 11, lineHeight: 1, color: mate ? '#8A9AC8' : '#6A4A10' }}>{mate ? `模擬戦 残り ${left}` : '今日の 1 回を使う'}</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            </div>
             )}
             {going ? (
               <button type="button" className="ny-cta" disabled={!ok('attack')} onClick={() => act('attack', sh.i)}>続きから</button>

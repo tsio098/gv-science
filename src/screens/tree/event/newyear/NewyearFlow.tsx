@@ -55,7 +55,7 @@ const PLAY_ACTS = new Set<NyBoardAct>(['attack', 'capture', 'reinforce', 'suppor
 type DuelFoe = { name: string; slot: number; top: boolean };
 type Duel =
   | { k: 'list'; kind: 'duel' | 'spar' }
-  | { k: 'entry'; kind: 'duel' | 'spar'; foe: NyDuelFoe; L: NyDuelList }
+  | { k: 'entry'; kind: 'duel' | 'spar'; foe: NyDuelFoe; L: NyDuelList; board?: boolean }
   | { k: 'battle'; view: NyDuelView; foe: DuelFoe }
   | { k: 'result'; view: NyDuelView; foe: DuelFoe };
 const DUEL_ACTS = new Set<NyBoardAct>(['duel', 'spar']);
@@ -271,8 +271,9 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
           onPick={(foe, L) => setDuel({ k: 'entry', kind: duel.kind, foe, L })} onResume={resume} />
       )}
       {sc === 'board' && !play && duel?.k === 'entry' && (
-        <NyDuelEntry kind={duel.kind} foe={duel.foe} L={duel.L} now={now} teamName={teamName} onBack={() => setDuel({ k: 'list', kind: duel.kind })}
-          onStarted={(v) => setDuel({ k: v.done ? 'result' : 'battle', view: v, foe: v.foe ?? { name: duel.foe.name, slot: duel.foe.slot, top: duel.kind === 'duel' && !!duel.foe.top } })} />
+        <NyDuelEntry kind={duel.kind} foe={duel.foe} L={duel.L} now={now} teamName={teamName} fromBoard={duel.board} onBack={() => setDuel(duel.board ? null : { k: 'list', kind: duel.kind })}
+          // 始める通信の間に戻っていたら、遅れて届いた返事で戦闘に切り替えない（Codex 12-19）
+          onStarted={(v) => setDuel((d) => (d === duel ? { k: v.done ? 'result' : 'battle', view: v, foe: v.foe ?? { name: duel.foe.name, slot: duel.foe.slot, top: duel.kind === 'duel' && !!duel.foe.top } } : d))} />
       )}
       {sc === 'board' && !play && duel?.k === 'battle' && (
         <NyDuelBattle key={duel.view.id} init={duel.view} foe={duel.foe} teamName={teamName} onEnd={(v) => setDuel({ k: 'result', view: v, foe: duel.foe })} />
@@ -318,6 +319,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
             now={now}
             onClose={back}
             can={(a) => PLAY_ACTS.has(a) || DUEL_ACTS.has(a) || a === 'items' || a === 'boss' || a === 'parts' || a === 'story'}
+            onFoe={(kind, foe, L) => setDuel({ k: 'entry', kind, foe, L, board: true })}
             item={items?.k === 'pick' && !play ? { id: items.id, n: items.n } : null}
             onItemExit={(to) => { setItems(to === 'back' ? { k: 'list' } : null); setBoardKey((x) => x + 1); }}
             onResortie={(cell) => { setItems(null); setPlay({ k: 'brief', cell, support: false }); }}
