@@ -382,8 +382,12 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   const imgCache = new Map();
   let vortexTex = null;   // 渦の絵は 1 枚を使い回す（取り直しのたびに作らない）
   const loadImg = (name) => { let p = imgCache.get(name); if (!p) { p = new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = asset + 'board/' + name + '.png'; }); imgCache.set(name, p); } return p; };
+  // 味方の支援マーク（ボード Q01 ④＝12-19 先生「輪 B＋矢印 B」・Codex の絵）: 盤面を作り直しても使い回す・絵が届くまでは出さない
+  const supMat = (name, Mat) => { const m = new Mat({ transparent: true, alphaTest: 0.5, depthWrite: false, fog: false }); m.visible = false;
+    loadImg(name).then((im) => { const t = new T.Texture(im); t.magFilter = t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; m.map = t; m.visible = true; m.needsUpdate = true; }).catch(() => {}); return m; };
+  const SUP_M = [supMat('support_ring', T.MeshBasicMaterial), supMat('support_arrow', T.SpriteMaterial)];
   let beams = [], bosses = [];
-  const freeGroup = (g) => g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== LAMB) [].concat(o.material).forEach((m) => m.dispose()); });
+  const freeGroup = (g) => g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== LAMB && !SUP_M.includes(o.material)) [].concat(o.material).forEach((m) => m.dispose()); });
 
   // ボス: M11 と同じ形 = Codex の渦を漏斗に貼って回す＋ボスのドット絵を縁から厚くした立体。海は渦の所だけくり抜く
   function makeBoss(c, hole) {
@@ -614,7 +618,8 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       if (c.vis !== 2 || c.kind) continue;
       const [x, z] = W3(c.q, c.r);
       if (c.depot && c.own < 0) { const m = new T.Mesh(new T.CylinderGeometry(7, 9, 1, 6, 1, true).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#FFD84A', transparent: true, opacity: 0.32, side: T.DoubleSide, depthWrite: false, fog: false })); m.position.set(x, 0.6, z); m.scale.set(1, 14, 1); m.renderOrder = 4; m.castShadow = false; dyn.add(m); }
-      if (SUPS.has(c.i) && M != null) { const m = new T.Mesh(new T.RingGeometry(9, 12, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: TEAM[M][0], fog: false })); m.position.set(x, 1.1, z); m.renderOrder = 4; dyn.add(m); }
+      if (SUPS.has(c.i) && M != null) { const m = new T.Mesh(new T.PlaneGeometry(26, 26).rotateX(-Math.PI / 2), SUP_M[0]); m.position.set(x, 1.1, z); m.renderOrder = 4; dyn.add(m);
+        const a = new T.Sprite(SUP_M[1]); a.position.set(x, 16, z); a.scale.set(11, 11, 1); a.renderOrder = 5; dyn.add(a); }
     }
     if (gb.p.length) { const m = gb.mesh(new T.MeshBasicMaterial({ vertexColors: true })); m.castShadow = false; dyn.add(m); }
     // 灯浮標（マスの角に 6 つ。守り 1000 で 6 つ点く）
@@ -878,6 +883,6 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     capture: (i, from, to, done) => { CAP?.end(); CAP = makeCapture(i, from, to, done); },
     dg: () => { dragMode = dragMode === 'pan' ? 'rotate' : 'pan'; return dragMode; },
     dispose: () => { alive = false; bosses = []; CAP?.end(); cancelAnimationFrame(raf); stopFly(); ro.disconnect(); clearFx(); freeGroup(scene); freeGroup(ov); freeGroup(pScene);
-      [ownTex, HALO_TEX, vortexTex, ...TEXC.values()].forEach((t) => t && t.dispose()); [LAMB, chevM].forEach((m) => m.dispose()); [chevGeo, fillGeo, colGeo, ringGeo].forEach((g) => g.dispose()); try { rt && rt.dispose(); renderer.dispose(); } catch (er) { /* もう消えている */ } if (el.parentNode) el.parentNode.removeChild(el); },
+      [ownTex, HALO_TEX, vortexTex, ...TEXC.values()].forEach((t) => t && t.dispose()); [LAMB, chevM, ...SUP_M].forEach((m) => { m.map?.dispose(); m.dispose(); }); [chevGeo, fillGeo, colGeo, ringGeo].forEach((g) => g.dispose()); try { rt && rt.dispose(); renderer.dispose(); } catch (er) { /* もう消えている */ } if (el.parentNode) el.parentNode.removeChild(el); },
   };
 }
