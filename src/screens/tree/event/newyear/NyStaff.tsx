@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { clearSeasonEventNow, setSeasonEventNow } from '../../../../lib/treeApi';
 import type { NyStaffOp, NyTeamView } from './nyApi';
-import { nyTeam, nyTeamStaff } from './nyApi';
+import { nyPracticeTick, nyTeam, nyTeamStaff } from './nyApi';
 import { Glyph, NyHead } from './NyParts';
 import { buffName, mdhm, teamColor } from './nyTeams';
 
@@ -99,10 +99,28 @@ export type NyStaffGo = 'entry' | 'draft' | 'teams' | 'teamsReal' | 'board' | 'r
 export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload }: { practice: NyTeamView | null; real: NyTeamView | null; now: number; evnow: string | null; onClose: () => void; onGo: (g: NyStaffGo) => void; onReload: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // 練習の盤面を確認用の時刻まで進める（本番の定期処理は練習を進めない・1 回に 1 段なので終わるまで呼ぶ）
+  const advance = async (done: string | null = null) => {
+    setBusy(true);
+    setMsg('練習の盤面を進めています…');
+    try {
+      for (let i = 0; i < 40 && (await nyPracticeTick()).more; i++);
+      setMsg(done);
+    } catch {
+      setMsg('練習の盤面を進められませんでした');
+    }
+    setBusy(false);
+    onReload();
+  };
+  useEffect(() => {
+    void advance();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const jump = (iso: string) => {
+    if (busy) return;
     if (iso) setSeasonEventNow(iso);
     else clearSeasonEventNow();
-    onReload();
+    void advance();
   };
   const run = async (body: NyStaffOp, done: string) => {
     if (busy) return;
@@ -110,18 +128,19 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
     setMsg(null);
     try {
       await nyTeamStaff(body);
-      setMsg(done);
     } catch {
       setMsg('できませんでした');
+      setBusy(false);
+      onReload();
+      return;
     }
-    setBusy(false);
-    onReload();
+    await advance(done);
   };
   const sum = (v: NyTeamView | null) =>
     v ? `${PHASE_JA[v.phase] ?? v.phase} · ${v.teams.length} チーム · ${v.teams.reduce((a, t) => a + t.count, 0)} 人 · おまかせの候補 ${v.pool} 人` : '—';
   return (
     <div className="ny-page">
-      <NyHead eyebrow="STAFF" eyebrowColor="#FFD84A" sub="RULE THE WAVES（先生用）" onClose={onClose} right={<>{mdhm(evnow ? Date.parse(evnow) || now : now)}{evnow ? <><br />確認用の日付</> : null}</>} />
+      <NyHead eyebrow="STAFF" eyebrowColor="#FFD84A" sub="RULE THE WAVES（先生用）" onClose={onClose} right={<>{mdhm(evnow ? Date.parse(evnow) || now : Date.now())}{evnow ? <><br />確認用の日付</> : null}</>} />
       <div className="ny-scroll">
         <div className="ny-card">
           <span style={{ fontSize: 13 }}>本番の実施状況</span>

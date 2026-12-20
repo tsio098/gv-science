@@ -65,6 +65,8 @@ export type NyStaffOp =
   | { op: 'demo' }
   | { op: 'reset' };
 export const nyTeamStaff = (body: NyStaffOp, real = false) => nyPost<{ ok: true }>(`team/staff${real ? '?real=1' : ''}`, body);
+/** 練習の盤面を確認用の時刻へ 1 段進める（Proxy nyPracticeTick・more: false まで繰り返す）*/
+export const nyPracticeTick = () => nyPost<{ ok: true; more: boolean }>('practice/tick');
 
 /** 友達をチームに誘う（12-20・ボード N02〜N04・Proxy src/newyear_invite.js）。チームの子ならだれでも・1 日 5 通・同じ子に 1 回 */
 export interface NyInvitePerson { key: string; n: string; g: '高3' | '既卒'; /** おまかせで待っている子 */ auto: boolean; /** もう誘った */ done: boolean }
