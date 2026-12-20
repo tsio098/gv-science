@@ -22,6 +22,7 @@ const SEND_ERR: Record<string, string> = {
   FULL: '6 人そろったので、もう誘えない',
   CLOSED: '申請は締め切ったので、もう誘えない',
   PUSH_FAILED: 'LINE に届かなかった（相手が GV Science を友だちに入れていないかもしれない）',
+  PUSH_UNKNOWN: 'LINE に届いたか確かめられなかった（届いていれば、その友達はリンクから入れる）',
   NOT_READY: 'いまは送れない。先生に知らせてください',
 };
 
@@ -74,7 +75,7 @@ export function NyInvite({ view, now, onBack }: { view: NyTeamView; now: number;
     } catch (e) {
       const code = e instanceof TreeApiError ? e.code : '';
       setMsg(SEND_ERR[code] ?? '送れませんでした。もう一度ためしてください');
-      if (code === 'FULL' || code === 'CLOSED' || code === 'BAD_TARGET' || code === 'ALREADY_INVITED' || code === 'DAILY_LIMIT') { setPick(null); setN((x) => x + 1); }
+      if (code === 'FULL' || code === 'CLOSED' || code === 'BAD_TARGET' || code === 'ALREADY_INVITED' || code === 'DAILY_LIMIT' || code === 'PUSH_UNKNOWN') { setPick(null); setN((x) => x + 1); }
     } finally {
       setBusy(false);
     }
