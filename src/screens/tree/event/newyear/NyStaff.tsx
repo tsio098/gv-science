@@ -96,6 +96,8 @@ const JUMPS: [string, string][] = [
 
 export type NyStaffGo = 'entry' | 'draft' | 'teams' | 'teamsReal' | 'board' | 'result' | 'xmas';
 
+/** 練習の盤面を進めている途中の 1 本（1/7 まで一気でも 30 回ほど・60 回で打ち切り）*/
+let ticking: Promise<number> | null = null;
 export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload }: { practice: NyTeamView | null; real: NyTeamView | null; now: number; evnow: string | null; onClose: () => void; onGo: (g: NyStaffGo) => void; onReload: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -104,8 +106,8 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
     setBusy(true);
     setMsg('練習の盤面を進めています…');
     try {
-      let left = 60;   // 1/7 まで一気でも 30 回ほど
-      while (left-- > 0 && (await nyPracticeTick()).more);
+      // 閉じて開き直しても、前の画面の分が終わるまで待つ（2 本同時に進めない・Codex 12-20）
+      const left = await (ticking ??= (async () => { let k = 60; while (k-- > 0 && (await nyPracticeTick()).more); return k; })().finally(() => { ticking = null; }));
       setMsg(left < 0 ? '途中まで進めました。もう一度日付を押してください' : done);
     } catch {
       setMsg('練習の盤面を進められませんでした');
