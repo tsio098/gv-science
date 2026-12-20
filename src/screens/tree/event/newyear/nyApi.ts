@@ -66,6 +66,35 @@ export type NyStaffOp =
   | { op: 'reset' };
 export const nyTeamStaff = (body: NyStaffOp, real = false) => nyPost<{ ok: true }>(`team/staff${real ? '?real=1' : ''}`, body);
 
+/** 友達をチームに誘う（12-20・ボード N02〜N04・Proxy src/newyear_invite.js）。チームの子ならだれでも・1 日 5 通・同じ子に 1 回 */
+export interface NyInvitePerson { key: string; n: string; g: '高3' | '既卒'; /** おまかせで待っている子 */ auto: boolean; /** もう誘った */ done: boolean }
+export interface NyInviteView {
+  ok: true;
+  phase: NyPhase;
+  /** 誘える（受付中・チームに入っている・6 人に足りない）*/
+  open: boolean;
+  full: boolean;
+  team: { slot: number; name: string; count: number; lead: string } | null;
+  sent: number;
+  joined: number;
+  today: number;
+  daily: number;
+  people: NyInvitePerson[];
+}
+export const nyInvite = () => nyGet<NyInviteView>('invite');
+export const nyInviteSend = (to: string) => nyPost<{ ok: true; today: number; daily: number }>('invite', { to });
+export type NyInvitedState = 'ok' | 'mine' | 'other' | 'full' | 'closed' | 'grade' | 'self' | 'bad';
+export interface NyInvitedView {
+  ok: true;
+  phase: NyPhase;
+  state: NyInvitedState;
+  from: string | null;
+  team: { slot: number; name: string; count: number; members: { name: string; lead: boolean }[] } | null;
+  mine?: { name: string };
+}
+export const nyInvited = (token: string) => nyGet<NyInvitedView>(`invited?t=${encodeURIComponent(token)}`);
+export const nyInvitedJoin = (token: string) => nyPost<{ ok: true; slot: number }>('invited/join', { token });
+
 /** 盤面（GET /tree/newyear/board・霧の外は ??????・先生は練習の盤面）*/
 export interface NyBoardView {
   ok: true;
@@ -90,7 +119,7 @@ export interface NyBoardView {
   done?: number[];
   /** 始めて出していない挑戦のマス（いまの盤面で挑めなくても続きから）*/
   going?: number[];
-  /** 落ちて書けていなかった挑戦を、この読み込みで書き終えた（点と効き目だけ）*/
+  /** 落ちて書けていなかった挑戦を、この読み込みで書き終えた（点と効果だけ）*/
   recovered?: { cell: number; kind: string; score: number; correct: number; total: number; effect: string } | null;
   boss?: number;
   items?: number;
@@ -349,7 +378,7 @@ export interface NyStoryChoice {
   ending?: string;
   /** 試練（フラグでやさしくなったものは alt = 'trial'）*/
   trial?: string;
-  /** 効き目の文（「今日: …」「次の 1 回: …」「翌朝: 魚雷」）。選ぶときに送り返す */
+  /** 効果の文（「今日: …」「次の 1 回: …」「翌朝: 魚雷」）。選ぶときに送り返す */
   eff?: string | null;
   /** パーツ（スキル名・NY_PART の鍵）*/
   part?: string | null;

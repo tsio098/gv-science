@@ -30,8 +30,8 @@ const hexPath = (cx: number, cy: number, r: number) =>
 /** 隣 6 つの並び（Proxy の nb と同じ地図の向き: 右・右上・左上・左・左下・右下）*/
 const NB_POS = [[0, 0], [1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 const WHY: Record<string, string> = {
-  moved: '相手のコマが動きました。選び直してください', used: '今日の回数は使い切りました', taken: 'ほかの子が先に挑みました', home: '本陣にいる子には挑めません', in_duel: '終わっていない対戦があります', closed: 'いまは挑めません',
-  bad_foe: 'この子には挑めません', not_member: 'チームに入っていません', event_not_ready: '準備中です', retry: 'もう一度押してください', not_open: 'まだ始まっていません',
+  moved: '相手のコマが動きました。選び直してください', used: '今日の回数は使い切りました', taken: 'ほかの子が先に挑戦しました', home: '本陣にいる子には挑戦できません', in_duel: '終わっていない対戦があります', closed: 'いまは挑戦できません',
+  bad_foe: 'この子には挑戦できません', not_member: 'チームに入っていません', event_not_ready: '準備中です', retry: 'もう一度押してください', not_open: 'まだ始まっていません',
   stale: '画面が古かったので読み直しました', late: '時間切れ · 確認中',
 };
 const whyOf = (e: unknown) => (e instanceof TreeApiError ? WHY[e.code.toLowerCase()] : null) ?? '読み込めませんでした';

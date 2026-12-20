@@ -32,7 +32,7 @@ export interface NySheet {
 }
 
 export const NY_BOSS_NAMES = ['ダイオウイカ', 'ミツクリザメ', 'リュウグウノツカイ', 'ダイオウグソクムシ', 'チョウチンアンコウ', 'デメニギス', 'フクロウナギ'];
-const BOSS_BUFF = ['占領した子の 1 日の挑戦 +1', 'チームの攻めの解答時間 −2 秒/問', '毎朝 チームの 1 人に 魚雷・偵察・機雷のどれか', '占領した子に要塞化 1', 'チームの守る側の支援 +3 秒/マス', '味方の支援 ×1.3', '挟撃・鶴翼 +15%'];
+const BOSS_BUFF = ['占領した子の 1 日の挑戦 +1', 'チームの攻撃の解答時間 −2 秒/問', '毎朝 チームの 1 人に 魚雷・偵察・機雷のどれか', '占領した子に要塞化 1', 'チームの守る側の支援 +3 秒/マス', '味方の支援 ×1.3', '挟撃・鶴翼 +15%'];
 export const BOSS_IMG = ['boss_squid', 'boss_goblin', 'boss_oarfish', 'boss_isopod_v2_side', 'boss_anglerfish', 'boss_barreleye', 'boss_gulper'];
 
 export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s: NySheet | null) => void; teamName: (slot: number) => string }) {
@@ -516,14 +516,14 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   const shown = (d) => { const v = Math.round(d) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };   // 守りは 10 倍で持つ
   function sheetOf(c) {
     const s = { i: c.i, title: '', g: 'M0 0h5v5H0z', c: '#3C6FA8', numK: '', num: '', numSub: '', numC: '#FFFFFF', tags: [], condK: '', cond: '', condC: '#E8EEFF', act: '', btn: '', sup: false, why: '', mv: MV.has(c.i) };
-    if (c.kind === 'rock') return Object.assign(s, { title: '岩礁', g: 'M2 0h1v1H2zM1 1h3v1H1zM0 2h5v3H0z', c: '#8A96BC', cond: '島 · 隣の数に入らない', why: '通れない・挑めない' });
+    if (c.kind === 'rock') return Object.assign(s, { title: '岩礁', g: 'M2 0h1v1H2zM1 1h3v1H1zM0 2h5v3H0z', c: '#8A96BC', cond: '島 · 隣の数に入らない', why: '通れない・挑戦できない' });
     if (c.kind === 'boss') {
       const name = NY_BOSS_NAMES[c.boss];
       if (c.own >= 0) return Object.assign(s, { title: name, g: TG[c.own], c: TEAM[c.own][0], tags: [tg('占領で ' + BOSS_BUFF[c.boss], 'buff', c.own === M, c.own)], condK: '状態', cond: OPT.teamName(c.own) + ' が占領 · 包囲が解けたら占領も解ける', why: c.ch ? '' : 'まだ包囲していない', act: c.ch ? 'boss' : '', btn: 'ボス戦' });
-      return Object.assign(s, { title: name, g: EYE, c: '#B8F6FF', tags: [tg('占領で ' + BOSS_BUFF[c.boss], 'buff', true)], condK: '状態', cond: c.ch ? 'ABYSSからの使者 · 包囲中 · 撃破したチームが占領（5 マス分）' : 'ABYSSからの使者 · 隣 6 マスがすべて自軍のとき挑める', condC: '#C8D2F0',
+      return Object.assign(s, { title: name, g: EYE, c: '#B8F6FF', tags: [tg('占領で ' + BOSS_BUFF[c.boss], 'buff', true)], condK: '状態', cond: c.ch ? 'ABYSSからの使者 · 包囲中 · 撃破したチームが占領（5 マス分）' : 'ABYSSからの使者 · 隣 6 マスがすべて自軍のとき挑戦できる', condC: '#C8D2F0',
         act: c.ch ? 'boss' : '', btn: 'ボス戦', why: c.ch ? '' : 'まだ包囲していない' });
     }
-    if (c.kind === 'hq') return Object.assign(s, { title: (c.own >= 0 ? OPT.teamName(c.own) : '空き') + ' の本陣', g: TG[c.base], c: c.own >= 0 ? TEAM[c.own][0] : '#6E7896', why: c.own === M ? '奪えない · 隣のマスに挑める' : '奪えない' });
+    if (c.kind === 'hq') return Object.assign(s, { title: (c.own >= 0 ? OPT.teamName(c.own) : '空き') + ' の本陣', g: TG[c.base], c: c.own >= 0 ? TEAM[c.own][0] : '#6E7896', why: c.own === M ? '奪えない · 隣のマスに挑戦できる' : '奪えない' });
     if (c.own < 0) return Object.assign(s, { title: '中立のマス', tags: c.depot ? [tg('補給拠点', 'buff', true)] : [], condK: '条件', cond: '正解 6 問以上（正答率 60%）· スコアがそのまま守備スコアに', act: c.ch ? 'capture' : '', btn: '占領', why: c.ch ? '' : 'まだ隣に自軍のマスがない' });
     const t = TEAM[c.own][0], isoTag = iso.has(c.i) ? [tg('孤立', 'iso', false, c.own === M ? null : c.own)] : [];
     if (c.own === M) {

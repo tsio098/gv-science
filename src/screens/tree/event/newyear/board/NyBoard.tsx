@@ -5,6 +5,7 @@
  *   - capture: 挑戦で占領・奪取したマスの演出（M10）を開いてすぐに流し、終わったら「結果へ」
  *   - item: アイテムでマスを選ぶ（ボード ⑪ M13・束 F）。使えるマスだけ光る → 選ぶ → 使う（POST /tree/newyear/item/use）。再出撃は使ってから挑戦の前の画面へ
  */
+import { ManualBtn } from '../NyParts';
 import { useEffect, useRef, useState } from 'react';
 import type { NyBoardView, NyDuelFoe, NyDuelList, NyItemId } from '../nyApi';
 import { nyBoard, nyDuelList, nyKomaMove, nyUseItem } from '../nyApi';
@@ -38,7 +39,9 @@ const DG_PAN = 'M8 1.5v13M1.5 8h13M8 1.5l-2 2M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1
 const DG_ROT = 'M11.6 5.2A5.4 5.4 0 1 0 13.2 9.6M13.6 2.4v3.6H10';
 const BOSS_EYE = 'M2 1h3v1H2zM1 2h1v1H1zM5 2h1v1H5zM0 3h1v1H0zM6 3h1v1H6zM1 4h1v1H1zM5 4h1v1H5zM2 5h3v1H2zM3 3h1v1H3zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5z';
 
-export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, onItemExit, onResortie, onFoe }: {
+export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, onItemExit, onResortie, onFoe, onManual }: {
+  /** 説明書（ムービー）を開く・右上の道具の下（12-20 先生）*/
+  onManual?: () => void;
   /** 盤面のコマから一騎打ち・模擬戦の入口（I01 → I03）*/
   onFoe?: (kind: 'duel' | 'spar', foe: NyDuelFoe, L: NyDuelList) => void;
   now: number;
@@ -135,7 +138,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
 
   const w = world.current;
   const day = v?.day ?? 1;
-  const clock = day >= 12 ? `終了まで ${hmLeft(dayStart(13) - now)}` : `5:00 まで ${hmLeft(dayStart(day + 1) - now)}`;
+  const clock = day >= 12 ? `終了まで ${hmLeft(dayStart(13) - now)}` : `回数の更新まで ${hmLeft(dayStart(day + 1) - now)}`;
   const act = (a: NyBoardAct, cell: number | null = null) => onAct?.(a, cell);
   const ok = (a: string) => !!onAct && (!can || can(a as NyBoardAct));
   const spent = !!sh && CHALLENGE.has(sh.act) && !!v?.done?.includes(sh.i);
@@ -148,7 +151,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   const tname = (o: number) => (o < 0 ? '中立' : o === v?.slot ? '自軍' : names.current.get(o) ?? '');
   const pickV = pc ? (pc.fog ? '霧の中のマス' : pc.own < 0 ? '中立のマス' : `${tname(pc.own)} のマス · 守備スコア ${pc.def}`) : '';
   const prevV = !pc || !item ? '' : item.id === 'torpedo' ? `守備スコア ${pc.def} → ${Math.round(pc.def * 7) / 10}`
-    : item.id === 'mine' ? '次にこのマスを攻めた敵の攻めのスコアが 20% 下がります'
+    : item.id === 'mine' ? '次にこのマスに挑戦した敵の攻撃スコアが 20% 下がります'
     : item.id === 'fortress' ? `${mdhm(now + 48 * H)} まで取られません`
     : item.id === 'toride' ? `守備スコア ${pc.def} → ${Math.round(pc.def * 12) / 10}（${mdhm(now + 24 * H)} まで）`
     : item.id === 'bombard' ? (() => { const me = pc.rng.filter((o) => o === v?.slot).length, foe = pc.rng.filter((o) => o != null && o >= 0 && o !== v?.slot).length, fog = pc.rng.filter((o) => o == null).length; return `敵 ${foe} マス・自軍 ${me} マス・中立 ${pc.rng.length - me - foe - fog} マス${fog ? `・霧の中 ${fog} マス` : ''}が中立になります`; })()
@@ -197,13 +200,16 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
         </div>
       </div>
 
-      <div style={{ position: 'absolute', right: 12, top: 66, display: 'flex', flexDirection: 'column', gap: 1, background: 'rgba(0,229,255,.22)', ...BOX }}>
+      <div style={{ position: 'absolute', right: 12, top: 66, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 1, background: 'rgba(0,229,255,.22)', ...BOX }}>
         <button type="button" aria-pressed={rot} aria-label={rot ? 'ドラッグで回す（いま）' : 'ドラッグで動かす（いま）'} onClick={() => w && setRot(w.dg() === 'rotate')} style={{ ...BTN, background: rot ? '#00E5FF' : '#0A1328' }}><I16 d={[rot ? DG_ROT : DG_PAN]} ink={rot ? '#031B24' : '#E8EEFF'} /></button>
         <button type="button" aria-label="左に回す" onClick={() => w?.rl()} style={BTN}><I16 d={['M4.4 5.2A5.4 5.4 0 1 1 2.8 9.6', 'M2.4 2.4v3.6H6']} /></button>
         <button type="button" aria-label="右に回す" onClick={() => w?.rr()} style={BTN}><I16 d={['M11.6 5.2A5.4 5.4 0 1 0 13.2 9.6', 'M13.6 2.4v3.6H10']} /></button>
         <button type="button" aria-label="傾き（斜め・真上・低く）" onClick={() => w?.tl()} style={BTN}><I16 d={['M8 2.5l5.5 5.5L8 13.5L2.5 8z']} /></button>
         <button type="button" aria-label="近づく" onClick={() => w?.zi()} style={BTN}><I16 d={['M3 8h10M8 3v10']} /></button>
         <button type="button" aria-label="離れる" onClick={() => w?.zo()} style={BTN}><I16 d={['M3 8h10']} /></button>
+      </div>
+      {onManual && !item && !capOn && <ManualBtn onClick={onManual} />}
       </div>
 
       {capOn && (
@@ -231,7 +237,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
           <div style={{ display: 'grid', gridTemplateColumns: iDone || (item.id === 'resortie' && !sh) ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1fr)', gap: 8 }}>
             {!iDone && (item.id !== 'resortie' || sh) && (() => {
               const on = !!sh && !iBusy;
-              return <button type="button" disabled={!on} onClick={() => void useItem()} style={{ height: 48, border: 0, margin: 0, padding: 0, background: on ? '#00E5FF' : '#16305E', color: on ? '#031B24' : '#8A9AC8', boxShadow: on ? '0 0 12px rgba(0,229,255,.5)' : 'none', font: 'inherit', fontSize: 15, cursor: on ? 'pointer' : 'default' }}>{item.id === 'resortie' ? 'このマスに挑む' : '使う'}</button>;
+              return <button type="button" disabled={!on} onClick={() => void useItem()} style={{ height: 48, border: 0, margin: 0, padding: 0, background: on ? '#00E5FF' : '#16305E', color: on ? '#031B24' : '#8A9AC8', boxShadow: on ? '0 0 12px rgba(0,229,255,.5)' : 'none', font: 'inherit', fontSize: 15, cursor: on ? 'pointer' : 'default' }}>{item.id === 'resortie' ? 'このマスに挑戦する' : '使う'}</button>;
             })()}
             {!iDone && <button type="button" onClick={() => (sh ? w?.select(null) : onItemExit?.('back'))} style={{ height: 48, boxSizing: 'border-box', border: '1.5px solid rgba(0,229,255,.5)', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', fontSize: 15, cursor: 'pointer' }}>{sh ? '選び直す' : 'やめる'}</button>}
             {iDone && <button type="button" onClick={() => onItemExit?.('board')} style={{ height: 48, boxSizing: 'border-box', border: '1.5px solid #00E5FF', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', fontSize: 15, cursor: 'pointer' }}>盤面へ</button>}
@@ -242,8 +248,8 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
         {!sh ? (
           <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              <span style={{ fontSize: 14, lineHeight: 1.3 }}>どこに挑む？</span>
-              <span style={{ fontSize: 11, lineHeight: 1.4, color: '#8A9AC8' }}>光る点線のマスに挑める · 1 マスに 1 人 1 回 · 角の灯 = 守備スコア</span>
+              <span style={{ fontSize: 14, lineHeight: 1.3 }}>どこに挑戦する？</span>
+              <span style={{ fontSize: 11, lineHeight: 1.4, color: '#8A9AC8' }}>光る点線のマスに挑戦できる · 1 マスに 1 人 1 回 · 角の灯 = 守備スコア</span>
             </div>
             {/* 途中の挑戦（そのマスが霧の中になっていても入れる）*/}
             {!!v?.going?.length && ok('attack') && (
@@ -313,7 +319,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
               if (!f) return null;
               const tn = names.current.get(k.slot) ?? '';
               const left = mate ? duelL.sparLeft : duelL.duelLeft;
-              const no = !duelL.open ? 'いまは挑めません' : duelL.current ? '終わっていない対戦があります' : !mate && f.hit ? (duelL.day >= 12 ? '挑戦済み' : '挑戦済み · あす 5:00 から挑める') : !mate && f.home ? '本陣にいる子には挑めません' : left <= 0 || !f.can ? '今日の回数は使い切りました' : null;
+              const no = !duelL.open ? 'いまは挑戦できません' : duelL.current ? '終わっていない対戦があります' : !mate && f.hit ? (duelL.day >= 12 ? '挑戦済み' : '挑戦済み · あす 5:00 から挑戦できる') : !mate && f.home ? '本陣にいる子には挑戦できません' : left <= 0 || !f.can ? '今日の回数は使い切りました' : null;
               // 取れるマスはボード I01・I03 と同じ決まりの言い方（霧の中の隣も候補になるので、ここでは言い分けない）
               const info2 = no ?? (mate ? `表面確率 あなた ${duelL.p.spar}% 対 ${f.p}%` : `表面確率 あなた ${duelL.p.duel}% 対 ${f.p}%${f.top ? '（トップ −10%）' : ''} · 勝てばこのマス＋隣の${tn}のマス 1 つ`);
               return (
@@ -327,7 +333,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
                       style={mate
                         ? { height: 48, boxSizing: 'border-box', border: '1.5px solid #00E5FF', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }
                         : { height: 48, border: 0, margin: 0, padding: 0, background: '#FFD86B', color: '#2A1A00', boxShadow: '0 0 12px rgba(255,216,107,.5)', font: 'inherit', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
-                      <span style={{ fontSize: 15, lineHeight: 1 }}>{mate ? '模擬戦を挑む' : '一騎打ちを挑む'}</span>
+                      <span style={{ fontSize: 15, lineHeight: 1 }}>{mate ? '模擬戦をする' : '一騎打ちを申し込む'}</span>
                       <span style={{ fontSize: 11, lineHeight: 1, color: mate ? '#8A9AC8' : '#6A4A10' }}>{mate ? `模擬戦 残り ${left}` : '今日の 1 回を使う'}</span>
                     </button>
                   )}

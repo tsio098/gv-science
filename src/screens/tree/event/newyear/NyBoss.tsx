@@ -32,8 +32,8 @@ const BOSSES: { name: string; atk: [{ name: string; fx: string; dmg: string }, {
 const bossOf = (k: number) => BOSSES[k] ?? BOSSES[0];
 const skillDesc = (k: number, name: string) => NY_BOSS_SKILL[bossOf(k).name]?.find((s) => s.name === name)?.desc ?? '';
 const WHY: Record<string, string> = {
-  used: '今日はもう挑んだ · ボス戦は 1 日 1 回', busy: 'ほかの子が戦っている · 順番待ち', not_surrounded: 'まだ包囲していない', own: '自分のチームが占領している',
-  closed: 'いまは挑めません', not_member: 'チームに入っていません', no_sets: '問題の準備中です', bad_cell: 'このマスでは戦えません', in_battle: '終わっていないボス戦があります',
+  used: '今日はもう挑戦した · ボス戦は 1 日 1 回', busy: 'ほかの子が戦っている · 順番待ち', not_surrounded: 'まだ包囲していない', own: '自分のチームが占領している',
+  closed: 'いまは挑戦できません', not_member: 'チームに入っていません', no_sets: '問題の準備中です', bad_cell: 'このマスでは戦えません', in_battle: '終わっていないボス戦があります',
   event_not_ready: '準備中です', not_found: 'このボス戦は見つかりません', bad_op: 'いまはできません',
 };
 const whyOf = (e: unknown) => (e instanceof TreeApiError ? WHY[e.code.toLowerCase()] : null) ?? '読み込めませんでした';
@@ -88,7 +88,7 @@ export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack:
   const worn = (parts ?? []).filter((p) => p.worn);
   const k = info?.boss.k ?? 0, bo = bossOf(k);
   const left = info?.boss.left ?? 0, hpB = info?.boss.hp || 1;
-  const why = info && !info.can && !info.id ? (WHY[info.why ?? ''] ?? 'いまは挑めません') + (info.why === 'busy' && info.until ? `（${hm(info.until)} ごろまで）` : '') : null;
+  const why = info && !info.can && !info.id ? (WHY[info.why ?? ''] ?? 'いまは挑戦できません') + (info.why === 'busy' && info.until ? `（${hm(info.until)} ごろまで）` : '') : null;
   return (
     <div className="nyp">
       <div className="nyp-in">

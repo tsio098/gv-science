@@ -46,8 +46,8 @@ const Px = ({ d, c, s = 11 }: { d: string; c: string; s?: number }) => (
   <svg viewBox="0 0 7 7" width={s} height={s} aria-hidden="true" style={{ flex: 'none' }}><path shapeRendering="crispEdges" d={d} fill={c} /></svg>
 );
 const WHY: Record<string, string> = {
-  daily_limit: '今日の挑戦は使い切りました', no_content: '問題を準備中です', event_not_ready: '準備中です', not_open: 'まだ始まっていません', not_adjacent: '自軍のマスの隣ではなくなりました', fort: '要塞化されたマスには挑めません', marked: 'このマスにはもう支援マークがあります', done: 'このマスは挑戦済みです',
-  no_sets: '問題を準備中です', bad_kind: 'このマスには支援できません', bad_cell: 'このマスには挑めません', closed: 'お正月の海戦は終わりました', before: 'まだ始まっていません',
+  daily_limit: '今日の挑戦は使い切りました', no_content: '問題を準備中です', event_not_ready: '準備中です', not_open: 'まだ始まっていません', not_adjacent: '自軍のマスの隣ではなくなりました', fort: '要塞化されたマスには挑戦できません', marked: 'このマスにはもう支援マークがあります', done: 'このマスは挑戦済みです',
+  no_sets: '問題を準備中です', bad_kind: 'このマスには支援できません', bad_cell: 'このマスには挑戦できません', closed: 'お正月の海戦は終わりました', before: 'まだ始まっていません',
   not_member: 'チームに入っていません', no_item: '総攻撃はもう持っていません', retry: '盤面が変わりました。もう一度開いてください',
 };
 const whyOf = (e: unknown) => (e instanceof TreeApiError ? WHY[e.code.toLowerCase()] : null) ?? '読み込めませんでした';
@@ -134,7 +134,7 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
   const q10 = (k: number) => Array.from({ length: 10 }, (_, i) => (i >= k - 1 ? { bg: i === k - 1 ? '#55BDCE' : 'rgba(85,189,206,.3)', bd: '#55BDCE' } : { bg: 'rgba(234,246,255,.06)', bd: '#3D74B8' }));
   const needQ = c ? Math.ceil(c.thr * 10 - 1e-9) : 6;
   const showQ = kind === 'atk' || kind === 'neu', showG = kind === 'atk' || kind === 'rei', showSup = kind === 'sup';
-  const goalH = kind === 'sup' ? '支援の倍率（味方の次の 1 回の攻め）' : kind === 'rei' ? '補強条件' : '占領条件';
+  const goalH = kind === 'sup' ? '支援の倍率（味方の次の 1 回の挑戦）' : kind === 'rei' ? '補強条件' : '占領条件';
   const cellName = !c ? '' : c.own < 0 ? '中立のマス' + (b?.depot ? ' · 補給拠点' : '') : c.own === b?.slot ? '自軍のマス' : `${b?.ownName ?? ''} のマス`;
   const sup = b?.supP ?? 20;
   const notes = [

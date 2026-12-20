@@ -74,7 +74,7 @@ export function NyStaffTeams({ real, now, onClose }: { real: boolean; now: numbe
             );
           })}
         </div>
-        <span style={{ fontSize: 10, lineHeight: 1.4, color: '#8A9AC8' }}>6 人に足りないチームへランダム · 余った子は人数の少ないチームから 7 人目へ</span>
+        <span style={{ fontSize: 10, lineHeight: 1.4, color: '#8A9AC8' }}>おまかせの子はランダムなチームへ · 多いときは 7 人目として入る</span>
       </div>
     </div>
   );

@@ -11,6 +11,16 @@ import { useEvNow } from '../evTheme';
 import type { NyTeamView } from './nyApi';
 import { nyTeam } from './nyApi';
 import { NyApply, NyChoose, NyJoin } from './NyEntry';
+import { NyInvite, NyInvited } from './NyInvite';
+// 説明書ムービー（ボード U00 をそのまま・27 画面ぶん）は開いたときだけ読む
+// 読めなかったら（電波・本番の入れ替え直後など）説明書だけ閉じて、申請の画面はそのまま使える。次に押したら読み直す（Codex 12-20 ⑥）
+const loadManual = () => lazy(() => import('./manual/NyManual').then((m) => ({ default: m.NyManual }), () => ({
+  default: function NyManualFail({ onClose }: { onClose: () => void }) {
+    useEffect(() => { NyManual = loadManual(); onClose(); }, [onClose]);
+    return <></>;
+  },
+})));
+let NyManual = loadManual();
 import { NyDraft } from './NyDraft';
 // 盤面は three.js ごと別チャンク（申請・ドラフトの画面では読まない）
 const NyBoard = lazy(() => import('./board/NyBoard').then((m) => ({ default: m.NyBoard })));
@@ -43,6 +53,8 @@ interface Props {
   open?: 'items';
   /** 結果の画面（J4）の「チケットを見る」*/
   onTickets: () => void;
+  /** LINE の誘いのカード（?ni=）から来た = 誘われた子の画面（N04）を先に出す */
+  invite?: string;
 }
 
 /** 挑戦（束 D）: 盤面のシート → M02 → 出題 → M10（占領・奪取のとき）→ M04 → 盤面 */
@@ -62,6 +74,8 @@ const DUEL_ACTS = new Set<NyBoardAct>(['duel', 'spar']);
 /** アイテム（束 F）: 盤面の「アイテム」→ M12 一覧 →（マスを選ぶもの）盤面で選ぶ M13 → 盤面 */
 type Items = { k: 'list' } | { k: 'pick'; id: NyItemId; n: number };
 
+const MANUAL_SEEN = 'gv-ny-manual-auto';
+
 type Screen = 'hub' | 'auto' | 'choose' | 'apply' | 'join' | 'draft' | 'teams' | 'teamsReal' | 'board' | 'result';
 
 /** 生徒の画面（時期と状態から）*/
@@ -78,7 +92,7 @@ function studentScreen(v: NyTeamView): Screen {
   return inTeam ? 'board' : 'join';
 }
 
-export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onTickets }: Props) {
+export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onTickets, invite }: Props) {
   const staff = me.grade === '先生';
   const now = useEvNow();
   const [view, setView] = useState<NyTeamView | null>(null);
@@ -95,7 +109,10 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   const [boss, setBoss] = useState<{ k: 'entry'; cell: number } | { k: 'battle' | 'result'; view: NyBossView } | null>(null);
   const [parts, setParts] = useState(false);
   const [story, setStory] = useState(false);
-  const [boardKey, setBoardKey] = useState(0);   // アイテムを使ったあと盤面を作り直す（霧・印・守備スコアを取り直す）
+  const [boardKey, setBoardKey] = useState(0);
+  const [invited, setInvited] = useState<string | null>(invite ?? null);   // N04（誘いのカードから）
+  const [inviting, setInviting] = useState(false);   // N02（友達を誘う）
+  const [manual, setManual] = useState(false);   // 説明書ムービー（U00）   // アイテムを使ったあと盤面を作り直す（霧・印・守備スコアを取り直す）
   useEffect(() => {
     // ボス戦・一騎打ちは戦闘の間ずっと通知を止める（通知をタップすると NewyearFlow を開き直すので戦闘が消える・J2 Codex）
     onSolving?.(play?.k === 'play' || boss?.k === 'battle' || duel?.k === 'battle');
@@ -216,6 +233,20 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
     } else onBack();
   };
 
+  const openManual = useCallback(() => setManual(true), []);
+  // 申請の画面（P00・P01・P02）を初めて開いたときに 1 回だけ説明書を自動で開く（12-20 先生）。誘いのカードから来たときは N04 を閉じてから
+  const autoEntry = !!view && !invited && !staff && view.phase === 'apply' && screen === 'auto' && ['choose', 'apply', 'join'].includes(studentScreen(view));
+  useEffect(() => {
+    if (!autoEntry) return;
+    try {
+      if (localStorage.getItem(MANUAL_SEEN)) return;
+      localStorage.setItem(MANUAL_SEEN, '1');
+    } catch {
+      return;   // 覚えられない端末では毎回開かない
+    }
+    setManual(true);
+  }, [autoEntry]);
+
   if (err)
     return (
       <div className="ny-root">
@@ -236,6 +267,29 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   const auto = screen === 'auto' ? studentScreen(view) : screen;
   const sc = auto === 'result' && screen === 'auto' && busy ? 'board' : auto;
   const resultNews = sc === 'result' && screen === 'auto';   // 生徒は翌朝の知らせを見終えてから結果の画面
+  const manualEl = manual && (
+    <Suspense fallback={<div className="tr-center" style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#02050E' }}><div className="tr-spinner" /></div>}>
+      <NyManual onClose={() => setManual(false)} />
+    </Suspense>
+  );
+  // 誘いのカードから来た（N04）・友達を誘う（N02）は、ほかの画面の代わりに出す
+  if (invited)
+    return (
+      <div className="ny-root">
+        <NyInvited token={invited} view={view} now={now} onManual={openManual}
+          onClose={() => { setInvited(null); reload(); }}
+          onTree={onBack}
+          onAuto={() => { setInvited(null); setScreen('join'); reload(); }}
+          onOther={() => { setInvited(null); setScreen('choose'); }} />
+        {manualEl}
+      </div>
+    );
+  if (inviting && view.phase === 'apply')
+    return (
+      <div className="ny-root">
+        <NyInvite view={view} now={now} onBack={() => { setInviting(false); reload(); }} />
+      </div>
+    );
   const go = (g: NyStaffGo) => {
     if (g === 'xmas') onXmas?.();
     else if (g === 'entry') setScreen(studentScreen(view));
@@ -244,9 +298,13 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   return (
     <div className="ny-root">
       {sc === 'hub' && <NyStaffHub practice={view} real={real} now={now} evnow={seasonEventNowParam()} onClose={onBack} onGo={go} onReload={reload} />}
-      {sc === 'choose' && <NyChoose view={view} now={now} onClose={back} onTeam={() => setScreen('apply')} onAuto={() => setScreen('join')} />}
-      {sc === 'apply' && <NyApply key={`a${view.me?.slot ?? ''}-${view.mine?.length ?? 0}`} view={view} now={now} myName={me.nickname} onClose={back} onDone={reload} />}
-      {sc === 'join' && <NyJoin view={view} onClose={back} onDone={reload} onTeam={() => setScreen('apply')} />}
+      {sc === 'choose' && <NyChoose view={view} now={now} onClose={back} onTeam={() => setScreen('apply')} onAuto={() => setScreen('join')} onManual={openManual} />}
+      {sc === 'apply' && (
+        <NyApply key={`a${view.me?.slot ?? ''}-${view.mine?.length ?? 0}`} view={view} now={now} myName={me.nickname} onClose={back} onDone={reload} onManual={openManual}
+          onInvite={view.me?.slot != null && view.phase === 'apply' ? () => setInviting(true) : undefined} />
+      )}
+      {sc === 'join' && <NyJoin view={view} onClose={back} onDone={reload} onTeam={() => setScreen('apply')} onManual={openManual} />}
+      {manualEl}
       {sc === 'draft' && <NyDraft view={view} now={now} onClose={back} onDone={reload} />}
       {sc === 'teams' && <NyStaffTeams real={false} now={now} onClose={back} />}
       {/* 先生は見本（練習の盤面は終わりまで進まない）*/}
@@ -319,6 +377,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
             key={`${boardKey}-${items?.k === 'pick' ? items.id : ''}`}
             now={now}
             onClose={back}
+            onManual={openManual}
             can={(a) => PLAY_ACTS.has(a) || DUEL_ACTS.has(a) || a === 'items' || a === 'boss' || a === 'parts' || a === 'story'}
             onFoe={(kind, foe, L) => setDuel({ k: 'entry', kind, foe, L, board: true })}
             item={items?.k === 'pick' && !play ? { id: items.id, n: items.n } : null}

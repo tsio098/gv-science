@@ -150,6 +150,15 @@ function takeXmasInvite(): string | null {
     return null;
   }
 }
+/** お正月の「友達をチームに誘う」のカード（?open=tree&ni=<誘った子の印・12 桁>）→ 誘われた子の画面（N04）。1 回だけ */
+function takeNyInvite(): string | null {
+  try {
+    const v = new URLSearchParams(window.location.search).get('ni');
+    return v && /^[0-9a-f]{12}$/.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
 /** LINE の通知「クリスマス演習のレポートが届いたよ」のリンク（?open=tree&xr=<区切り>）→ クリスマスのふりかえりのその回を開く（1 回だけ）*/
 function takeXmasReport(): number | null {
   try {
@@ -229,7 +238,7 @@ type View =
   /** n: REPORT のトーストから開くたびに変える（クリスマスの画面を開いたままでも、その回を開き直す）*/
   | { kind: 'xmas'; sub?: XmasSub | null; n?: number }
   /** open = 道具の一覧で開く・n = 開き直す（トーストから・NewyearFlow の key）*/
-  | { kind: 'newyear'; open?: 'items'; n?: number };
+  | { kind: 'newyear'; open?: 'items'; n?: number; invite?: string };
 
 /**
  * 演出を止めるフラグ（LIFF WebView でアニメーションが固まったとき用）。
@@ -700,6 +709,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
   const aiParam = useRef<string | null>(takeAiParam());
   const xmasInvite = useRef<string | null>(takeXmasInvite());
   const xmasReport = useRef<number | null>(takeXmasReport());
+  const nyInvite = useRef<string | null>(takeNyInvite());
   const setAiUnread = useCallback((n: number | null) => setMe((m) => (m ? { ...m, aiUnread: n } : m)), []);
   const load = useCallback(() => {
     setError(null);
@@ -717,10 +727,14 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
           markXmasInvited(xi).catch(() => {});
           if (!aiId) setView({ kind: 'xmas' });
         }
+        // お正月の誘いのカードから来た（?ni=）→ 誘われた子の画面（N04）へ（AI塩谷β・クリスマスの招待のリンクが先）
+        const ni = nyInvite.current;
+        nyInvite.current = null;
+        if (ni && !aiId && !xi) setView({ kind: 'newyear', n: Date.now(), invite: ni });
         // レポートの通知から来た（?xr=）→ クリスマスのふりかえりへ（AI塩谷β・招待のリンクが先）
         const xr = xmasReport.current;
         xmasReport.current = null;
-        if (xr != null && !aiId && !xi) {
+        if (xr != null && !aiId && !xi && !ni) {
           // LINE から来た回は REPORT のトーストを出さない（F01-9・ふりかえりへ直接）
           reportRead.add(xr);
           openReportNext(xr);
@@ -1693,6 +1707,7 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
           <NewyearFlow
             key={view.n ?? 0}
             open={view.open}
+            invite={view.invite}
             me={me}
             onSolving={setXmasSolving}
             onReport={report}

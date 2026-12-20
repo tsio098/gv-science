@@ -1,6 +1,6 @@
 /**
  * お正月の航海記（束 H・ボード ⑨ Y01・Y04〜Y06／⑨b Y11〜Y26・版 1797640679-d147）
- *   筋・試練・効き目は Proxy（GET /tree/newyear/story）。本文と挿絵は public/tree/newyear/story/（scripts/ny_story_assets.py が書き出す）
+ *   筋・試練・効果は Proxy（GET /tree/newyear/story）。本文と挿絵は public/tree/newyear/story/（scripts/ny_story_assets.py が書き出す）
  *   決定 12-19: 印は紅白金とも朱／場面の道具のチップに「翌朝」を書かない（使える時は翌朝の画面に「明日の朝から使える」）／出航の朝は旗の説明を出さない
  *   Claude の仮（12-19・やること.md の判断待ち）: 入口は盤面の下の段「航海記」／vary の文は 1 段落目の終わりに足す／抽選の選択肢はヒントの文だけ（チップなし）
  *   ／翌朝の画面は 1 日 1 回（この端末で「読む」を押すまで）／明朝は端末の字（Shippori Mincho は読み込まない）
@@ -43,7 +43,7 @@ let amMemo: string | null = null;
 const amRead = () => { if (amMemo) return amMemo; try { return localStorage.getItem('nyStoryAm'); } catch { return null; } };
 const amSave = (d: string) => { amMemo = d; try { localStorage.setItem('nyStoryAm', d); } catch { /* プライベートモード */ } };
 
-/* ── 効き目・道具・試練 ── */
+/* ── 効果・道具・試練 ── */
 const TOOL: Record<string, NyItemGot> = { 要塞化: 'fortress', 艦砲射撃: 'bombard', 砦化: 'toride', 魚雷: 'torpedo', 機雷: 'mine' };
 const TOOL_JA = Object.fromEntries(Object.entries(TOOL).map(([k, v]) => [v, k])) as Record<NyItemGot, string>;
 /** 「今日: …」→ { k: '今日', t }・「翌朝: 魚雷」→ { tool } */
@@ -542,7 +542,7 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
 
       <div style={{ margin: `${first ? 10 : 14}px 16px 0`, display: 'flex', flexDirection: 'column', gap: 10 }}>
         {v.choices.map((c0, i) => {
-          const c = picked && picked.k === c0.k ? { ...c0, eff: picked.eff } : c0;   // 選んだあとは選んだときの効き目（あとでチームが変わっても）
+          const c = picked && picked.k === c0.k ? { ...c0, eff: picked.eff } : c0;   // 選んだあとは選んだときの効果（あとでチームが変わっても）
           const t = n.c[c.k], on = cur?.k === c.k, tool = toolOf(c);
           return (
             <button key={c.k} type="button" className={`nys-card${done && !on ? ' off' : ''}`} aria-pressed={on} disabled={done || busy} onClick={() => { setSel(c.k); setConf(false); }}>

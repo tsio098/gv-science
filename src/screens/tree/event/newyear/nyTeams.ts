@@ -50,7 +50,7 @@ export const decoArt = (item: string | null | undefined): { src: string; filter?
 };
 
 export const BUFFS: { id: NyBuff; name: string; lv: [string, string, string] }[] = [
-  { id: 'speed', name: '速攻', lv: ['攻めの解答時間 −1 秒/問', '攻めの解答時間 −2 秒/問', '攻めの解答時間 −3 秒/問'] },
+  { id: 'speed', name: '速攻', lv: ['攻撃の解答時間 −1 秒/問', '攻撃の解答時間 −2 秒/問', '攻撃の解答時間 −3 秒/問'] },
   { id: 'wall', name: '鉄壁', lv: ['守る側の支援 +1 秒/マス', '守る側の支援 +2 秒/マス', '守る側の支援 +3 秒/マス'] },
   { id: 'link', name: '連携', lv: ['味方の支援 +5%', '味方の支援 +10%', '味方の支援 +15%'] },
   { id: 'flank', name: '包囲術', lv: ['挟撃・鶴翼 +5%', '挟撃・鶴翼 +10%', '挟撃・鶴翼 +15%'] },

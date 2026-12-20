@@ -13,7 +13,7 @@ const FULL = 6;
 const closeOf = (v: NyTeamView) => Date.parse(v.times.close);
 
 /* ── P00 ── */
-export function NyChoose({ view, now, onClose, onTeam, onAuto }: { view: NyTeamView; now: number; onClose: () => void; onTeam: () => void; onAuto: () => void }) {
+export function NyChoose({ view, now, onClose, onTeam, onAuto, onManual }: { view: NyTeamView; now: number; onClose: () => void; onTeam: () => void; onAuto: () => void; onManual?: () => void }) {
   const [pick, setPick] = useState<'team' | 'auto' | null>(null);
   const look = (on: boolean) => ({
     border: `1.5px solid ${on ? '#00E5FF' : 'rgba(0,229,255,.32)'}`,
@@ -28,7 +28,7 @@ export function NyChoose({ view, now, onClose, onTeam, onAuto }: { view: NyTeamV
   const close = closeOf(view);
   return (
     <div className="ny-page">
-      <NyHead eyebrow="ENTRY" sub="参加のしかた" onClose={onClose} right={<>締め切り 12/24 0:00<br />{leftText(close, now)}</>} />
+      <NyHead eyebrow="ENTRY" sub="参加のしかた" onClose={onClose} onManual={onManual} right={<>締め切り 12/24 0:00<br />{leftText(close, now)}</>} />
       <div style={{ position: 'absolute', left: 12, right: 12, top: 66, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <button type="button" className="ny-pick" aria-pressed={pick === 'team'} onClick={() => setPick('team')} style={{ height: 326, ...look(pick === 'team') }}>
           <span className="ny-scene">
@@ -91,7 +91,7 @@ const ERR: Record<string, string> = {
   BAD_MEMBERS: '6 人までです',
 };
 
-export function NyApply({ view, now, myName, onClose, onDone }: { view: NyTeamView; now: number; myName: string; onClose: () => void; onDone: () => void }) {
+export function NyApply({ view, now, myName, onClose, onDone, onManual, onInvite }: { view: NyTeamView; now: number; myName: string; onClose: () => void; onDone: () => void; onManual?: () => void; onInvite?: () => void }) {
   const mine = view.mine ?? [];
   const team = view.me?.slot != null ? view.teams.find((t) => t.slot === view.me?.slot) ?? null : null;
   const applied = !!team;
@@ -154,7 +154,7 @@ export function NyApply({ view, now, myName, onClose, onDone }: { view: NyTeamVi
   };
 
   const close = closeOf(view);
-  const head = <NyHead eyebrow="ENTRY" sub="チームで申請" onClose={onClose} right={<>締め切り 12/24 0:00<br />{leftText(close, now)}</>} />;
+  const head = <NyHead eyebrow="ENTRY" sub="チームで申請" onClose={onClose} onManual={onManual} right={<>締め切り 12/24 0:00<br />{leftText(close, now)}</>} />;
 
   if (applied && !adding) {
     const names = mine.map((m) => m.name);
@@ -191,10 +191,17 @@ export function NyApply({ view, now, myName, onClose, onDone }: { view: NyTeamVi
             {(names.length - 1 > 0 ? `${names.length - 1} 人にお知らせを送りました。` : '') + (room > 0 ? `空き ${room} 人は 12/24 0:00 に「参加する」を押した子から入る。` : '6 人そろった。') + '12:00 からドラフト'}
           </span>
         </div>
-        {lead && (
+        {view.phase === 'apply' && (
           <div className="ny-bottom">
-            <span style={{ fontSize: 10, lineHeight: 1.4, color: '#8A9AC8' }}>空きがあるあいだ、代表がメンバーを足せる（12/24 0:00 まで）· 取り下げはできない</span>
-            {room > 0 && <button type="button" className="ny-cta2" onClick={() => setAdding(true)}>メンバーを足す</button>}
+            {lead && <span style={{ fontSize: 10, lineHeight: 1.4, color: '#8A9AC8' }}>空きがあるあいだ、代表がメンバーを足せる（12/24 0:00 まで）· 取り下げはできない</span>}
+            <span style={{ fontSize: 10, lineHeight: 1.4, color: '#8A9AC8' }}>チームの子はだれでも、LINE で友達を誘える（12/24 0:00 まで）</span>
+            {onInvite && (
+              <button type="button" onClick={onInvite} style={{ width: '100%', height: 48, boxSizing: 'border-box', border: 0, margin: 0, background: '#06C755', color: '#FFFFFF', fontSize: 15, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>
+                <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M2 3h12v8H8l-3 2.5V11H2z" fill="none" stroke="#FFFFFF" strokeWidth="1.5" strokeLinejoin="miter" /></svg>
+                LINE で友達を誘う
+              </button>
+            )}
+            {lead && room > 0 && <button type="button" className="ny-cta2" onClick={() => setAdding(true)}>メンバーを足す</button>}
           </div>
         )}
       </div>
@@ -251,7 +258,7 @@ export function NyApply({ view, now, myName, onClose, onDone }: { view: NyTeamVi
         })}
       </div>
       <div style={{ position: 'absolute', left: 12, right: 12, top: 504, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, lineHeight: 1.5, color: '#8A9AC8' }}>
-        <span>6 人に足りない分は、12/24 0:00 に「参加する」を押した子からランダムで入る</span>
+        <span>おまかせの子は 12/24 0:00 にランダムなチームへ入る</span>
         <span>本陣の場所と色は申請したときに決まる · 申請したら取り下げはできない</span>
       </div>
       <div className="ny-bottom">
@@ -269,7 +276,7 @@ export function NyApply({ view, now, myName, onClose, onDone }: { view: NyTeamVi
 }
 
 /* ── P02 ── */
-export function NyJoin({ view, onClose, onDone, onTeam }: { view: NyTeamView; onClose: () => void; onDone: () => void; onTeam: () => void }) {
+export function NyJoin({ view, onClose, onDone, onTeam, onManual }: { view: NyTeamView; onClose: () => void; onDone: () => void; onTeam: () => void; onManual?: () => void }) {
   const after = view.phase === 'closed' || view.phase === 'draft' || view.phase === 'play';
   const waiting = view.me?.how === 'wait';
   const mySlot = view.me?.slot ?? null;
@@ -297,13 +304,13 @@ export function NyJoin({ view, onClose, onDone, onTeam }: { view: NyTeamView; on
     : { name: '補充の候補', c: '#00E5FF', slot: null, glow: 'rgba(0,229,255,.2)', n: '—', midLabel: '決まる時刻', mid: '12/24 0:00' };
   return (
     <div className="ny-page">
-      <NyHead eyebrow="JOIN" sub="参加" onClose={onClose} right="開始 12/25 0:00" />
+      <NyHead eyebrow="JOIN" sub="参加" onClose={onClose} onManual={onManual} right="開始 12/25 0:00" />
       {!joined && (
         <div style={{ position: 'absolute', left: 12, right: 12, top: 64, boxSizing: 'border-box', border: '1.5px solid rgba(0,229,255,.5)', background: '#0A1328', boxShadow: '0 0 20px rgba(0,229,255,.14)', padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <span style={{ fontSize: 11, lineHeight: 1, color: '#8A9AC8' }}>{after ? 'チームの申請は締め切り' : 'チームを作らずに参加'}</span>
           <span style={{ fontSize: 22, lineHeight: 1 }}>おまかせで参加</span>
           <span style={{ fontSize: 12, lineHeight: 1.5, color: '#B8C4E8' }}>
-            {after ? '1 人で参加できる · 人数のいちばん少ないチームからランダム（6 人を超えても入る）' : `12/24 0:00 に 6 人に足りないチームへランダムで入る · いま足りないのは ${short} 人 · 多ければ 6 人を超えて入る`}
+            {after ? '1 人で参加できる · ランダムなチームに入る（6 人を超えても入る）' : `12/24 0:00 にランダムなチームへ入る · いま足りないのは ${short} 人 · 多ければ 6 人を超えて入る`}
           </span>
         </div>
       )}
