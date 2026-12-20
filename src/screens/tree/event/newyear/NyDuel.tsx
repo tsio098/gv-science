@@ -13,6 +13,7 @@ import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
 import { NY_PART } from './nyPartText';
 import { NY_DUEL } from './nyDuelText';
 import { TimerChip } from './NyBoss';
+import { nyCoinSfx } from './nySfx';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
 
@@ -441,6 +442,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
             const ok = a.res[i];
             if (ok) cum += a.coins[i];
             sc.cs[id][i] = { st: ok ? 'h' : 't' }; sc.pw[id] = cum; paint();
+            if (ok) nyCoinSfx();
             anim('cl' + id + '_' + i, 'nyd-cland .3s ease-out');
             await wait(260);
           }
@@ -456,6 +458,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
             sc.cs[gid] = [{ st: 'spin' }]; sc.act = gid; paint();
             await wait(560);
             sc.cs[gid] = [{ st: k.ok ? 'h' : 't' }]; paint(); anim('cl' + gid + '_0', 'nyd-cland .3s ease-out');
+            if (k.ok) nyCoinSfx();
             await wait(360);
             sc.act = id; paint();
           }

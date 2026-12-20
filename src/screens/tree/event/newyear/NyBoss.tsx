@@ -13,6 +13,7 @@ import { nyBossAway, nyBossGet, nyBossInfo, nyBossStart, nyBossStep, nyParts } f
 import { NY_BASIC, NY_BOSS_SKILL, NY_PART, NY_STATE } from './nyPartText';
 import { NY_SLOTS, PartRow, SeriesBox } from './NyPartsScreen';
 import { NY_ASSET, hm } from './nyTeams';
+import { nyCoinSfx } from './nySfx';
 import { subjectJa } from './NyPlay';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
@@ -457,6 +458,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
             if (i >= res.length) { sc.cs[id][i] = { st: 't' }; continue; }
             if (res[i]) { cum += coins[i]; hits.push(cum); }
             sc.cs[id][i] = { st: res[i] ? 'h' : 't' }; sc.pw[id] = cum; paint();
+            if (res[i]) nyCoinSfx();
             anim('cl' + id + '_' + i, 'nyd-cland .3s ease-out');
             await wait(300);
           }
@@ -507,6 +509,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           for (const i of gs) sc.cs['g' + (i + 1)] = [{ st: 'spin' }];
           sc.act = 'g' + (gs[0] + 1); paint(); await wait(420);
           for (const i of gs) { sc.cs['g' + (i + 1)] = [{ st: ok ? 'h' : 't' }]; anim('clg' + (i + 1) + '_0', 'nyd-cland .3s ease-out'); }
+          if (ok) nyCoinSfx();   // 防御の枠が 2 つでも同時に止まるので 1 回
           paint(); await wait(320);
         }
         anim('bMove', 'nyb-lunge .56s ease-in');

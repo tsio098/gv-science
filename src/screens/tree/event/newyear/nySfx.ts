@@ -37,20 +37,21 @@ if (typeof document !== 'undefined') for (const ev of UNLOCK_EVENTS) document.ad
 
 /** いま音を鳴らせるか（最初のタップのあと・効果音 ON・動きを減らす設定でない）。初日の出が「タップで今の位置から鳴らす」かを決める */
 export const nySfxReady = () => unlocked && !!ac && soundOn() && !reducedMotion();
-/** 譜面を鳴らす（前に鳴らしていたトーストの音は切る・ボードの play と同じ）*/
-export function nySfx(seq: NyNote[] | undefined, delay = 0.62) {
+/** 譜面を鳴らす（cut = 前に鳴らしていたトーストの音は切る・ボードの play と同じ）*/
+export function nySfx(seq: NyNote[] | undefined, delay = 0.62, cut = true) {
   if (!seq || !unlocked || !ac || !soundOn() || reducedMotion()) return;
   try {
     const c = ac;
     if (c.state !== 'running') void c.resume().catch(() => {});
-    if (last) {
+    if (cut && last) {
       try {
         last.disconnect();
       } catch {
         /* noop */
       }
     }
-    const out = (last = c.createGain());
+    const out = c.createGain();
+    if (cut) last = out;
     out.gain.value = 0.16;
     out.connect(c.destination);
     const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
@@ -247,3 +248,7 @@ export function nySfx(seq: NyNote[] | undefined, delay = 0.62) {
     /* 鳴らせなくても通知は出す */
   }
 }
+
+/** コインが表で止まった音（ボード W01 の A「鈴のキン」を半音 2 つ下げた版・12-21 先生）。0.26 秒ごとに続けて止まるので前の音は切らない */
+const COIN: NyNote[] = [[98, 0, 0.5, 'bell', 0.6], [108, 0, 0.06, 'jingle', 0.3]];
+export const nyCoinSfx = () => nySfx(COIN, 0, false);
