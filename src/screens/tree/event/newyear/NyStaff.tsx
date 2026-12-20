@@ -121,7 +121,7 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
     v ? `${PHASE_JA[v.phase] ?? v.phase} · ${v.teams.length} チーム · ${v.teams.reduce((a, t) => a + t.count, 0)} 人 · おまかせの候補 ${v.pool} 人` : '—';
   return (
     <div className="ny-page">
-      <NyHead eyebrow="STAFF" eyebrowColor="#FFD84A" sub="RULE THE WAVES（先生用）" onClose={onClose} right={<>{mdhm(now)}{evnow ? <><br />確認用の日付</> : null}</>} />
+      <NyHead eyebrow="STAFF" eyebrowColor="#FFD84A" sub="RULE THE WAVES（先生用）" onClose={onClose} right={<>{mdhm(evnow ? Date.parse(evnow) || now : now)}{evnow ? <><br />確認用の日付</> : null}</>} />
       <div className="ny-scroll">
         <div className="ny-card">
           <span style={{ fontSize: 13 }}>本番の実施状況</span>

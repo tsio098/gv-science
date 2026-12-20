@@ -443,8 +443,9 @@ export const seasonEventNowParam = evNow;
 /** 先生の確認用の日付を入れる（お正月の先生用の画面の「日付を進める」・30 分まで覚える＝evNow と同じ）。null で消す */
 export function setSeasonEventNow(v: string | null) {
   try {
+    // 先に URL の ?evnow も外す（残すと evNow() が読むたびに URL の日付で上書きし、ボタンが効かない・12-20 実機）
+    clearSeasonEventNow();
     if (v) sessionStorage.setItem(EVNOW_KEY, JSON.stringify({ v, at: Date.now() }));
-    else clearSeasonEventNow();
   } catch {
     /* sessionStorage が使えない */
   }
