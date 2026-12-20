@@ -104,8 +104,9 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
     setBusy(true);
     setMsg('練習の盤面を進めています…');
     try {
-      for (let i = 0; i < 40 && (await nyPracticeTick()).more; i++);
-      setMsg(done);
+      let left = 60;   // 1/7 まで一気でも 30 回ほど
+      while (left-- > 0 && (await nyPracticeTick()).more);
+      setMsg(left < 0 ? '途中まで進めました。もう一度日付を押してください' : done);
     } catch {
       setMsg('練習の盤面を進められませんでした');
     }
@@ -146,7 +147,7 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
           <span style={{ fontSize: 13 }}>本番の実施状況</span>
           <span style={{ fontSize: 11, color: '#B8C4E8' }}>{sum(real)}</span>
           <div className="ny-staffbar">
-            <button type="button" className="ny-chipbtn" onClick={() => onGo('teamsReal')}>本番のチームの確認</button>
+            <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => onGo('teamsReal')}>本番のチームの確認</button>
           </div>
         </div>
         <div className="ny-card">
@@ -154,7 +155,7 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
           <span style={{ fontSize: 11, color: '#8A9AC8' }}>練習の盤面の時刻を進める（30 分で元に戻る）</span>
           <div className="ny-staffbar">
             {JUMPS.map(([label, iso]) => (
-              <button key={label} type="button" className={`ny-chipbtn${(iso || null) === evnow ? ' is-on' : ''}`} onClick={() => jump(iso)}>{label}</button>
+              <button key={label} type="button" disabled={busy} className={`ny-chipbtn${(iso || null) === evnow ? ' is-on' : ''}`} onClick={() => jump(iso)}>{label}</button>
             ))}
           </div>
         </div>
@@ -164,23 +165,23 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
           <div className="ny-staffbar">
             <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => void run({ op: 'demo' }, 'デモのチームを作りました')}>デモのチームを作る</button>
             <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => void run({ op: 'reset' }, '練習の盤面を消しました')}>練習の盤面を消す</button>
-            <button type="button" className="ny-chipbtn" onClick={() => onGo('teams')}>練習のチームの確認</button>
+            <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => onGo('teams')}>練習のチームの確認</button>
           </div>
           {msg && <span style={{ fontSize: 11, color: '#9FF4FF' }}>{msg}</span>}
         </div>
         <div className="ny-card">
           <span style={{ fontSize: 13 }}>生徒の画面（練習の盤面）</span>
           <div className="ny-staffbar">
-            <button type="button" className="ny-chipbtn" onClick={() => onGo('entry')}>参加・申請</button>
-            <button type="button" className="ny-chipbtn" onClick={() => onGo('draft')}>ドラフト</button>
-            <button type="button" className="ny-chipbtn" onClick={() => onGo('board')}>盤面</button>
-            <button type="button" className="ny-chipbtn" onClick={() => onGo('result')}>結果（見本）</button>
+            <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => onGo('entry')}>参加・申請</button>
+            <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => onGo('draft')}>ドラフト</button>
+            <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => onGo('board')}>盤面</button>
+            <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => onGo('result')}>結果（見本）</button>
           </div>
         </div>
         <div className="ny-card">
           <span style={{ fontSize: 13 }}>クリスマス</span>
           <div className="ny-staffbar">
-            <button type="button" className="ny-chipbtn" onClick={() => onGo('xmas')}>クリスマスを開く</button>
+            <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => onGo('xmas')}>クリスマスを開く</button>
           </div>
         </div>
       </div>
