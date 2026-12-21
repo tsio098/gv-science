@@ -1,28 +1,59 @@
 /**
  * 対戦の BGM（ボス戦・一騎打ち・模擬戦）。絵や音のファイルは無く、コードで鳴らす 8bit（矩形波のリード・和音・三角波のベース・ノイズの太鼓）。
- * 曲は Claude のオリジナル（先生 12-21「ポケモンのシロナ戦風」＝速い・短調・駆けるベースの雰囲気だけ。旋律は写していない）。
+ * 曲は Claude のオリジナル（先生 12-21「ポケモンのシロナ戦風」＝速い・短調・駆けるベースの雰囲気だけ。旋律は写していない）。ボス戦は 12-21 夜に荘厳な曲へ作り直した。
  * 鳴らすかの決まりは効果音と同じ（nyAudio: 効果音 OFF・動きを減らす設定・最初のタップまで鳴らさない・裏に回ったら止まる）
  */
 import { nyAudio } from './nySfx';
 
-/** 1 小節 = 16 分音符 16 個。lead: midi = 鳴らす・-1 = 伸ばす・0 = 休み。chord = [ベースの根音, 和音 3 つ]。drum: k キック・s スネア・h ハット */
-interface Tune { bpm: number; lead: number[][]; chord: [number, number[]][]; drum: string; bass: number[] }
+/** 1 小節 = 16 分音符 16 個。lead: midi = 鳴らす・-1 = 伸ばす・0 = 休み。chord = [ベースの根音, 和音 3 つ]。drum: k キック・s スネア・h ハット・t ティンパニ（文字列 = 全小節同じ／配列 = 小節ごと）。
+ * pad = 和音を伸ばす（無ければ 16 分の分散和音）・oct = 旋律を 1 オクターブ下でも鳴らす・sus = 長い音を最後まで保つ・fan = 2 つ目の声（ファンファーレ） */
+interface Tune { bpm: number; lead: number[][]; chord: [number, number[]][]; drum: string | string[]; bass: number[]; pad?: boolean; oct?: boolean; sus?: boolean; fan?: number[][] }
 const _ = -1;
 const TUNES: Record<string, Tune> = {
-  // ボス戦: ニ短調・176。Dm | Dm | B♭ | C | Dm | Dm | Gm | A
+  // ボス戦「深い海の門・ファンファーレ」: ハ短調・148・16 小節（先生 12-21 夜「緊張感のある荘厳な曲に・ポケモンの四天王戦を参考」＝雰囲気だけ。板 W02 の A′）
+  // 前奏 4（ティンパニの上でファンファーレだけ）Cm | Cm | A♭ | G ／ 主題 8（伸びる旋律＋合いの手）Cm | Cm | A♭ | G | Cm | E♭ | Fm | G ／ 山場 4（二声＋小太鼓）A♭ | B♭ | G | G
   boss: {
-    bpm: 176, drum: 'k.hhs.hkk.hhs.hs', bass: [0, 0, 12, 0, 0, 12, 0, 7],
-    chord: [[38, [62, 65, 69]], [38, [62, 65, 69]], [34, [58, 62, 65]], [36, [60, 64, 67]], [38, [62, 65, 69]], [38, [62, 65, 69]], [31, [58, 62, 67]], [33, [61, 64, 69]]],
+    bpm: 148, bass: [0, 0, 12, 0, 0, 12, 0, 0], pad: true, oct: true, sus: true,
+    drum: ['t.......t.....tt', 't.......t.....tt', 't.......t.....tt', 't...t...s.sss.ss',
+      'k..hs..tk.k.s.tt', 'k..hs..tk.k.s.tt', 'k..hs..tk.k.s.tt', 'k..hs..tk.k.s.tt', 'k..hs..tk.k.s.tt', 'k..hs..tk.k.s.tt', 'k..hs..tk.k.s.tt', 'k..sk.ssk..sksss',
+      'k..sk.ssk..sksss', 'k..sk.ssk..sksss', 'k..sk.ssk..sksss', 'k.ssk.sss.sssstt'],
+    chord: [[36, [60, 63, 67]], [36, [60, 63, 67]], [32, [60, 63, 68]], [31, [59, 62, 67]], [36, [60, 63, 67]], [36, [60, 63, 67]], [32, [60, 63, 68]], [31, [59, 62, 67]], [36, [60, 63, 67]], [39, [58, 63, 67]], [29, [60, 65, 68]], [31, [59, 62, 67]], [32, [60, 63, 68]], [34, [58, 62, 65]], [31, [59, 62, 67]], [31, [59, 62, 67]]],
     lead: [
-      [74, _, _, 77, _, _, 81, _, _, _, 79, _, 77, _, 76, _],
-      [77, _, _, 74, _, _, 69, _, _, _, _, _, 0, 0, 72, 74],
-      [77, _, _, 82, _, _, 81, _, 77, _, _, 74, _, _, 77, _],
-      [76, _, _, 79, _, _, 84, _, _, _, 82, _, 79, _, 76, _],
-      [74, _, 77, _, 81, _, _, 86, _, _, _, _, 84, _, 81, _],
-      [82, _, 81, _, 77, _, 74, _, 77, _, _, 81, _, _, _, _],
-      [79, _, _, 82, _, _, 86, _, 82, _, 79, _, 74, _, 79, _],
-      [81, _, _, _, 85, _, _, _, 88, _, _, _, 85, _, 81, 85],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      [67, _, _, _, _, _, 72, _, _, _, _, _, 74, _, _, _],
+      [75, _, _, _, _, _, _, _, 74, _, _, _, 72, _, 74, _],
+      [75, _, _, _, _, _, 80, _, _, _, _, _, 79, _, _, _],
+      [79, _, _, _, 77, _, _, _, 74, _, _, _, 71, _, 74, _],
+      [79, _, _, _, _, _, 84, _, _, _, _, _, 86, _, _, _],
+      [87, _, _, _, _, _, _, _, 86, _, _, _, 82, _, 79, _],
+      [80, _, _, _, _, _, 84, _, _, _, 80, _, 77, _, _, _],
+      [79, _, _, _, _, _, _, _, 83, _, _, _, 86, _, _, _],
+      [84, _, 84, 84, 87, _, _, _, _, _, _, _, 84, _, 80, _],
+      [86, _, 86, 86, 89, _, _, _, _, _, _, _, 86, _, 82, _],
+      [91, _, _, _, _, _, _, _, _, _, _, _, 86, _, 83, _],
+      [79, _, _, _, _, _, _, _, 0, 0, 0, 0, 0, 0, 0, 0]
     ],
+    fan: [
+      [67, _, 67, 67, 72, _, _, _, _, _, _, _, 67, _, 67, 67],
+      [75, _, _, _, _, _, _, _, 74, _, 72, _, 74, _, _, _],
+      [68, _, 68, 68, 72, _, _, _, _, _, _, _, 72, _, 72, 72],
+      [74, _, _, _, _, _, _, _, 71, _, 71, 71, 74, _, 79, _],
+      [0, 0, 60, 60, 63, _, 0, 0, 0, 0, 63, 63, 67, _, _, 0],
+      [0, 0, 67, 67, 72, _, _, _, 0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 60, 60, 63, _, 0, 0, 0, 0, 63, 63, 72, _, _, 0],
+      [0, 0, 67, 67, 71, _, _, _, 0, 0, 62, 62, 67, _, _, _],
+      [0, 0, 67, 67, 72, _, 0, 0, 0, 0, 72, 72, 79, _, _, 0],
+      [0, 0, 70, 70, 75, _, _, _, 0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 65, 65, 68, _, 0, 0, 0, 0, 68, 68, 72, _, _, 0],
+      [67, _, _, 67, 67, _, 67, 67, 71, _, _, 71, 71, _, 74, 74],
+      [75, _, 75, 75, 80, _, _, _, _, _, _, _, 75, _, 72, _],
+      [77, _, 77, 77, 82, _, _, _, _, _, _, _, 77, _, 74, _],
+      [79, _, 79, 79, 83, _, _, 79, 79, _, 83, _, 86, _, _, _],
+      [67, _, 67, 67, 71, _, 71, 71, 74, _, 74, 74, 79, _, 79, 79]
+    ]
   },
   // 一騎打ち: ホ短調・168。Em | C | D | Em | Em | C | D | B
   duel: {
@@ -67,11 +98,13 @@ export function nyBgm(name: 'boss' | 'duel' | 'spar') {
     if (!out || out.context !== c) { out = c.createGain(); out.gain.value = 0.05; out.connect(c.destination); }
     if (!nb) { nb = c.createBuffer(1, c.sampleRate / 2, c.sampleRate); const ch = nb.getChannelData(0); for (let k = 0; k < ch.length; k++) ch[k] = Math.random() * 2 - 1; }
     if (next < c.currentTime) { next = c.currentTime + 0.08; i = 0; }
-    const note = (type: OscillatorType, f: number, t: number, d: number, v: number, f1 = 0) => {
+    const note = (type: OscillatorType, f: number, t: number, d: number, v: number, f1 = 0, sus = false) => {
       const o = c.createOscillator(), g = c.createGain();
       o.type = type; o.frequency.setValueAtTime(f, t);
       if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + d);
-      g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v * 0.7, t + Math.min(0.04, d / 2)); g.gain.linearRampToValueAtTime(0.0001, t + d);
+      g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v * 0.7, t + Math.min(0.04, d / 2));
+      if (sus) g.gain.setValueAtTime(v * 0.7, t + d * 0.85);
+      g.gain.linearRampToValueAtTime(0.0001, t + d);
       o.connect(g); g.connect(out!); o.start(t); o.stop(t + d + 0.02);
     };
     const hit = (t: number, d: number, v: number, hp: number) => {
@@ -83,13 +116,17 @@ export function nyBgm(name: 'boss' | 'duel' | 'spar') {
     while (next < c.currentTime + 0.3) {
       const bar = Math.floor(i / 16), s = i % 16, t = next, L = T.lead[bar], [root, ch] = T.chord[bar];
       const m = L[s];
-      if (m > 0) { let n = 1; while (s + n < 16 && L[s + n] === -1) n++; note('square', hz(m), t, step * n * 0.92, 0.5); }
+      if (m > 0) { let n = 1; while (s + n < 16 && L[s + n] === -1) n++; note('square', hz(m), t, step * n * 0.92, 0.5, 0, T.sus); if (T.oct) note('square', hz(m - 12), t, step * n * 0.92, 0.26, 0, T.sus); }
+      const F = T.fan?.[bar];
+      if (F && F[s] > 0) { let n = 1; while (s + n < 16 && F[s + n] === -1) n++; note('square', hz(F[s]), t, step * n * 0.85, 0.32, 0, true); note('square', hz(F[s] + 12), t, step * n * 0.85, 0.14, 0, true); }
       if (s % 2 === 0) note('triangle', hz(root + 12 + T.bass[s / 2]), t, step * 1.6, 1);   // 8 分で駆けるベース（スマホのスピーカーで聞こえるよう 1 オクターブ上）
-      note('square', hz(ch[s % 3] + (s % 6 >= 3 ? 12 : 0)), t, step * 0.8, 0.16);   // 16 分の分散和音
-      const d = T.drum[s];
+      if (!T.pad) note('square', hz(ch[s % 3] + (s % 6 >= 3 ? 12 : 0)), t, step * 0.8, 0.16);   // 16 分の分散和音
+      else if (s % 8 === 0) for (const p of ch) note('square', hz(p), t, step * 7.8, 0.09, 0, true);   // 半小節ごとに伸びる和音
+      const d = (typeof T.drum === 'string' ? T.drum : T.drum[bar])[s];
       if (d === 'k') note('sine', 150, t, 0.09, 1.2, 45);
       else if (d === 's') hit(t, 0.1, 0.7, 1800);
       else if (d === 'h') hit(t, 0.03, 0.3, 7000);
+      else if (d === 't') note('sine', hz(root + 12) * 1.3, t, 0.3, 1.3, hz(root + 12));
       next += step; i = (i + 1) % N;
     }
   };
