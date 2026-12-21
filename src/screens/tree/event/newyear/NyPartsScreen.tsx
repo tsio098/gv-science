@@ -139,8 +139,8 @@ export function NyPartsScreen({ onBack }: { onBack: () => void }) {
     q.current.chain = q.current.chain.then(() => nyWearPart(p.skill, true))
       .then((r) => { if (my === q.current.seq) setParts(r.parts); })   // 最後に押した分の返事だけ一覧に使う
       .catch((e) => {
-        setErr(e instanceof TreeApiError && e.code === 'NOT_OWNED' ? 'このパーツは持っていません' : '付け替えられませんでした');
         if (my !== q.current.seq) return;   // あとに押した分がある → その返事（本当の状態）を待つ
+        setErr(e instanceof TreeApiError && e.code === 'NOT_OWNED' ? 'このパーツは持っていません' : '付け替えられませんでした');
         return nyParts(true).then((r) => { if (my === q.current.seq) setParts(r.parts); }).catch(() => { if (my === q.current.seq) setParts(before); });   // いまの本当の状態を読み直す（読めなければ押す前に戻す）
       });
   };
