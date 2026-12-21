@@ -2,6 +2,7 @@
  * お正月のバスピス（M07 付け替え・一騎打ち／模擬戦・ボス戦で同じもの）: 体 bas_sheet ＋ 着けたパーツの層（nyWear.ts）
  * ＋ シリーズが 5 つそろえば姿のエフェクト（nySugataFx.ts）を体の後ろと前のキャンバスに（12-21 先生）
  * 親は 1 コマの大きさ（76×56 の s 倍）の箱。帯（strip）の動きは呼ぶ側の animation のまま。エフェクトはいま出ているコマを帯の transform から読んで合わせる
+ * hopKey = M07 で付け替えたときにその場で跳ねる（0 でなければ跳ねる・値が変わるたびに最初から・跳ねている間はエフェクトを出さない＝ボード M07）
  */
 import { useEffect, useRef } from 'react';
 import { NY_ASSET } from './nyTeams';
@@ -40,7 +41,7 @@ function SugataFx({ series, keys, s, strip, back, front }: { series: string; key
         // いま出ている魚のコマ = 帯の translateX ÷ 1 コマの幅（攻撃・被弾のポーズでもずれない）
         const el = strip.current, m = el ? /matrix\(([^)]+)\)/.exec(getComputedStyle(el).transform) : null;
         const f9 = Math.min(8, Math.max(0, Math.round(-(m ? Number(m[1].split(',')[4]) : 0) / (76 * s)) || 0));
-        const fk = still ? 0 : Math.floor(t / 70) % SUGATA_LOOP, k = fk * 9 + f9;
+        const fk = still ? 0 : Math.floor(t / 80) % SUGATA_LOOP, k = fk * 9 + f9;   // エフェクトは 80ms（ボード M07 の fx48 3.84s）
         if (k !== last) {
           last = k;
           try { drawSugata(bc, fc, wg, sheet, lays, series, f9, fk); } catch { clear(); return; }   // 描けなければエフェクトなし（体とパーツは img のまま）
@@ -54,16 +55,16 @@ function SugataFx({ series, keys, s, strip, back, front }: { series: string; key
   return null;
 }
 
-export function NyBas({ skills, five, s = 3, alt, stripAnim, imgAnim }: { skills: string[]; five?: boolean; s?: number; alt: string; stripAnim?: string; imgAnim?: string }) {
+export function NyBas({ skills, five, s = 3, alt, stripAnim, imgAnim, hopKey = 0 }: { skills: string[]; five?: boolean; s?: number; alt: string; stripAnim?: string; imgAnim?: string; hopKey?: number }) {
   const strip = useRef<HTMLDivElement>(null), back = useRef<HTMLCanvasElement>(null), front = useRef<HTMLCanvasElement>(null);
-  const keys = wearKeys(skills), series = sugataOf(skills, five), W = 76 * s, H = 56 * s;
+  const keys = wearKeys(skills), series = hopKey ? null : sugataOf(skills, five), W = 76 * s, H = 56 * s;
   const cv = (r: React.RefObject<HTMLCanvasElement>) => <canvas ref={r} width={SUGATA_W} height={SUGATA_H} className="nyd-pix" aria-hidden="true" style={{ position: 'absolute', left: -SUGATA_FISH[0] * s, top: -SUGATA_FISH[1] * s, width: SUGATA_W * s, height: SUGATA_H * s, pointerEvents: 'none' }} />;
   const img = (src: string, a: string) => <img key={src} className="nyd-pix" src={src} alt={a} style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: W * 9, height: H, animation: imgAnim }} />;
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
       {series && cv(back)}
-      <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-        <div ref={strip} style={{ position: 'absolute', left: 0, top: 0, width: W * 9, height: H, animation: stripAnim }}>
+      <div key={hopKey} style={{ position: 'absolute', inset: 0, overflow: 'hidden', animation: hopKey ? 'nyp-hopY 1.32s step-end 1 forwards' : undefined }}>
+        <div ref={strip} style={{ position: 'absolute', left: 0, top: 0, width: W * 9, height: H, animation: hopKey ? 'nyp-hopX 1.32s step-end 1 forwards' : stripAnim }}>
           {img(NY_ASSET + 'duel/bas_sheet.png', series ? `${alt}（${series}の姿）` : alt)}
           {keys.map((k) => img(NY_ASSET + 'parts/wear/' + k + '.png', ''))}
         </div>

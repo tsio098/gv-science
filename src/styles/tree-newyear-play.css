@@ -80,3 +80,8 @@
   .nyp .nyr-bass .run, .nyp .j-in, .nyp .j-in2, .nyp .j-pct, .nyp .j-glow, .nyp .j-flash { animation: none; }
   .nyp .hx, .nyp .seg { transition: none; }
 }
+/* M07 付け替えたときにその場で跳ねる（ボード M07 の hop10＝f9.js MOT9.hop・1 コマ 132ms）。帯は 9 コマ（bas_sheet と同じ並び）*/
+@keyframes nyp-hopX { 0% { transform: translateX(-912px) } 10% { transform: translateX(-1140px) } 20% { transform: translateX(-1824px) } 30% { transform: translateX(0) } 40% { transform: translateX(-456px) } 50% { transform: translateX(-1140px) } 60% { transform: translateX(-912px) } 70% { transform: translateX(-1824px) } 80% { transform: translateX(-1596px) } 90%, 100% { transform: translateX(0) } }
+@keyframes nyp-hopY { 0% { transform: translateY(0) } 10% { transform: translateY(-18px) } 20% { transform: translateY(-33px) } 30% { transform: translateY(-39px) } 40% { transform: translateY(-33px) } 50% { transform: translateY(-18px) } 60% { transform: translateY(0) } 70% { transform: translateY(-3px) } 80%, 100% { transform: translateY(0) } }
+@keyframes nyp-shadowHop { 0% { transform: scaleX(1) } 30% { transform: scaleX(.62) } 50% { transform: scaleX(.55) } 75% { transform: scaleX(.8) } 100% { transform: scaleX(1) } }
+@media (prefers-reduced-motion: reduce) { .nyp-stage * { animation: none !important } }

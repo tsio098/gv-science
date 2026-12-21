@@ -304,6 +304,8 @@ const SER_FX={
 const NAVY=[6,24,62],hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 export const SUGATA_W=124,SUGATA_H=92,SUGATA_FISH=[24,26],SUGATA_LOOP=LOOP;
 export const hasSugata=series=>!!SER_FX[series];
+/** シリーズの色（ボード M07 のシリーズの枠: on = 点・ink = 名前）。エフェクトの 4 段の本色・明色 */
+export const seriesInk=series=>SER_FX[series]?{on:SER_FX[series][1][2],ink:SER_FX[series][1][1]}:null;
 /**
  * 1 コマを描く: back = 体の後ろ（光・後ろの粒）・front = 体の前（前の粒）。体とパーツは画面の img が描く（ここでは型を取るだけ）
  * sheet = bas_sheet（684×56）・lays = 着けたパーツの層（同じコマ割り）・f9 = いま画面に出ている魚のコマ・fk = エフェクトのコマ（0〜47）。背景は透明
