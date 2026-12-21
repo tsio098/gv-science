@@ -4,6 +4,7 @@
  *   画面を離れたら leave（5 秒で「離れた」で終わる）・戻ったら back（seq は戦闘ごとの連番）
  * Claude の仮: 行動の枠の 60 秒が過ぎたら TIME OVER を出して Proxy が終えるのを待つ（Proxy は 75 秒）・ダメージの数字は 1 回の行動の合計を表のコインの威力で分けて出す
  */
+import { NyBas } from './NyBas';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TreeApiError, choiceText, treeImage } from '../../../../lib/treeApi';
 import type { AbyssPart, PlayQuestion } from '../../../../lib/treeApi';
@@ -649,11 +650,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           </div>
           {/* 自分のバスピス */}
           <div style={{ position: 'absolute', left: 8, top: 450, width: 228, height: 168, animation: an('pMove') }}>
-            <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-              <div style={{ position: 'absolute', left: 0, top: 0, width: 2052, height: 168, animation: an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite') }}>
-                <img className="nyd-pix" src={A + 'bas_sheet.png'} alt="あなたのバスピス" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 2052, height: 168, animation: an('pFlash') }} />
-              </div>
-            </div>
+            <NyBas skills={v.wear ?? init.wear ?? []} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} />
           </div>
           {[1, 2].slice(0, nSlots).map(slotEl)}
           {sc.fxs.map((e) => (

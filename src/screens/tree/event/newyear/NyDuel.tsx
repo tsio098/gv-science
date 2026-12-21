@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { TreeApiError } from '../../../../lib/treeApi';
+import { NyBas } from './NyBas';
 import type { NyDuelEv, NyDuelFoe, NyDuelInfo, NyDuelList as NyList, NyDuelNews, NyDuelView, NyNb } from './nyApi';
 import { nyDuelGet, nyDuelList, nyDuelStart, nyDuelStep } from './nyApi';
 import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
@@ -632,19 +633,11 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           {[0, 1].map(enSlotEl)}
           <div style={{ position: 'absolute', left: 140, top: 128, width: 228, height: 168, animation: an('eMove') }}>
             <div style={{ position: 'absolute', inset: 0, transform: 'scaleX(-1)' }}>
-              <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-                <div style={{ position: 'absolute', left: 0, top: 0, width: 2052, height: 168, animation: an('ePose') ?? (rm.current ? 'none' : 'nyd-mochi 2.1s step-end -0.6s infinite') }}>
-                  <img className="nyd-pix" src={A + 'bas_sheet.png'} alt={foe.name} style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 2052, height: 168, animation: an('eFlash') }} />
-                </div>
-              </div>
+              <NyBas skills={(v.wear ?? init.wear)?.foe ?? []} alt={foe.name} stripAnim={an('ePose') ?? (rm.current ? 'none' : 'nyd-mochi 2.1s step-end -0.6s infinite')} imgAnim={an('eFlash')} />
             </div>
           </div>
           <div style={{ position: 'absolute', left: 8, top: 450, width: 228, height: 168, animation: an('pMove') }}>
-            <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-              <div style={{ position: 'absolute', left: 0, top: 0, width: 2052, height: 168, animation: an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite') }}>
-                <img className="nyd-pix" src={A + 'bas_sheet.png'} alt="あなたのバスピス" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 2052, height: 168, animation: an('pFlash') }} />
-              </div>
-            </div>
+            <NyBas skills={(v.wear ?? init.wear)?.me ?? []} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} />
           </div>
           {[1, 2].slice(0, nSlots).map(mySlotEl)}
           {sc.fxs.map((e) => (

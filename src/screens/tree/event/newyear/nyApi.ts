@@ -283,6 +283,8 @@ export interface NyDuelView {
   mvp?: number;
   /** GET ?id= のときだけ */
   foe?: { name: string; slot: number; top: boolean };
+  /** 始めたときのビルド（バスピスに着せるパーツ・12-21）*/
+  wear?: { me: string[]; foe: string[] };
 }
 export interface NyDuelNews { id: string; day: number; /** 終えた時刻 */ at: number; name: string; slot: number; res: 0 | 1; took: number[]; info: NyDuelInfo | null }
 export const nyDuelList = () => nyGet<NyDuelList>('duel');
@@ -357,6 +359,8 @@ export interface NyBossView {
   done: boolean;
   why: string | null;
   wakeIn: number;
+  /** 始めたときのビルド（バスピスに着せるパーツ・12-21）*/
+  wear?: string[];
   /** 先生の練習の盤面: 問題を出さない（Proxy が 1 問 80% で正解にする）*/
   mock?: boolean;
   end?: { why: string; dealt: number; rounds: number; marks: NyBossMark[]; before: number; took: boolean; wake: number; back: number };

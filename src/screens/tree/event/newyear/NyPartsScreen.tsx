@@ -1,23 +1,20 @@
 /**
  * お正月のパーツの付け替え（束 G・ボード M07）。盤面の「パーツ」から開く。1 か所 1 つ（着けると同じ枠の前のパーツは外れる）
  * パーツの見た目（ボスの入口 M05 と同じ行）も ここの PartRow / seriesCount を使う
- * 上の絵 = バスピス（duel/bas_sheet.png）に着けたパーツの層（nyWear.ts）を リング → 目・体 → 頭 → 持ち物 の順に重ねる（置き場所ページ f9.js の TORD）
- * シリーズが 5 つそろったら 姿のエフェクト（nySugataFx.ts・12-13 21:19 先生）を キャンバスで描く（体・パーツも同じキャンバスに）
+ * 上の絵 = NyBas（着けたパーツの層・シリーズ 5 つそろえで姿のエフェクト＝12-13 21:19 先生）。エフェクトの間は絵の枠を高くする
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { TreeApiError } from '../../../../lib/treeApi';
 import type { NyPart, NySlot } from './nyApi';
 import { nyParts, nyWearPart } from './nyApi';
 import { NY_BONUS, NY_PART } from './nyPartText';
 import { NY_DUEL_TOKKO } from './nyDuelText';
 import { NY_ASSET } from './nyTeams';
-import { NY_WEAR } from './nyWear';
-import { drawSugata, hasSugata, SUGATA_H, SUGATA_LOOP, SUGATA_W } from './nySugataFx';
+import { NyBas, sugataOf } from './NyBas';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
 
 export const NY_SLOTS: NySlot[] = ['頭', '目体', '持', '環', '隠'];
-const WEAR_ORDER: NySlot[] = ['環', '目体', '頭', '持'];
 export const SLOT_JA: Record<NySlot, string> = { 頭: '頭', 目体: '目', 持: '持ち物', 環: 'リング', 隠: 'アイテム' };
 const RING = 'M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v3H6zM1 5h1v1H1zM5 5h1v1H5zM2 6h3v1H2z';
 const BAG = 'M2 0h3v1H2zM3 1h1v1H3zM1 2h5v1H1zM0 3h7v3H0zM1 6h5v1H1z';
@@ -99,44 +96,12 @@ export function PartRow({ skill, slot, right, onTap, open }: { skill: string; sl
   );
 }
 
-const IDLE = [0, 7, 1, 8, 2, 7, 3, 8];
-/** 5 つそろえの姿: 体＋パーツ＋エフェクトを 124×92 のキャンバスに（魚は 225ms ごと＝nyd-mochi と同じ・エフェクトは 70ms ごと）*/
-function NySugata({ series, wear, onFail }: { series: string; wear: string[]; onFail: () => void }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const key = wear.join(',');
-  useEffect(() => {
-    const cv = ref.current;
-    if (!cv) return;
-    let dead = false, raf = 0;
-    const load = (src: string) => new Promise<HTMLImageElement>((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = src; });
-    Promise.all([load(NY_ASSET + 'duel/bas_sheet.png'), ...key.split(',').filter(Boolean).map((k) => load(NY_ASSET + 'parts/wear/' + k + '.png'))]).then(([sheet, ...lays]) => {
-      if (dead) return;
-      const out = cv.getContext('2d'), work = document.createElement('canvas');
-      work.width = SUGATA_W; work.height = SUGATA_H;
-      const wg = work.getContext('2d', { willReadFrequently: true });
-      if (!out || !wg) return onFail();
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let last = -1;
-      const tick = (t: number) => {
-        const fk = Math.floor(t / 70) % SUGATA_LOOP, f9 = IDLE[Math.floor(t / 225) % 8], k = fk * 9 + f9;
-        if (k !== last) { last = k; try { drawSugata(out, wg, sheet, lays, series, f9, fk); } catch { dead = true; onFail(); return; } }
-        if (!still && !dead) raf = requestAnimationFrame(tick);
-      };
-      if (still) tick(0); else raf = requestAnimationFrame(tick);
-    }).catch(() => !dead && onFail());
-    return () => { dead = true; cancelAnimationFrame(raf); };
-  }, [series, key, onFail]);
-  return <canvas ref={ref} width={SUGATA_W} height={SUGATA_H} className="nyd-pix" role="img" aria-label={`あなたのバスピス（${series}の姿）`} style={{ width: SUGATA_W * 3, height: SUGATA_H * 3 }} />;
-}
-
 export function NyPartsScreen({ onBack }: { onBack: () => void }) {
   const [parts, setParts] = useState<NyPart[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [sel, setSel] = useState<NySlot>('持');
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [fxFail, setFxFail] = useState(false);
-  const onFxFail = useRef(() => setFxFail(true)).current;
   useEffect(() => {
     let dead = false;
     nyParts().then((r) => {
@@ -154,8 +119,7 @@ export function NyPartsScreen({ onBack }: { onBack: () => void }) {
   };
   const worn = (parts ?? []).filter((p) => p.worn);
   const cand = (parts ?? []).filter((p) => p.slot === sel);
-  const five = fxFail ? undefined : seriesCount(worn.map((p) => p.skill)).find((s) => s.n >= 5 && hasSugata(s.series));
-  const wearKeys = WEAR_ORDER.map((s) => NY_WEAR[worn.find((x) => x.slot === s)?.skill ?? '']).filter(Boolean);
+  const five = !!sugataOf(worn.map((p) => p.skill));
   return (
     <div className="nyp">
       <div className="nyp-in">
@@ -171,16 +135,9 @@ export function NyPartsScreen({ onBack }: { onBack: () => void }) {
         <div className="nyp-body" style={{ padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="px box" style={{ height: five ? 230 : 150, flex: 'none' }}>
             <div className="px" style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {five ? (
-                <div style={{ flex: 'none', transform: 'scale(.8)' }}><NySugata series={five.series} wear={wearKeys} onFail={onFxFail} /></div>
-              ) : (
-              <div style={{ width: 228, height: 168, overflow: 'hidden', position: 'relative', transform: 'scale(.8)' }}>
-                <div style={{ position: 'absolute', left: 0, top: 0, width: 2052, height: 168, animation: 'nyd-mochi 1.8s step-end infinite' }}>
-                  <img className="nyd-pix" src={NY_ASSET + 'duel/bas_sheet.png'} alt="あなたのバスピス" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 2052, height: 168 }} />
-                  {wearKeys.map((k) => <img key={k} className="nyd-pix" src={NY_ASSET + 'parts/wear/' + k + '.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 2052, height: 168 }} />)}
-                </div>
+              <div style={{ width: 228, height: 168, position: 'relative', flex: 'none', transform: five ? 'translateY(19px) scale(.8)' : 'scale(.8)' }}>
+                <NyBas skills={worn.map((p) => p.skill)} alt="あなたのバスピス" stripAnim="nyd-mochi 1.8s step-end infinite" />
               </div>
-              )}
             </div>
           </div>
           {!parts && !err && <div className="tr-center"><div className="tr-spinner" /></div>}

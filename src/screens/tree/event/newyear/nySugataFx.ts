@@ -304,8 +304,12 @@ const SER_FX={
 const NAVY=[6,24,62],hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 export const SUGATA_W=124,SUGATA_H=92,SUGATA_FISH=[24,26],SUGATA_LOOP=LOOP;
 export const hasSugata=series=>!!SER_FX[series];
-/** 1 コマを描く: sheet = bas_sheet（684×56）・lays = 着けたパーツの層（同じコマ割り）・f9 = 魚のコマ・fk = エフェクトのコマ（0〜47）。背景は透明 */
-export function drawSugata(out,work,sheet,lays,series,f9,fk){
+/**
+ * 1 コマを描く: back = 体の後ろ（光・後ろの粒）・front = 体の前（前の粒）。体とパーツは画面の img が描く（ここでは型を取るだけ）
+ * sheet = bas_sheet（684×56）・lays = 着けたパーツの層（同じコマ割り）・f9 = いま画面に出ている魚のコマ・fk = エフェクトのコマ（0〜47）。背景は透明
+ * 魚の位置 = キャンバスの (24,26)（SUGATA_FISH）
+ */
+export function drawSugata(back,front,work,sheet,lays,series,f9,fk){
   const W=SUGATA_W,H=SUGATA_H,CX=W/2,CY=62,gy=CY+17,[k,pal]=SER_FX[series],rgb=[null,...pal.map(hx),NAVY];
   const g=work;g.clearRect(0,0,W,H);g.imageSmoothingEnabled=false;
   g.drawImage(sheet,76*f9,0,76,56,CX-38,CY-36,76,56);for(const L of lays)g.drawImage(L,76*f9,0,76,56,CX-38,CY-36,76,56);
@@ -314,10 +318,7 @@ export function drawSugata(out,work,sheet,lays,series,f9,fk){
   for(let x=0;x<W;x++)for(let y=0;y<H;y++)if(M[y*W+x]){if(top[x]==null)top[x]=y;bot[x]=y;if(x<x0)x0=x;if(x>x1)x1=x}
   const Lr={A:new Uint8Array(W*H),BN:new Uint8Array(W*H),BP:new Uint8Array(W*H),FN:new Uint8Array(W*H),FP:new Uint8Array(W*H)};
   FX[k]({W,H,M:(x,y)=>x>=0&&y>=0&&x<W&&y<H&&M[y*W+x]===1,dist:distField(M,W,H),f:fk%LOOP,cx:CX,cy:CY,gy,top,bot,x0,x1},Lr);
-  const img=out.createImageData(W,H),o=img.data;
-  const lay=B=>{for(let i=0;i<W*H;i++){const v=B[i];if(!v)continue;const p=rgb[v];o[i*4]=p[0];o[i*4+1]=p[1];o[i*4+2]=p[2];o[i*4+3]=255}};
-  lay(Lr.A);lay(Lr.BN);lay(outline(Lr.BP,W,H));
-  for(let i=0;i<W*H;i++)if(M[i]){o[i*4]=fd[i*4];o[i*4+1]=fd[i*4+1];o[i*4+2]=fd[i*4+2];o[i*4+3]=255}
-  lay(Lr.FN);lay(outline(Lr.FP,W,H));
-  out.putImageData(img,0,0);
+  const paint=(c,Ls)=>{const img=c.createImageData(W,H),o=img.data;for(const B of Ls)for(let i=0;i<W*H;i++){const v=B[i];if(!v)continue;const p=rgb[v];o[i*4]=p[0];o[i*4+1]=p[1];o[i*4+2]=p[2];o[i*4+3]=255}c.putImageData(img,0,0)};
+  paint(back,[Lr.A,Lr.BN,outline(Lr.BP,W,H)]);   // 後ろの層は体の img が上に重なる（page.html と同じ見え方）
+  paint(front,[Lr.FN,outline(Lr.FP,W,H)]);
 }
