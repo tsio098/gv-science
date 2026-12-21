@@ -52,17 +52,19 @@ export function seriesCount(worn: string[]) {
     return { series, n: k, bonus: k >= 5 ? b('5') : k >= 3 ? b('3') : '' };
   }).sort((a, b) => b.n - a.n);
 }
+/** ボード M07 に色があるシリーズはその色（ほかはエフェクトの 4 段から）*/
+const SET_INK: Record<string, { on: string; ink: string }> = { テンペスト: { on: '#FFD86B', ink: '#FFF3C4' }, 黒旗: { on: '#B05CD0', ink: '#EBD2F6' } };
 export function SeriesBox({ worn }: { worn: string[] }) {
   const list = seriesCount(worn);
   if (!list.length) return null;
   return (
     <div className="px2 box" style={{ background: '#55BDCE' }}>
-      <div className="px2" style={{ padding: '6px 14px', display: 'flex', flexDirection: 'column' }}>
+      <div className="px2" style={{ padding: '8px 14px', display: 'flex', flexDirection: 'column' }}>
         {list.map((s) => {
-          const c = seriesInk(s.series) ?? { on: '#FFD86B', ink: '#FFF3C4' }, ink = s.n >= 3 ? c.ink : '#9FC3DA';   // シリーズごとの色（ボード M07）
+          const c = SET_INK[s.series] ?? seriesInk(s.series) ?? { on: '#FFD86B', ink: '#FFF3C4' }, ink = s.n >= 3 ? c.ink : '#9FC3DA';   // シリーズごとの色（ボード M07）
           return (
           <div key={s.series} role="img" aria-label={`${s.series} ${s.n} / 5${s.bonus ? ' · ' + s.bonus : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 28 }}>
-            <span style={{ width: 96, flex: 'none', fontSize: 13, color: ink, whiteSpace: 'nowrap' }}>{s.series}</span>
+            <span style={{ width: 92, flex: 'none', fontSize: 13, color: ink, whiteSpace: 'nowrap' }}>{s.series}</span>{/* ボードは 78（テンペスト・黒旗だけ）→ 7 文字のシリーズ名（ライトキーパーほか）が入る幅 */}
             <span style={{ display: 'flex', gap: 3 }}>{[0, 1, 2, 3, 4].map((i) => <span key={i} style={{ width: 12, height: 12, boxSizing: 'border-box', background: i < s.n ? c.on : 'rgba(234,246,255,.06)', border: `1px solid ${i < s.n ? c.on : i === 2 || i === 4 ? '#6F8FAA' : '#3D74B8'}` }} />)}</span>
             <span className="arc" style={{ fontSize: 8, color: ink }}>{s.n}/5</span>
             <span style={{ marginLeft: 'auto', fontSize: 11, color: s.bonus ? '#FFD86B' : '#6F8FAA', whiteSpace: 'nowrap' }}>{s.bonus}</span>
@@ -110,7 +112,7 @@ export function NyPartsScreen({ onBack }: { onBack: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [sel, setSel] = useState<NySlot>('持');
   const [hop, setHop] = useState({ n: 0, on: false });
-  const pend = useRef(0);   // 送っている付け替えの数（最後の返事だけ一覧に使う）
+  const q = useRef<{ chain: Promise<unknown>; seq: number }>({ chain: Promise.resolve(), seq: 0 });   // 付け替えは 1 つずつ順に送る（返事が前後して古い姿に戻らない・Codex 12-21）
   useEffect(() => {
     let dead = false;
     nyParts().then((r) => {
@@ -133,11 +135,14 @@ export function NyPartsScreen({ onBack }: { onBack: () => void }) {
     setErr(null);
     setParts(parts.map((x) => (x.skill === p.skill ? { ...x, worn: true } : x.slot === p.slot ? { ...x, worn: false } : x)));
     setHop((h) => ({ n: h.n + 1, on: true }));
-    pend.current++;
-    nyWearPart(p.skill, true)
-      .then((r) => { if (pend.current === 1) setParts(r.parts); })
-      .catch((e) => { setParts(before); setErr(e instanceof TreeApiError && e.code === 'NOT_OWNED' ? 'このパーツは持っていません' : '付け替えられませんでした'); })
-      .finally(() => { pend.current--; });
+    const my = ++q.current.seq;
+    q.current.chain = q.current.chain.then(() => nyWearPart(p.skill, true))
+      .then((r) => { if (my === q.current.seq) setParts(r.parts); })   // 最後に押した分の返事だけ一覧に使う
+      .catch((e) => {
+        setErr(e instanceof TreeApiError && e.code === 'NOT_OWNED' ? 'このパーツは持っていません' : '付け替えられませんでした');
+        q.current.seq++;   // あとの返事で上書きしない → いまの本当の状態を読み直す（読めなければ押す前に戻す）
+        return nyParts(true).then((r) => setParts(r.parts)).catch(() => setParts(before));
+      });
   };
   const worn = (parts ?? []).filter((p) => p.worn);
   const cand = (parts ?? []).filter((p) => p.slot === sel);
