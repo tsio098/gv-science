@@ -2,6 +2,7 @@
  * 状態（バフ・デバフ）が付いた瞬間の札と、タップで出す説明の札（ボス戦・一騎打ち・模擬戦で共通）。
  * 札の動きは試作 14c の status(): 札が体の上に出る（デバフ ▼ 上から・バフ ▲ 下から .42 秒）→ 620ms 後にチップへ飛ぶ（240ms・4 コマ）→ チップが跳ねる（.3 秒）。
  * 試作と違うところ（Claude の仮）: 体がその色に光る tint は入れていない。
+ * 同じ側に札がいくつも出るときは下へずらす（重なって隠れない）。早送り中も出す（12-21 夜 先生「出ない時がある」）。
  */
 import type { ReactNode } from 'react';
 import { NY_BONUS, NY_PART } from './nyPartText';
@@ -14,16 +15,19 @@ export function nyStatusTag(o: {
   stage: HTMLElement | null; get: () => NyStTag[]; set: (l: NyStTag[]) => void; later: (ms: number, f: () => void) => void;
   tag: Omit<NyStTag, 'to'>; target: string; row: string; land: () => void;
 }) {
-  o.set([...o.get(), { ...o.tag, to: null }]);
+  let y = o.tag.y;
+  for (let i = 0; i < 4 && o.get().some((t) => t.x === o.tag.x && t.y === y); i++) y += 50;   // 出ている札と同じ場所なら下へ
+  const tag = { ...o.tag, y };
+  o.set([...o.get(), { ...tag, to: null }]);
   o.later(620, () => {
     const st = o.stage, el = st?.querySelector<HTMLElement>(`[data-st="${o.target}"]`) ?? st?.querySelector<HTMLElement>(`[data-strow="${o.row}"]`);
     let to: [number, number] = [0, 0];
     if (st && el) {
       const s = st.getBoundingClientRect(), e = el.getBoundingClientRect(), k = s.width / 390 || 1;
-      to = [Math.round((e.left + e.width / 2 - s.left) / k - o.tag.x), Math.round((e.top + e.height / 2 - s.top) / k - o.tag.y)];
+      to = [Math.round((e.left + e.width / 2 - s.left) / k - tag.x), Math.round((e.top + e.height / 2 - s.top) / k - tag.y)];
     }
-    o.set(o.get().map((t) => (t.id === o.tag.id ? { ...t, to } : t)));
-    o.later(250, () => { o.set(o.get().filter((t) => t.id !== o.tag.id)); o.land(); });
+    o.set(o.get().map((t) => (t.id === tag.id ? { ...t, to } : t)));
+    o.later(250, () => { o.set(o.get().filter((t) => t.id !== tag.id)); o.land(); });
   });
 }
 export function NyStTags({ tags }: { tags: NyStTag[] }) {
@@ -37,6 +41,26 @@ export function NyStTags({ tags }: { tags: NyStTag[] }) {
     </>
   );
 }
+
+/* ── 形質（守・避・攻）: 1 つずつ別のチップに、数を入れて出す（12-21 夜 先生）。2 になった形質が型 ── */
+type TrSt = { kata?: unknown; tr?: unknown } | undefined;
+export interface NyTrait { t: string; /** 形質の数（古い Proxy は null）*/ n: number | null; /** その型になっている */ on: boolean }
+export const nyTraits = (st: TrSt): NyTrait[] => {
+  const tr = st?.tr as Record<string, number> | undefined, kata = Array.isArray(st?.kata) ? (st.kata as string[]) : [];
+  return ['守', '避', '攻'].map((t) => ({ t, n: tr ? tr[t] ?? 0 : null, on: kata.includes(t) })).filter((x) => x.on || (x.n ?? 0) > 0);
+};
+export const nyTraitName = (x: NyTrait) => x.t + (x.on ? '型' : '');
+/** 増えた形質・新しくなった型（札用）。fresh = チップがまだ無い */
+export const nyTraitAdds = (a: TrSt, b: TrSt) => nyTraits(b).flatMap((x) => {
+  const p = nyTraits(a).find((y) => y.t === x.t), d = (x.n ?? 0) - (p?.n ?? 0);
+  return d > 0 || (x.on && !p?.on) ? [{ t: x.t, name: nyTraitName(x), add: d > 0 ? '+' + d : '', fresh: !p }] : [];
+});
+/** 形質のチップを押したときの札。desc = 型の説明（ボス戦 NY_STATE・一騎打ち NY_DUEL_STATE）*/
+export const nyTraitTip = (x: NyTrait, desc: Record<string, string>) => {
+  const kata = x.t + '型', d = desc[kata] ?? '';
+  if (x.on) return { name: kata + (x.n != null ? `（形質 ${x.t} ${x.n}）` : ''), eff: d };
+  return { name: `形質 ${x.t} ${x.n ?? ''}`, eff: ((x.n ?? 0) >= 2 ? `いまは別の型です。${x.t} がもう 1 つ増えると${kata}になります。` : `${x.t} があと ${2 - (x.n ?? 0)} つ増えると${kata}になります。`) + `${kata}: ${d}` };
+};
 
 /** タップで出す説明の札（板 K03c・I04 の tip と同じ枠）。list があれば名前と説明を並べる（パッシブスキルの一覧）*/
 export interface NyTip { top: number; ink: string; name: string; eff: string; list?: { name: string; desc: string; sub?: string }[] }

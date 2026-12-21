@@ -17,7 +17,7 @@ import { NY_ASSET, hm, teamColor } from './nyTeams';
 import { nyCoinSfx } from './nySfx';
 import { NY_BATTLE_SFX, NY_BOSS_ATK_SFX, NY_T, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
 import { SEAC, TINC, chromeOf } from './NyPlay';
-import { NyStTags, NyTipCard, nyPassives, nyStatusTag, type NyStTag, type NyTip } from './nyStatusFx';
+import { NyStTags, NyTipCard, nyPassives, nyStatusTag, nyTraitAdds, nyTraitName, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
@@ -571,11 +571,12 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     const sc = S.current, prev = sc.st;
     let n = 0;
     for (const c of CHIP) {
+      if (c.k === 'kata') continue;   // 型は下で形質ごとに
       const a = prev[c.k as keyof NyBossSt], b = next[c.k as keyof NyBossSt];
       const add = typeof b === 'number' ? (b > (typeof a === 'number' ? a : 0) ? '+' + Math.round((b - (typeof a === 'number' ? a : 0)) * 10) / 10 : null)
         : b === true ? (a === true ? null : '')
         : Array.isArray(b) ? (b.filter((x) => !(Array.isArray(a) && a.includes(x))).length ? '' : null) : null;
-      if (add == null || rm.current || fastRef.current) continue;
+      if (add == null || rm.current) continue;
       const name = Array.isArray(b) ? b.filter((x) => !(Array.isArray(a) && a.includes(x))).map((x) => x + '型').join('・') : c.name;
       if (chipVal(a) == null) sc.hid[c.k] = true;   // 新しいチップは札が着くまで見せない
       const up = (c.side === 'm') !== !!c.flip, i = n++;
@@ -583,6 +584,15 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
         stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
         tag: { id: ++pid.current, up, name, add, c: c.c, x: up ? 122 : 256, y: (up ? 548 : 214) + i * 50 }, target: 'st-' + c.k, row: c.side,
         land: () => { delete S.current.hid[c.k]; anim('chip-' + c.k, 'nyst-bump .3s steps(2,end)'); },
+      });
+    }
+    for (const x of rm.current ? [] : nyTraitAdds(prev, next)) {
+      const key = 'tr' + x.t;
+      if (x.fresh) sc.hid[key] = true;
+      nyStatusTag({
+        stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
+        tag: { id: ++pid.current, up: true, name: x.name, add: x.add, c: '#3DDC97', x: 122, y: 548 + n++ * 50 }, target: 'st-' + key, row: 'm',
+        land: () => { delete S.current.hid[key]; anim('chip-' + key, 'nyst-bump .3s steps(2,end)'); },
       });
     }
     sc.st = next; paint();
@@ -795,7 +805,9 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   };
   /** 札を出す・閉じる（ほかの場所を押すと舞台の onClick で閉じる）*/
   const tog = (k: string) => (e: { stopPropagation: () => void }) => { e.stopPropagation(); setTip(tip === k ? null : k); };
-  const chips = (side: 'b' | 'm') => CHIP.filter((c) => c.side === side).map((c) => ({ ...c, val: chipVal(sc.st[c.k as keyof NyBossSt]) })).filter((c) => c.val != null).map((c) => {
+  /** 形質（守・避・攻）は 1 つずつ別のチップ・数を入れる。型になったものは「攻型」・まだのものは色を落とす */
+  const trChips = (): { k: string; name: string; c: string; val: string | null; icon?: [string, number] }[] => nyTraits(sc.st).map((x) => ({ k: 'tr' + x.t, name: nyTraitName(x), c: x.on ? '#3DDC97' : '#8FBFA8', val: x.n == null ? '' : String(x.n) }));
+  const chips = (side: 'b' | 'm') => [...CHIP.filter((c) => c.side === side && c.k !== 'kata').map((c) => ({ ...c, val: chipVal(sc.st[c.k as keyof NyBossSt]) })).filter((c) => c.val != null), ...(side === 'm' ? trChips() : [])].map((c) => {
     const key = 'st-' + c.k, name = c.k === 'kata' ? c.val! : c.name + (c.val ? ' ' + c.val : '');
     return (
       <button key={c.k} type="button" data-st={key} onClick={tog(key)} aria-label={`${name}（押すと効果）`} aria-expanded={tip === key} style={{ height: 44, margin: '-10px 0', padding: '0 6px', border: 0, background: 'transparent', color: 'inherit', display: 'flex', alignItems: 'center', cursor: 'pointer', opacity: sc.hid[c.k] ? 0 : 1 }}>
@@ -812,6 +824,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     if (tip === 'pv-boss') return { top: 356, ink: '#FF5068', name: bo.name + ' のスキル', eff: '', list: (NY_BOSS_SKILL[bo.name] ?? []).filter((x) => !bo.atk.some((a) => a.name === x.name)) };
     if (tip === 'pv-me') { const l = nyPassives(wear?.all ?? wear?.parts ?? []); return { top: 250, ink: '#00E5FF', name: 'あなたのパッシブスキル', eff: l.length ? '' : 'パッシブスキルはありません', list: l }; }
     if (tip === 'tel') return tel ? { top: 214, ink: '#FF5068', name: `${tel.name} ${tel.dmg}${strong ? '（強い）' : ''}`, eff: skillDesc(v.boss.k, tel.name) } : { top: 214, ink: '#FF5068', name: 'ボスの次の攻撃', eff: 'ふつうか強いかは見えない（オクテット・光周性などで見える）。' + (NY_BASIC['ボスの攻撃'] ?? '') };
+    if (tip.startsWith('st-tr')) { const x = nyTraits(sc.st).find((y) => 'st-tr' + y.t === tip); return x ? { top: 572, ink: '#3DDC97', ...nyTraitTip(x, NY_STATE) } : null; }
     const c = CHIP.find((x) => 'st-' + x.k === tip);
     if (!c) return null;
     const val = chipVal(sc.st[c.k as keyof NyBossSt]) ?? '';

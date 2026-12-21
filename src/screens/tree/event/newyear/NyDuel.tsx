@@ -14,7 +14,7 @@ import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
 import { NY_PART } from './nyPartText';
 import { NY_DUEL, NY_DUEL_SCALE, NY_DUEL_STATE } from './nyDuelText';
 import { CHIP, chipVal, TimerChip } from './NyBoss';
-import { NyStTags, NyTipCard, nyPassives, nyStatusTag, type NyStTag, type NyTip } from './nyStatusFx';
+import { NyStTags, NyTipCard, nyPassives, nyStatusTag, nyTraitAdds, nyTraitName, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
 import { nyCoinSfx } from './nySfx';
 import { NY_BATTLE_SFX, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
@@ -421,7 +421,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   /** 毒・甲・型のほかの状態を合わせる。増えた分は札（▼ 火勢 +1 など）→ チップへ（ボス戦と同じ）*/
   const setSt = (next: StPair | undefined) => {
     if (!next) return false;
-    const sc = S.current, prev = sc.st, show = !rm.current && !fastRef.current;
+    const sc = S.current, prev = sc.st, show = !rm.current;
     let n = 0;
     const tags: (() => void)[] = [];
     for (const sd of ['me', 'en'] as const) for (const c of EX) {
@@ -436,20 +436,29 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         land: () => { delete S.current.hid[key]; anim('chip-' + key, 'nyst-bump .3s steps(2,end)'); },
       }));
     }
+    // 形質（守・避・攻）が増えた・型になった: ▲ 攻 +1・▲ 攻型 +1
+    for (const sd of ['me', 'en'] as const) for (const x of show ? nyTraitAdds(prev[sd === 'me' ? 'me' : 'foe'], next[sd === 'me' ? 'me' : 'foe']) : []) {
+      const key = `tr${x.t}-${sd}`;
+      if (x.fresh) sc.hid[key] = true;
+      tags.push(() => nyStatusTag({
+        stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
+        tag: { id: ++pid.current, up: true, name: x.name, add: x.add, c: '#3DDC97', x: sd === 'me' ? 122 : 254, y: sd === 'me' ? 548 : 214 }, target: key, row: sd,
+        land: () => { delete S.current.hid[key]; anim('chip-' + key, 'nyst-bump .3s steps(2,end)'); },
+      }));
+    }
     sc.st = next; paint();
     tags.forEach((f) => f());
     return tags.length > 0;
   };
-  /** 甲と型を合わせる。増えた甲・新しい型は札（▲ 甲 +1・▲ 守型）→ チップへ。減った・外れたものはそのまま */
+  /** 甲と型を合わせる。増えた甲は札（▲ 甲 +1）→ チップへ。減ったものはそのまま（型・形質の札は setSt）*/
   const setBf = (s: 'me' | 'en', next: NyDuelBf) => {
     const sc = S.current, k = s === 'me' ? 'me' : 'foe', prev = sc.bf[k];
     const dk = next.koh - prev.koh, nk = next.kata.filter((x) => !prev.kata.includes(x));
     if (!dk && !nk.length && next.kata.length === prev.kata.length) return false;
-    const show = !rm.current && !fastRef.current;
+    const show = !rm.current;
     const tags: { key: string; name: string; add: string; c: string }[] = [];
     if (dk > 0) tags.push({ key: 'koh-' + s, name: '甲', add: '+' + dk, c: '#C9D6EA' });
-    if (nk.length) tags.push({ key: 'kata-' + s, name: nk.map((x) => x + '型').join('・'), add: '', c: '#3DDC97' });
-    if (show) { if (dk > 0 && prev.koh <= 0) sc.hid['koh-' + s] = true; if (nk.length && !prev.kata.length) sc.hid['kata-' + s] = true; }
+    if (show && dk > 0 && prev.koh <= 0) sc.hid['koh-' + s] = true;
     sc.bf = { ...sc.bf, [k]: { koh: next.koh, kata: [...next.kata] } }; paint();
     if (!show) return false;
     tags.forEach((t, i) => nyStatusTag({
@@ -463,7 +472,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const setPsn = (s: 'me' | 'en', n: number) => {
     const sc = S.current, k = s === 'me' ? 'me' : 'foe', d = n - sc.poison[k];
     if (!d) return false;
-    const tag = d > 0 && !rm.current && !fastRef.current;
+    const tag = d > 0 && !rm.current;
     if (tag && sc.poison[k] <= 0) sc.hid[s] = true;
     sc.poison = { ...sc.poison, [k]: n }; paint();
     if (tag) nyStatusTag({
@@ -669,6 +678,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   };
   const wear = v.wear ?? init.wear;
   const pvMe = nyPassives(wear?.me.all ?? wear?.me.parts ?? [], true), pvEn = nyPassives(wear?.foe.parts ?? [], true);
+  /** 形質（守・避・攻）のチップ: 1 つずつ・数を入れる。型は記録の bf・数は st.tr（古い Proxy は数なし）*/
+  const trOf = (sd: 'en' | 'me') => { const k = sd === 'me' ? 'me' : 'foe'; return nyTraits({ kata: sc.bf[k].kata, tr: (sc.st[k] as { tr?: unknown }).tr }); };
   const tips: Record<string, NyTip> = {
     // 相手・自分を押すとパッシブスキル（相手のアイテムの枠のパーツは Proxy から来ない）
     'pv-en': { top: 300, ink: fc, name: foe.name + ' のパッシブスキル', eff: '', list: [NY_DUEL_SCALE, ...pvEn] },
@@ -676,10 +687,10 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     'psn-en': { top: 338, ink: '#C77DFF', name: '毒 ' + sc.poison.foe, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.foe * 1.25}・特攻のパーツの分は別）· 4 まで` },
     'psn-me': { top: 572, ink: '#C77DFF', name: '毒 ' + sc.poison.me, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.me * 1.25}・特攻のパーツの分は別）· 4 まで` },
     ...Object.fromEntries((['en', 'me'] as const).flatMap((sd) => {
-      const b = sc.bf[sd === 'me' ? 'me' : 'foe'], top = sd === 'en' ? 338 : 572, kn = b.kata.map((x) => x + '型');
+      const b = sc.bf[sd === 'me' ? 'me' : 'foe'], top = sd === 'en' ? 338 : 572;
       return [
         ['koh-' + sd, { top, ink: '#C9D6EA', name: '甲 ' + b.koh, eff: NY_DUEL_STATE['甲'] }],
-        ['kata-' + sd, kn.length === 1 ? { top, ink: '#3DDC97', name: kn[0], eff: NY_DUEL_STATE[kn[0]] ?? '' } : { top, ink: '#3DDC97', name: kn.join('・'), eff: '', list: kn.map((n) => ({ name: n, desc: NY_DUEL_STATE[n] ?? '' })) }],
+        ...trOf(sd).map((x) => [`tr${x.t}-${sd}`, { top, ink: '#3DDC97', ...nyTraitTip(x, NY_DUEL_STATE) }]),
       ];
     })),
     ...Object.fromEntries((['en', 'me'] as const).flatMap((sd) => EX.map((c) => {
@@ -709,7 +720,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   );
   const bfChips = (sd: 'en' | 'me') => {
     const b = sc.bf[sd === 'me' ? 'me' : 'foe'];
-    return [b.koh > 0 && one('koh-' + sd, '甲 ' + b.koh, '#C9D6EA', 3, String(b.koh)), b.kata.length > 0 && one('kata-' + sd, b.kata.map((x) => x + '型').join('・'), '#3DDC97', 2, b.kata.join('')),
+    return [b.koh > 0 && one('koh-' + sd, '甲 ' + b.koh, '#C9D6EA', 3, String(b.koh)), ...trOf(sd).map((x) => { const l = nyTraitName(x) + (x.n != null ? ' ' + x.n : ''); return one(`tr${x.t}-${sd}`, l, x.on ? '#3DDC97' : '#8FBFA8', undefined, l); }),
       ...EX.map((c) => { const val = chipVal(exVal(sc.st, c, sd)); return val != null && one(`x-${c.k}-${sd}`, c.name + (val ? ' ' + val : ''), c.c, c.icon, c.icon ? val || c.name : c.name + (val ? ' ' + val : '')); })];
   };
   const mySlotEl = (no: number) => {
