@@ -220,6 +220,8 @@ export interface NyDuelFoe {
   home: boolean;
   /** 表面確率（%）*/
   p: number;
+  /** 見た目（確認画面 I03 のバスピス・12-21）*/
+  look?: NyLook;
   can: boolean;
   hit?: boolean;
   top?: boolean;
@@ -239,13 +241,15 @@ export interface NyDuelList {
   mates: NyDuelFoe[];
   /** 終わっていない対戦 */
   current: string | null;
+  /** 自分の見た目（確認画面 I03）*/
+  look?: NyLook;
   p: { duel: number; spar: number };
   counts: number[] | null;
   next: number | null;
 }
 export type NyDuelEv =
   | { k: 'act'; mv: string; coins: number[]; res: boolean[]; hits: number; d: number }
-  | { k: 'skill'; mv: string; slot: number; guard: boolean; ok: boolean; dmg?: number; back?: number; hp: [number, number]; nulled?: string; /** [この番の子が相手に付けた毒, 相手がこの番の子に付けた毒]（この行動のあと）*/ psn?: [number, number] }
+  | { k: 'skill'; mv: string; slot: number; guard: boolean; ok: boolean; dmg?: number; back?: number; hp: [number, number]; nulled?: string; /** [この番の子が相手に付けた毒, 相手がこの番の子に付けた毒]（この行動のあと）*/ psn?: [number, number]; /** [この番の子, 相手] の甲と型（この行動のあと）*/ bf?: [NyDuelBf, NyDuelBf] }
   | { k: 'counter2'; dmg: number; hp: [number, number] }
   | { k: 'skipped' }
   | { k: string; [x: string]: unknown };
@@ -256,6 +260,8 @@ export interface NyDuelInfo {
   koma: number | null;
   map?: { nb: NyNb; took: boolean[]; def: (number | null)[] };
 }
+/** 甲と型（一騎打ち・模擬戦のチップ）*/
+export interface NyDuelBf { koh: number; kata: string[] }
 export interface NyDuelView {
   ok: true;
   id: string;
@@ -273,6 +279,7 @@ export interface NyDuelView {
   rnd: number;
   hp: { me: number; meMax: number; foe: number; foeMax: number };
   poison: { me: number; foe: number };
+  bf?: { me: NyDuelBf; foe: NyDuelBf };
   moves: string[];
   slots: { n: number; guard: boolean } | null;
   done: boolean;

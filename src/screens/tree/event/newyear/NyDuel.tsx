@@ -8,11 +8,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { TreeApiError } from '../../../../lib/treeApi';
 import { NyBas } from './NyBas';
-import type { NyDuelEv, NyDuelFoe, NyDuelInfo, NyDuelList as NyList, NyDuelNews, NyDuelView, NyNb } from './nyApi';
+import type { NyDuelBf, NyDuelEv, NyDuelFoe, NyDuelInfo, NyDuelList as NyList, NyDuelNews, NyDuelView, NyLook, NyNb } from './nyApi';
 import { nyDuelGet, nyDuelList, nyDuelStart, nyDuelStep, nyDuelTimeout } from './nyApi';
 import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
 import { NY_PART } from './nyPartText';
-import { NY_DUEL } from './nyDuelText';
+import { NY_DUEL, NY_DUEL_STATE } from './nyDuelText';
 import { TimerChip } from './NyBoss';
 import { NyStTags, NyTipCard, nyPassives, nyStatusTag, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
@@ -165,11 +165,11 @@ export function NyDuelListScreen({ kind, now, teamName, onKind, onBack, onPick, 
 }
 
 /* ───────── I03 入口 ───────── */
-function Bas({ flip, h = 112 }: { flip?: boolean; h?: number }) {
-  const w = (h / 56) * 76;
+/** 確認画面 I03 のバスピス（着けているパーツの姿・NyBas の 2 倍）*/
+function Bas({ flip, look, alt }: { flip?: boolean; look?: NyLook; alt: string }) {
   return (
-    <div style={{ position: 'relative', flex: 'none', width: w, height: h, overflow: 'hidden', transform: flip ? 'scaleX(-1)' : undefined }}>
-      <img className="nyd-pix" src={A + 'bas_sheet.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: w * 9, height: h }} />
+    <div style={{ position: 'relative', flex: 'none', width: 152, height: 112, transform: flip ? 'scaleX(-1)' : undefined }}>
+      <NyBas skills={look?.parts ?? []} five={!!look?.five} s={2} alt={alt} />
     </div>
   );
 }
@@ -241,13 +241,13 @@ export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted, fr
         <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 3, background: fc }} />
         <div style={{ position: 'absolute', left: 14, top: 14, right: 14, height: 118, display: 'flex', alignItems: 'center', gap: 10 }}>
           {side(foe.name, foe.slot, foe.p, duel && !!foe.top)}
-          <Bas flip />
+          <Bas flip look={foe.look} alt={foe.name} />
         </div>
         <div aria-hidden="true" style={{ position: 'absolute', left: 14, right: 14, top: 140, height: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ flex: 1, height: 1, background: '#15254D' }} /><span className="px" style={{ fontSize: 12, color: '#FFD86B', letterSpacing: '.1em' }}>VS</span><span style={{ flex: 1, height: 1, background: '#15254D' }} />
         </div>
         <div style={{ position: 'absolute', left: 14, top: 162, right: 14, height: 118, display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Bas />
+          <Bas look={L.look} alt="あなたのバスピス" />
           {side('あなた', L.slot, duel ? L.p.duel : L.p.spar, false)}
         </div>
       </div>
@@ -303,6 +303,7 @@ interface Pop { id: number; t: string; x: number; y: number; c: string; size: nu
 interface Scene {
   hp: { me: number; foe: number };
   poison: { me: number; foe: number };
+  bf: { me: NyDuelBf; foe: NyDuelBf };
   cs: Record<string, Coin[]>;
   pw: Record<string, number>;
   act: string;
@@ -318,6 +319,7 @@ interface Scene {
 
 /** 選ぶ時間の締め切り（端末の時計）: 受け取ってから limitSec 秒、ただし Proxy の期限（until＝60 秒＋演出と通信の 15 秒）の 15 秒前まで。
  *  開き直したときも Proxy の期限で縮む。Claude の仮: 端末の時計が進んでいると短めに出る（遅れていても受け取りから 60 秒より長くはならない） */
+const BF0 = (): { me: NyDuelBf; foe: NyDuelBf } => ({ me: { koh: 0, kata: [] }, foe: { koh: 0, kata: [] } });
 const dueOf = (v: NyDuelView) => Math.min(Date.now() + (v.limitSec || 60) * 1000, v.untilAt ? v.untilAt - 15_000 : Infinity);
 
 export function NyDuelBattle({ init, foe, teamName, onEnd }: {
@@ -342,7 +344,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const [tl, setTl] = useState(init.limitSec || 60);
   const endCb = useRef(onEnd);
   endCb.current = onEnd;
-  const S = useRef<Scene>({ hp: { me: init.hp.me, foe: init.hp.foe }, poison: { ...init.poison }, cs: {}, pw: {}, act: '', ek: [null, null], banner: null, fxs: [], pops: [], an: {}, tide: false, hid: {}, tags: [] });
+  const S = useRef<Scene>({ hp: { me: init.hp.me, foe: init.hp.foe }, poison: { ...init.poison }, bf: init.bf ?? BF0(), cs: {}, pw: {}, act: '', ek: [null, null], banner: null, fxs: [], pops: [], an: {}, tide: false, hid: {}, tags: [] });
   const stageRef = useRef<HTMLDivElement>(null);
   useEffect(() => nyBgm(init.kind === 'duel' ? 'duel' : 'spar'), [init.kind]);
   const [, setTick] = useState(0);
@@ -384,7 +386,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     if (!over || end) return;
     // 時間切れを Proxy に伝えてすぐ終える（前は Proxy の期限＋10 秒まで「確認中…」で何も押せなかった・12-21 先生）。受けられなければ下の GET で待つ
     // 通信が切れた・端末の時計が早くて early のときは 5 秒ごとに送り直す。受けられないあいだは GET でほかの端末の進みに追いつく
-    const got = (g: NyDuelView) => { if (dead.current) return; if (g.done) { setV(g); setEnd(g); } else if (g.ver > vRef.current.ver) { setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); } };
+    const got = (g: NyDuelView) => { if (dead.current) return; if (g.done) { setV(g); setEnd(g); } else if (g.ver > vRef.current.ver) { setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; S.current.bf = g.bf ?? BF0(); paint(); } };
     const tick = () => nyDuelTimeout(v.id, vRef.current.ver).then(got).catch(() => nyDuelGet(v.id).then(got).catch(() => {}));
     tick();
     const id = window.setInterval(tick, 5000);
@@ -411,6 +413,25 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     later(d * 1000 + 80, () => { S.current.fxs = S.current.fxs.filter((e) => e.id !== id); paint(); });
   };
   const H10 = (x: number) => Math.max(0, Math.round(x * 10));
+  /** 甲と型を合わせる。増えた甲・新しい型は札（▲ 甲 +1・▲ 守型）→ チップへ。減った・外れたものはそのまま */
+  const setBf = (s: 'me' | 'en', next: NyDuelBf) => {
+    const sc = S.current, k = s === 'me' ? 'me' : 'foe', prev = sc.bf[k];
+    const dk = next.koh - prev.koh, nk = next.kata.filter((x) => !prev.kata.includes(x));
+    if (!dk && !nk.length && next.kata.length === prev.kata.length) return false;
+    const show = !rm.current && !fastRef.current;
+    const tags: { key: string; name: string; add: string; c: string }[] = [];
+    if (dk > 0) tags.push({ key: 'koh-' + s, name: '甲', add: '+' + dk, c: '#C9D6EA' });
+    if (nk.length) tags.push({ key: 'kata-' + s, name: nk.map((x) => x + '型').join('・'), add: '', c: '#3DDC97' });
+    if (show) { if (dk > 0 && prev.koh <= 0) sc.hid['koh-' + s] = true; if (nk.length && !prev.kata.length) sc.hid['kata-' + s] = true; }
+    sc.bf = { ...sc.bf, [k]: { koh: next.koh, kata: [...next.kata] } }; paint();
+    if (!show) return false;
+    tags.forEach((t, i) => nyStatusTag({
+      stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
+      tag: { id: ++pid.current, up: true, name: t.name, add: t.add, c: t.c, x: s === 'me' ? 122 : 254, y: (s === 'me' ? 548 : 214) + (i + 1) * 50 }, target: t.key, row: s,
+      land: () => { delete S.current.hid[t.key]; anim('chip-' + t.key, 'nyst-bump .3s steps(2,end)'); },
+    }));
+    return tags.length > 0;
+  };
   /** 毒の数を合わせる。増えたら札（▼ 毒 +1）→ チップへ（試作 14c の status）。減ったらそのまま */
   const setPsn = (s: 'me' | 'en', n: number) => {
     const sc = S.current, k = s === 'me' ? 'me' : 'foe', d = n - sc.poison[k];
@@ -527,7 +548,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           }
           if (k.back && k.back > 0) pop('−' + H10(k.back), side === 'me' ? 80 : 280, side === 'me' ? 500 : 180, side === 'me' ? '#FF5068' : '#FFF3C4', 12);
           sc.hp = side === 'me' ? { me: ahp, foe: ohp } : { me: ohp, foe: ahp };
-          if (k.psn) { const t1 = setPsn(foeSide, k.psn[0]), t2 = setPsn(side, k.psn[1]); if (t1 || t2) await wait(950); }   // 当たった時点の毒（Proxy の記録にあるとき）・札がチップに着くまで待つ
+          if (k.psn) { const t1 = setPsn(foeSide, k.psn[0]), t2 = setPsn(side, k.psn[1]), t3 = !!k.bf && setBf(side, k.bf[0]), t4 = !!k.bf && setBf(foeSide, k.bf[1]); if (t1 || t2 || t3 || t4) await wait(950); }   // 当たった時点の毒（Proxy の記録にあるとき）・札がチップに着くまで待つ
           sc.act = ''; sc.an.pPose = sc.an.ePose = sc.an.pMove = sc.an.eMove = 'none'; paint();
           await wait(300);
           continue;
@@ -556,7 +577,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     const m0 = r.moves[0] ?? 'tackle';
     setPicks((p) => p.map((m) => (m === 'guard' ? (r.slots?.guard === false ? m0 : 'guard') : r.moves.includes(m) ? m : m0)));
   };
-  const reload = () => nyDuelGet(v.id).then((g) => { stale.current = false; setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); if (g.done) setEnd(g); }).catch((e) => { stale.current = true; setErr(whyOf(e)); });
+  const reload = () => nyDuelGet(v.id).then((g) => { stale.current = false; setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; S.current.bf = g.bf ?? BF0(); paint(); if (g.done) setEnd(g); }).catch((e) => { stale.current = true; setErr(whyOf(e)); });
   const engage = async () => {
     if (busy || end || over) return;
     if (Date.now() >= due) { setOver(true); setOpen(0); return; }   // タイマーの次の刻みより先に押されても締め切りを過ぎたら送らない
@@ -578,9 +599,9 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     await replay(r.log, mine);
     const sc = S.current;
     // 古い Proxy（記録に毒の数が無い）でもここで札を出す
-    const t1 = setPsn('me', r.poison.me), t2 = setPsn('en', r.poison.foe);
-    if (t1 || t2) await wait(950);
-    sc.hp = { me: r.hp.me, foe: r.hp.foe }; sc.poison = { ...r.poison }; sc.cs = {}; sc.pw = {}; sc.act = ''; sc.ek = [null, null];
+    const t1 = setPsn('me', r.poison.me), t2 = setPsn('en', r.poison.foe), t3 = !!r.bf && setBf('me', r.bf.me), t4 = !!r.bf && setBf('en', r.bf.foe);
+    if (t1 || t2 || t3 || t4) await wait(950);
+    sc.hp = { me: r.hp.me, foe: r.hp.foe }; sc.poison = { ...r.poison }; sc.bf = r.bf ?? BF0(); sc.cs = {}; sc.pw = {}; sc.act = ''; sc.ek = [null, null];
     setV(r);
     fixPicks(r);
     setBusy(false);
@@ -623,6 +644,13 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     'pv-me': { top: 250, ink: '#00E5FF', name: 'あなたのパッシブスキル', eff: pvMe.length ? '' : 'パッシブスキルはありません', list: pvMe },
     'psn-en': { top: 338, ink: '#C77DFF', name: '毒 ' + sc.poison.foe, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.foe * 1.25}・特攻のパーツの分は別）· 4 まで` },
     'psn-me': { top: 572, ink: '#C77DFF', name: '毒 ' + sc.poison.me, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.me * 1.25}・特攻のパーツの分は別）· 4 まで` },
+    ...Object.fromEntries((['en', 'me'] as const).flatMap((sd) => {
+      const b = sc.bf[sd === 'me' ? 'me' : 'foe'], top = sd === 'en' ? 338 : 572, kn = b.kata.map((x) => x + '型');
+      return [
+        ['koh-' + sd, { top, ink: '#C9D6EA', name: '甲 ' + b.koh, eff: NY_DUEL_STATE['甲'] }],
+        ['kata-' + sd, kn.length === 1 ? { top, ink: '#3DDC97', name: kn[0], eff: NY_DUEL_STATE[kn[0]] ?? '' } : { top, ink: '#3DDC97', name: kn.join('・'), eff: '', list: kn.map((n) => ({ name: n, desc: NY_DUEL_STATE[n] ?? '' })) }],
+      ];
+    })),
     top: { top: 92, ink: '#FF5068', name: 'トップ −10%', eff: 'いま 1 位のチームの子は、表面確率が 10% 下がる' },
     tide: { top: 120, ink: '#00E5FF', name: '潮', eff: '9 ラウンド目から、防御のコインの表が毎ラウンド 5% ずつ下がる（両方）。甲は増えない' },
   };
@@ -635,6 +663,19 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       <span className="nyd-chipDoku" style={{ animation: an('chip-' + s) }}><span className="nyd-icD" aria-hidden="true" style={{ backgroundImage: `url(${A}debuff.png)`, backgroundPosition: '-24px 0' }} /><span className="px" style={{ fontSize: 16, lineHeight: 1, color: '#F4F7FF', padding: '0 6px 0 3px' }}>{n}</span></span>
     </button>
   );
+  /** 甲・型のチップ（ボス戦と同じ絵・縁）*/
+  const bfChips = (sd: 'en' | 'me') => {
+    const b = sc.bf[sd === 'me' ? 'me' : 'foe'];
+    const one = (key: string, label: string, c: string, ic: number, txt: string) => (
+      <button key={key} type="button" data-st={key} onClick={tog(key)} aria-label={`${label}（押すと効果）`} aria-expanded={tip === key} style={{ height: 44, margin: '-10px 0', padding: '0 6px', border: 0, background: 'transparent', color: 'inherit', display: 'flex', alignItems: 'center', cursor: 'pointer', opacity: sc.hid[key] ? 0 : 1 }}>
+        <span className="nyb-chip" style={{ ['--c' as string]: c, animation: an('chip-' + key) }}>
+          <span className="nyd-icD" aria-hidden="true" style={{ backgroundImage: `url(${NY_ASSET}boss/buff.png)`, backgroundSize: '144px 24px', backgroundPosition: `-${ic * 24}px 0` }} />
+          <span className="px" style={{ fontFamily: "'Press Start 2P', monospace", fontSize: 16, lineHeight: 1, padding: '0 6px 0 3px' }}>{txt}</span>
+        </span>
+      </button>
+    );
+    return [b.koh > 0 && one('koh-' + sd, '甲 ' + b.koh, '#C9D6EA', 3, String(b.koh)), b.kata.length > 0 && one('kata-' + sd, b.kata.map((x) => x + '型').join('・'), '#3DDC97', 2, b.kata.join(''))];
+  };
   const mySlotEl = (no: number) => {
     const key = picks[no - 1] ?? 'tackle', sk = skillOf(key), id = 'me' + no, live = sc.pw[id] != null, gk = key === 'guard';
     const frame = open === no || sc.act === id ? 'fr_cyan' : no === 1 ? 'fr_gold' : 'fr_steel', ink = no === 1 ? '#FFD86B' : '#A9B6DC';
@@ -750,8 +791,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
             <span style={{ display: 'block', height: 20, padding: '0 8px', background: '#06263A', border: '1px solid #00E5FF', boxSizing: 'border-box', fontSize: 11, lineHeight: '18px', color: '#B8F6FF', whiteSpace: 'nowrap' }}>潮 · 防御 −{tidePct}%</span>
           </button>
         )}
-        <div data-strow="en" style={{ position: 'absolute', left: 142, top: 304, width: 236, minHeight: 24, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '15px 3px' }}>{sc.poison.foe > 0 && chip('en', sc.poison.foe)}</div>
-        <div data-strow="me" style={{ position: 'absolute', left: 12, top: 636, width: 162, minHeight: 24, display: 'flex', flexWrap: 'wrap', gap: '15px 3px' }}>{sc.poison.me > 0 && chip('me', sc.poison.me)}</div>
+        <div data-strow="en" style={{ position: 'absolute', left: 142, top: 304, width: 236, minHeight: 24, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '15px 3px' }}>{sc.poison.foe > 0 && chip('en', sc.poison.foe)}{bfChips('en')}</div>
+        <div data-strow="me" style={{ position: 'absolute', left: 12, top: 636, width: 162, minHeight: 24, display: 'flex', flexWrap: 'wrap', gap: '15px 3px' }}>{sc.poison.me > 0 && chip('me', sc.poison.me)}{bfChips('me')}</div>
         {T && <NyTipCard tip={T} onClose={() => setTip(null)} />}
 
         <div style={{ position: 'absolute', left: 20, top: 706, display: 'flex', alignItems: 'center', gap: 8 }}>
