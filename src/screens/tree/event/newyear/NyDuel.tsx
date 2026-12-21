@@ -633,11 +633,11 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           {[0, 1].map(enSlotEl)}
           <div style={{ position: 'absolute', left: 140, top: 128, width: 228, height: 168, animation: an('eMove') }}>
             <div style={{ position: 'absolute', inset: 0, transform: 'scaleX(-1)' }}>
-              <NyBas skills={(v.wear ?? init.wear)?.foe ?? []} alt={foe.name} stripAnim={an('ePose') ?? (rm.current ? 'none' : 'nyd-mochi 2.1s step-end -0.6s infinite')} imgAnim={an('eFlash')} />
+              <NyBas skills={(v.wear ?? init.wear)?.foe.parts ?? []} five={!!(v.wear ?? init.wear)?.foe.five} alt={foe.name} stripAnim={an('ePose') ?? (rm.current ? 'none' : 'nyd-mochi 2.1s step-end -0.6s infinite')} imgAnim={an('eFlash')} />
             </div>
           </div>
           <div style={{ position: 'absolute', left: 8, top: 450, width: 228, height: 168, animation: an('pMove') }}>
-            <NyBas skills={(v.wear ?? init.wear)?.me ?? []} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} />
+            <NyBas skills={(v.wear ?? init.wear)?.me.parts ?? []} five={!!(v.wear ?? init.wear)?.me.five} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} />
           </div>
           {[1, 2].slice(0, nSlots).map(mySlotEl)}
           {sc.fxs.map((e) => (

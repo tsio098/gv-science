@@ -9,11 +9,13 @@ import { NY_PART } from './nyPartText';
 import { NY_WEAR } from './nyWear';
 import { drawSugata, hasSugata, SUGATA_FISH, SUGATA_H, SUGATA_LOOP, SUGATA_W } from './nySugataFx';
 
-/** 5 つそろったシリーズ（エフェクトのあるものだけ）*/
-export function sugataOf(skills: string[]) {
+/** 5 つそろったシリーズ（エフェクトのあるものだけ）。five = Proxy の判定（相手はアイテム枠が来ないので、絵に出るパーツのいちばん多いシリーズ）*/
+export function sugataOf(skills: string[], five?: boolean) {
   const n = new Map<string, number>();
   for (const k of new Set(skills)) { const s = NY_PART[k]?.series; if (s) n.set(s, (n.get(s) ?? 0) + 1); }
-  return [...n].find(([s, c]) => c >= 5 && hasSugata(s))?.[0] ?? null;
+  const top = [...n].sort((a, b) => b[1] - a[1])[0];
+  const ok = five === undefined ? !!top && top[1] >= 5 : five && !!top;
+  return ok && hasSugata(top[0]) ? top[0] : null;
 }
 const wearKeys = (skills: string[]) => [...new Set(skills)].map((k) => NY_WEAR[k]).filter(Boolean).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
 
@@ -52,9 +54,9 @@ function SugataFx({ series, keys, s, strip, back, front }: { series: string; key
   return null;
 }
 
-export function NyBas({ skills, s = 3, alt, stripAnim, imgAnim }: { skills: string[]; s?: number; alt: string; stripAnim?: string; imgAnim?: string }) {
+export function NyBas({ skills, five, s = 3, alt, stripAnim, imgAnim }: { skills: string[]; five?: boolean; s?: number; alt: string; stripAnim?: string; imgAnim?: string }) {
   const strip = useRef<HTMLDivElement>(null), back = useRef<HTMLCanvasElement>(null), front = useRef<HTMLCanvasElement>(null);
-  const keys = wearKeys(skills), series = sugataOf(skills), W = 76 * s, H = 56 * s;
+  const keys = wearKeys(skills), series = sugataOf(skills, five), W = 76 * s, H = 56 * s;
   const cv = (r: React.RefObject<HTMLCanvasElement>) => <canvas ref={r} width={SUGATA_W} height={SUGATA_H} className="nyd-pix" aria-hidden="true" style={{ position: 'absolute', left: -SUGATA_FISH[0] * s, top: -SUGATA_FISH[1] * s, width: SUGATA_W * s, height: SUGATA_H * s, pointerEvents: 'none' }} />;
   const img = (src: string, a: string) => <img key={src} className="nyd-pix" src={src} alt={a} style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: W * 9, height: H, animation: imgAnim }} />;
   return (

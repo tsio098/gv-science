@@ -650,7 +650,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           </div>
           {/* 自分のバスピス */}
           <div style={{ position: 'absolute', left: 8, top: 450, width: 228, height: 168, animation: an('pMove') }}>
-            <NyBas skills={v.wear ?? init.wear ?? []} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} />
+            <NyBas skills={(v.wear ?? init.wear)?.parts ?? []} five={!!(v.wear ?? init.wear)?.five} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} />
           </div>
           {[1, 2].slice(0, nSlots).map(slotEl)}
           {sc.fxs.map((e) => (
