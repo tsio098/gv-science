@@ -140,8 +140,8 @@ export function NyPartsScreen({ onBack }: { onBack: () => void }) {
       .then((r) => { if (my === q.current.seq) setParts(r.parts); })   // 最後に押した分の返事だけ一覧に使う
       .catch((e) => {
         setErr(e instanceof TreeApiError && e.code === 'NOT_OWNED' ? 'このパーツは持っていません' : '付け替えられませんでした');
-        q.current.seq++;   // あとの返事で上書きしない → いまの本当の状態を読み直す（読めなければ押す前に戻す）
-        return nyParts(true).then((r) => setParts(r.parts)).catch(() => setParts(before));
+        if (my !== q.current.seq) return;   // あとに押した分がある → その返事（本当の状態）を待つ
+        return nyParts(true).then((r) => { if (my === q.current.seq) setParts(r.parts); }).catch(() => { if (my === q.current.seq) setParts(before); });   // いまの本当の状態を読み直す（読めなければ押す前に戻す）
       });
   };
   const worn = (parts ?? []).filter((p) => p.worn);
