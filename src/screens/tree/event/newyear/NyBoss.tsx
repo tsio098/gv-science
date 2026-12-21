@@ -54,7 +54,8 @@ const mvIcon = (mv: string) => (mv === 'tackle' ? A + 'sk_tackle.png' : mv === '
 const mvEff = (mv: string) => (mv === 'tackle' ? NY_BASIC['体当たり'] : mv === 'guard' ? NY_BASIC['防御（1 回）'] : NY_PART[mv]?.desc ?? '') ?? '';
 
 /* ── 状態のチップ（ボスの側・自分の側）。icon = [絵, 何番目] ── */
-export const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?: [string, number] }[] = [
+/** side b = ボス（相手）の側に出す・m = 自分の側。flip = 向きが逆（ボスの強化・自分が受けた弱体）。src = 説明の元（part: パーツのスキル・boss: ボスのスキル）*/
+export const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?: [string, number]; flip?: boolean; src?: string }[] = [
   { k: 'poison', side: 'b', name: '毒', c: '#C77DFF', icon: ['debuff', 1] }, { k: 'yoshin', side: 'b', name: '余震', c: '#E6B65C', icon: ['debuff', 2] },
   { k: 'kasei', side: 'b', name: '火勢', c: '#FF7A5C', icon: ['debuff', 3] }, { k: 'ne', side: 'b', name: '根', c: '#3DDC97', icon: ['debuff', 4] },
   { k: 'du', side: 'b', name: '脆弱', c: '#FF5068', icon: ['debuff', 5] }, { k: 'frag', side: 'b', name: '腐蝕', c: '#FF5068' },
@@ -62,9 +63,21 @@ export const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?:
   { k: 'kyomei', side: 'm', name: '共鳴', c: '#00E5FF', icon: ['buff', 0] }, { k: 'jika', side: 'm', name: '磁化', c: '#00E5FF', icon: ['buff', 1] },
   { k: 'kata', side: 'm', name: '型', c: '#3DDC97', icon: ['buff', 2] }, { k: 'koh', side: 'm', name: '甲', c: '#C9D6EA', icon: ['buff', 3] },
   { k: 'narabi', side: 'm', name: '並び', c: '#FFD86B' },
+  // 12-21 先生「全てのバフ・デバフをチップに」（絵は無いので字だけ）
+  { k: 'mahi', side: 'b', name: '麻痺', c: '#FFD86B' }, { k: 'skip', side: 'b', name: 'とばす', c: '#8FA3FF' }, { k: 'nostrong', side: 'b', name: '牽制', c: '#8FA3FF' }, { k: 'cap', side: 'm', name: '牽制', c: '#8FA3FF', flip: true },
+  { k: 'grav', side: 'm', name: '重力', c: '#FFD86B' }, { k: 'np', side: 'm', name: '次の威力', c: '#00E5FF' }, { k: 'nm', side: 'm', name: '倍化', c: '#00E5FF' },
+  { k: 'pend', side: 'm', name: '追加コイン', c: '#00E5FF' }, { k: 'pf', side: 'm', name: '1 枚目強化', c: '#00E5FF' },
+  { k: 'kamae', side: 'm', name: '構え', c: '#C9D6EA', src: 'part:反作用' }, { k: 'anchor', side: 'm', name: 'アンカー', c: '#C9D6EA', src: 'part:アンカー' },
+  { k: 'autodef', side: 'm', name: '必ず防ぐ', c: '#C9D6EA' }, { k: 'def2', side: 'm', name: '防御 2 枚', c: '#C9D6EA' }, { k: 'delim', side: 'm', name: '防御強化', c: '#C9D6EA', src: 'part:浮力' },
+  { k: 'yaku', side: 'm', name: '厄払い', c: '#C9D6EA', src: 'part:厄払い' }, { k: 'kaso', side: 'm', name: '仮装', c: '#C9D6EA', src: 'part:仮装' },
+  // ボスの強化（ボスの側）と、ボスから受けた弱体（自分の側）。名前と説明はボスのスキル
+  ...['maru:丸まる', 'fukura:膨らむ', 'sumi:墨幕', 'avoid:上目の一閃', 'fixminus:波打つ体', 'suction:吸盤', 'bite:噛みつき', 'jaw:顎を構える'].map((x) => { const [k, name] = x.split(':'); return { k, side: 'b' as const, name, c: '#FF5068', flip: true, src: 'boss:' + name }; }),
+  ...['half:のしかかり', 'noheal:尾の灯', 'one:惑わしの灯', 'stun:牙の檻', 'shime:締めつけ', 'm1:誘いの灯', 'mall:地震の予兆', 'mcoin:ひと呑み'].map((x) => { const [k, name] = x.split(':'); return { k, side: 'm' as const, name, c: '#FF8A98', flip: true, src: 'boss:' + name }; }),
 ];
 export const chipVal = (v: unknown): string | null => (typeof v === 'number' ? (v > 0 ? String(Math.round(v * 10) / 10) : null) : v === true ? '' : Array.isArray(v) ? (v.length ? v.map((x) => x + '型').join('・') : null) : null);
 const stateDesc = (name: string, val: string) => NY_STATE[name] ?? NY_STATE[val.split('・')[0]] ?? NY_STATE['形質'] ?? '';
+/** チップの説明: 状態の説明があればそれ・無ければ元のパーツのスキル・ボスのスキルの説明 */
+const chipDesc = (c: (typeof CHIP)[number], val: string, bossK: number) => NY_STATE[c.name] ?? (c.src?.startsWith('part:') ? NY_PART[c.src.slice(5)]?.desc : c.src?.startsWith('boss:') ? skillDesc(bossK, c.src.slice(5)) : null) ?? stateDesc(c.name, val);
 
 /* ───────── M05 入口 ───────── */
 export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack: () => void; onStarted: (v: NyBossView) => void }) {
@@ -565,7 +578,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       if (add == null || rm.current || fastRef.current) continue;
       const name = Array.isArray(b) ? b.filter((x) => !(Array.isArray(a) && a.includes(x))).map((x) => x + '型').join('・') : c.name;
       if (chipVal(a) == null) sc.hid[c.k] = true;   // 新しいチップは札が着くまで見せない
-      const up = c.side === 'm', i = n++;
+      const up = (c.side === 'm') !== !!c.flip, i = n++;
       nyStatusTag({
         stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
         tag: { id: ++pid.current, up, name, add, c: c.c, x: up ? 122 : 256, y: (up ? 548 : 214) + i * 50 }, target: 'st-' + c.k, row: c.side,
@@ -802,7 +815,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     const c = CHIP.find((x) => 'st-' + x.k === tip);
     if (!c) return null;
     const val = chipVal(sc.st[c.k as keyof NyBossSt]) ?? '';
-    return { top: c.side === 'b' ? 398 : 572, ink: c.c, name: c.k === 'kata' ? val : c.name + (val ? ' ' + val : ''), eff: c.k === 'kata' ? stateDesc(val.split('・')[0], val) : stateDesc(c.name, val) };
+    return { top: c.side === 'b' ? 398 : 572, ink: c.c, name: c.k === 'kata' ? val : c.name + (val ? ' ' + val : ''), eff: c.k === 'kata' ? stateDesc(val.split('・')[0], val) : chipDesc(c, val, v.boss.k) };
   };
   const wear = v.wear ?? init.wear;
   const T = tipOf();
@@ -876,7 +889,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           <span className="rj" style={{ position: 'absolute', left: 0, top: 12, width: 48, textAlign: 'right', fontSize: tel && tel.dmg.length > 2 ? 17 : 34, fontWeight: 700, lineHeight: tel && tel.dmg.length > 2 ? '34px' : 1, color: strong ? '#FF5068' : '#F0B4BE', textShadow: '0 0 12px rgba(255,80,104,.6)' }}>{tel ? tel.dmg : '？'}</span>
         </button>
         <div data-strow="b" style={{ position: 'absolute', left: 142, top: 364, width: 236, minHeight: 24, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '15px 3px' }}>{chips('b')}</div>
-        <div data-strow="m" style={{ position: 'absolute', left: 12, top: 636, width: 162, minHeight: 24, display: 'flex', flexWrap: 'wrap', gap: '15px 3px' }}>{chips('m')}</div>
+        <div data-strow="m" style={{ position: 'absolute', left: 12, top: 660, transform: 'translateY(-100%)', width: 176, minHeight: 24, display: 'flex', flexWrap: 'wrap-reverse', gap: '15px 3px' }}>{chips('m')}</div>
         {T && <NyTipCard tip={T} onClose={() => setTip(null)} />}
 
         {/* 下: 自分の HP・撤退・早送り・ENGAGE */}

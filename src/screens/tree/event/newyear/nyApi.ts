@@ -363,7 +363,8 @@ export type NyBossEv =
 export type NyBossLog =
   | { k: 'act'; mv: string; ev: NyBossEv[]; hp: number; st?: NyBossSt }
   | { k: 'boss'; ev: NyBossEv[]; strong: boolean; taken: number; end: { dmg: number; heal: number } | null; /** st0 = ラウンドの終わりの前・st = 終わりのあと */ st0?: NyBossSt; st?: NyBossSt };
-export type NyBossSt = Record<'poison' | 'yoshin' | 'narabi' | 'kyomei' | 'jika' | 'kata' | 'kasei' | 'ne' | 'koh' | 'du' | 'frag' | 'seal' | 'suki', unknown>;
+/** チップ用の状態（Proxy battle.js stOf・古い Proxy は初めの 13 個だけ）*/
+export type NyBossSt = Record<string, unknown>;
 /** r = ラウンド・a = 何回目の出題か（M06 の並べ方・古い Proxy・古い戦闘には無い）*/
 export interface NyBossMark { qid: string; k: 'atk' | 'def'; ok: boolean; again?: boolean; r?: number; a?: number }
 export interface NyBossView {

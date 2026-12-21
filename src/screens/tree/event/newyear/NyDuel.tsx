@@ -12,7 +12,7 @@ import type { NyBossSt, NyDuelBf, NyDuelEv, NyDuelFoe, NyDuelInfo, NyDuelList as
 import { nyDuelGet, nyDuelList, nyDuelStart, nyDuelStep, nyDuelTimeout } from './nyApi';
 import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
 import { NY_PART } from './nyPartText';
-import { NY_DUEL, NY_DUEL_STATE } from './nyDuelText';
+import { NY_DUEL, NY_DUEL_SCALE, NY_DUEL_STATE } from './nyDuelText';
 import { CHIP, chipVal, TimerChip } from './NyBoss';
 import { NyStTags, NyTipCard, nyPassives, nyStatusTag, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
@@ -432,7 +432,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       if (chipVal(a) == null) sc.hid[key] = true;
       tags.push(() => nyStatusTag({
         stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
-        tag: { id: ++pid.current, up: c.side === 'm', name: c.name, add, c: c.c, x: sd === 'me' ? 122 : 254, y: (sd === 'me' ? 398 : 214) + ((i % 3) + 3) * 50 }, target: key, row: sd,
+        tag: { id: ++pid.current, up: (c.side === 'm') !== !!c.flip, name: c.name, add, c: c.c, x: sd === 'me' ? 122 : 254, y: (sd === 'me' ? 398 : 214) + ((i % 3) + 3) * 50 }, target: key, row: sd,
         land: () => { delete S.current.hid[key]; anim('chip-' + key, 'nyst-bump .3s steps(2,end)'); },
       }));
     }
@@ -671,8 +671,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const pvMe = nyPassives(wear?.me.all ?? wear?.me.parts ?? [], true), pvEn = nyPassives(wear?.foe.parts ?? [], true);
   const tips: Record<string, NyTip> = {
     // 相手・自分を押すとパッシブスキル（相手のアイテムの枠のパーツは Proxy から来ない）
-    'pv-en': { top: 300, ink: fc, name: foe.name + ' のパッシブスキル', eff: pvEn.length ? '' : '見えるパッシブスキルはありません', list: pvEn },
-    'pv-me': { top: 250, ink: '#00E5FF', name: 'あなたのパッシブスキル', eff: pvMe.length ? '' : 'パッシブスキルはありません', list: pvMe },
+    'pv-en': { top: 300, ink: fc, name: foe.name + ' のパッシブスキル', eff: '', list: [NY_DUEL_SCALE, ...pvEn] },
+    'pv-me': { top: 250, ink: '#00E5FF', name: 'あなたのパッシブスキル', eff: '', list: [NY_DUEL_SCALE, ...pvMe] },
     'psn-en': { top: 338, ink: '#C77DFF', name: '毒 ' + sc.poison.foe, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.foe * 1.25}・特攻のパーツの分は別）· 4 まで` },
     'psn-me': { top: 572, ink: '#C77DFF', name: '毒 ' + sc.poison.me, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.me * 1.25}・特攻のパーツの分は別）· 4 まで` },
     ...Object.fromEntries((['en', 'me'] as const).flatMap((sd) => {
@@ -684,7 +684,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     })),
     ...Object.fromEntries((['en', 'me'] as const).flatMap((sd) => EX.map((c) => {
       const val = chipVal(exVal(sc.st, c, sd));
-      return [`x-${c.k}-${sd}`, { top: sd === 'en' ? 338 : 572, ink: c.c, name: c.name + (val ? ' ' + val : ''), eff: NY_DUEL_STATE[c.name] ?? '' }];
+      return [`x-${c.k}-${sd}`, { top: sd === 'en' ? 338 : 572, ink: c.c, name: c.name + (val ? ' ' + val : ''), eff: NY_DUEL_STATE[c.name] ?? (c.src?.startsWith('part:') ? NY_DUEL[c.src.slice(5)] : '') ?? '' }];
     }))),
     top: { top: 92, ink: '#FF5068', name: 'トップ −10%', eff: 'いま 1 位のチームの子は、表面確率が 10% 下がる' },
     tide: { top: 120, ink: '#00E5FF', name: '潮', eff: '9 ラウンド目から、防御のコインの表が毎ラウンド 5% ずつ下がる（両方）。甲は増えない' },
@@ -828,7 +828,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           </button>
         )}
         <div data-strow="en" style={{ position: 'absolute', left: 142, top: 304, width: 236, minHeight: 24, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '15px 3px' }}>{sc.poison.foe > 0 && chip('en', sc.poison.foe)}{bfChips('en')}</div>
-        <div data-strow="me" style={{ position: 'absolute', left: 12, top: 636, width: 162, minHeight: 24, display: 'flex', flexWrap: 'wrap', gap: '15px 3px' }}>{sc.poison.me > 0 && chip('me', sc.poison.me)}{bfChips('me')}</div>
+        <div data-strow="me" style={{ position: 'absolute', left: 12, top: 660, transform: 'translateY(-100%)', width: 176, minHeight: 24, display: 'flex', flexWrap: 'wrap-reverse', gap: '15px 3px' }}>{sc.poison.me > 0 && chip('me', sc.poison.me)}{bfChips('me')}</div>
         {T && <NyTipCard tip={T} onClose={() => setTip(null)} />}
 
         <div style={{ position: 'absolute', left: 20, top: 706, display: 'flex', alignItems: 'center', gap: 8 }}>
