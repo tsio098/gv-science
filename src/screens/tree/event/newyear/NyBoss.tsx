@@ -17,7 +17,7 @@ import { NY_ASSET, hm, teamColor } from './nyTeams';
 import { nyCoinSfx } from './nySfx';
 import { NY_BATTLE_SFX, NY_BOSS_ATK_SFX, NY_T, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
 import { SEAC, TINC, chromeOf } from './NyPlay';
-import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitName, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
+import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
@@ -56,23 +56,24 @@ const mvEff = (mv: string) => (mv === 'tackle' ? NY_BASIC['体当たり'] : mv =
 /* ── 状態のチップ（ボスの側・自分の側）。icon = [絵, 何番目] ── */
 /** side b = ボス（相手）の側に出す・m = 自分の側。flip = 向きが逆（ボスの強化・自分が受けた弱体）。src = 説明の元（part: パーツのスキル・boss: ボスのスキル）*/
 export const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?: [string, number]; flip?: boolean; src?: string; /** 説明文の鍵（名前と違うとき）*/ dk?: string }[] = [
-  { k: 'poison', side: 'b', name: '毒', c: '#C77DFF', icon: ['debuff', 1] }, { k: 'yoshin', side: 'b', name: '余震', c: '#E6B65C', icon: ['debuff', 2] },
-  { k: 'kasei', side: 'b', name: '火勢', c: '#FF7A5C', icon: ['debuff', 3] }, { k: 'ne', side: 'b', name: '根', c: '#3DDC97', icon: ['debuff', 4] },
-  { k: 'du', side: 'b', name: '脆弱', c: '#FF5068', icon: ['debuff', 5] }, { k: 'frag', side: 'b', name: '腐蝕', c: '#FF5068' },
-  { k: 'suki', side: 'b', name: '隙', c: '#FFD86B', icon: ['debuff', 6] }, { k: 'seal', side: 'b', name: 'スキル封印', c: '#8FA3FF', icon: ['debuff', 7] },
-  { k: 'kyomei', side: 'm', name: '共鳴', c: '#00E5FF', icon: ['buff', 0] }, { k: 'jika', side: 'm', name: '磁化', c: '#00E5FF', icon: ['buff', 1] },
-  { k: 'kata', side: 'm', name: '型', c: '#3DDC97', icon: ['buff', 2] }, { k: 'koh', side: 'm', name: '甲', c: '#C9D6EA', icon: ['buff', 3] },
-  { k: 'narabi', side: 'm', name: '並び', c: '#FFD86B' },
-  // 12-21 先生「全てのバフ・デバフをチップに」（絵は無いので字だけ）
-  { k: 'mahi', side: 'b', name: '麻痺', c: '#FFD86B' }, { k: 'skip', side: 'b', name: 'スキップ', c: '#7DF9FF', dk: 'とばす' }, { k: 'nostrong', side: 'b', name: '牽制', c: '#8FA3FF' }, { k: 'cap', side: 'm', name: '牽制', c: '#8FA3FF', flip: true },
-  { k: 'grav', side: 'm', name: '重力', c: '#FFD86B' }, { k: 'np', side: 'm', name: '次の威力', c: '#00E5FF' }, { k: 'nm', side: 'm', name: '倍化', c: '#00E5FF' },
+  // 名前・色・絵は試作 14c の ST（絵 = debuff14.png 19 個・buff14.png 43 個）。試作に無いものは字だけ
+  { k: 'poison', side: 'b', name: '毒', c: '#C77DFF', icon: ['debuff', 1] }, { k: 'yoshin', side: 'b', name: '余震', c: '#E0A458', icon: ['debuff', 2] },
+  { k: 'kasei', side: 'b', name: '火勢', c: '#FF7A2E', icon: ['debuff', 3] }, { k: 'ne', side: 'b', name: '根', c: '#7BD86A', icon: ['debuff', 4] },
+  { k: 'du', side: 'b', name: '脆弱', c: '#B98CFF', icon: ['debuff', 5] }, { k: 'frag', side: 'b', name: '腐蝕', c: '#FF5068' },
+  { k: 'suki', side: 'b', name: '隙', c: '#FF5068', icon: ['debuff', 6] }, { k: 'seal', side: 'b', name: 'スキル封印', c: '#C9D6EA', icon: ['debuff', 7] },
+  { k: 'kyomei', side: 'm', name: '共鳴', c: '#7DF9FF', icon: ['buff', 0] }, { k: 'jika', side: 'm', name: '磁化', c: '#6FA8FF', icon: ['buff', 1] },
+  { k: 'kata', side: 'm', name: '型', c: '#3DF29A', icon: ['buff', 2] }, { k: 'koh', side: 'm', name: '甲', c: '#C9D6EA', icon: ['buff', 3] },
+  { k: 'narabi', side: 'm', name: '並び', c: '#9B7BFF', icon: ['buff', 8] },
+  // 12-21 先生「全てのバフ・デバフをチップに」
+  { k: 'mahi', side: 'b', name: '麻痺', c: '#FFE14A', icon: ['debuff', 0] }, { k: 'skip', side: 'b', name: 'スキップ', c: '#7DF9FF', icon: ['debuff', 8], dk: 'とばす' }, { k: 'nostrong', side: 'b', name: '牽制', c: '#8FA3FF' }, { k: 'cap', side: 'm', name: '牽制', c: '#8FA3FF', flip: true },
+  { k: 'grav', side: 'm', name: '重力', c: '#FFD86B' }, { k: 'np', side: 'm', name: '次の威力', c: '#00E5FF' }, { k: 'nm', side: 'm', name: '次のスキル 2 倍', c: '#00E5FF', icon: ['buff', 9], dk: '倍化' },
   { k: 'pend', side: 'm', name: '追加コイン', c: '#00E5FF' }, { k: 'pf', side: 'm', name: '1 枚目強化', c: '#00E5FF' },
-  { k: 'kamae', side: 'm', name: '構え', c: '#C9D6EA', src: 'part:反作用' }, { k: 'anchor', side: 'm', name: 'アンカー', c: '#C9D6EA', src: 'part:アンカー' },
-  { k: 'autodef', side: 'm', name: '必ず防ぐ', c: '#C9D6EA' }, { k: 'def2', side: 'm', name: '防御 2 枚', c: '#C9D6EA' }, { k: 'delim', side: 'm', name: '防御強化', c: '#C9D6EA', src: 'part:浮力' },
+  { k: 'kamae', side: 'm', name: '構え', c: '#FFB347', icon: ['buff', 10], src: 'part:反作用' }, { k: 'anchor', side: 'm', name: 'アンカー', c: '#7DF9FF', icon: ['buff', 15], src: 'part:アンカー' },
+  { k: 'autodef', side: 'm', name: '必ず防ぐ', c: '#C9D6EA' }, { k: 'def2', side: 'm', name: '防御 2 枚', c: '#C9D6EA' }, { k: 'delim', side: 'm', name: '浮力', c: '#5FE0B0', icon: ['buff', 13], src: 'part:浮力', dk: '防御強化' },
   { k: 'yaku', side: 'm', name: '厄払い', c: '#C9D6EA', src: 'part:厄払い' }, { k: 'kaso', side: 'm', name: '仮装', c: '#C9D6EA', src: 'part:仮装' },
-  // ボスの強化（ボスの側）と、ボスから受けた弱体（自分の側）。名前と説明はボスのスキル
-  ...['maru:丸まる', 'fukura:膨らむ', 'sumi:墨幕', 'avoid:上目の一閃', 'fixminus:波打つ体', 'suction:吸盤', 'bite:噛みつき', 'jaw:顎を構える'].map((x) => { const [k, name] = x.split(':'); return { k, side: 'b' as const, name, c: '#FF5068', flip: true, src: 'boss:' + name }; }),
-  ...['half:のしかかり', 'noheal:尾の灯', 'one:惑わしの灯', 'stun:牙の檻', 'shime:締めつけ', 'm1:誘いの灯', 'mall:地震の予兆', 'mcoin:ひと呑み'].map((x) => { const [k, name] = x.split(':'); return { k, side: 'm' as const, name, c: '#FF8A98', flip: true, src: 'boss:' + name }; }),
+  // ボスの強化（ボスの側）と、ボスから受けた弱体（自分の側）。名前と説明はボスのスキル・色と絵は試作
+  ...['maru:丸まる:#B8B0C8:24', 'fukura:膨らむ:#9B7BFF:', 'sumi:墨幕:#8A7AA8:26', 'avoid:上目の一閃:#6CF06C:25', 'fixminus:波打つ体:#DDE6F0:23', 'suction:吸盤:#E05A8A:27', 'bite:噛みつき:#D8A0A8:', 'jaw:顎を構える:#E8323C:28'].map((x) => { const [k, name, c, i] = x.split(':'); return { k, side: 'b' as const, name, c, flip: true, src: 'boss:' + name, ...(i ? { icon: ['buff', Number(i)] as [string, number] } : {}) }; }),
+  ...['half:のしかかり:#B8B0C8:11', 'noheal:尾の灯:#FF5A9A:17', 'one:惑わしの灯:#FFE14A:12', 'stun:牙の檻:#7DF9FF:8', 'shime:締めつけ:#E05A8A:15', 'm1:誘いの灯:#FFE14A:13', 'mall:地震の予兆:#E8323C:16', 'mcoin:ひと呑み:#C9B8FF:18'].map((x) => { const [k, name, c, i] = x.split(':'); return { k, side: 'm' as const, name, c, flip: true, src: 'boss:' + name, icon: ['debuff', Number(i)] as [string, number] }; }),
 ];
 export const chipVal = (v: unknown): string | null => (typeof v === 'number' ? (v > 0 ? String(Math.round(v * 10) / 10) : null) : v === true ? '' : Array.isArray(v) ? (v.length ? v.map((x) => x + '型').join('・') : null) : null);
 const stateDesc = (name: string, val: string) => NY_STATE[name] ?? NY_STATE[val.split('・')[0]] ?? NY_STATE['形質'] ?? '';
@@ -545,6 +546,9 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const later = (ms: number, f: () => void) => { if (dead.current) return; const t = window.setTimeout(() => { timers.current.delete(t); f(); }, ms); timers.current.add(t); };
   const wait = (ms: number) => (rm.current ? Promise.resolve() : new Promise<void>((r) => later(fastRef.current ? Math.round(ms * 0.2) : ms, r)));
   const anim = (k: string, val: string) => { S.current.an[k] = 'none'; paint(); if (rm.current) return; later(20, () => { S.current.an[k] = val; paint(); }); };
+  /** 状態が付いたとき、体（b ボス・p 自分）がその色に 2 回光る（試作 14c の tint）*/
+  const tintC = useRef<Record<string, string>>({});
+  const tintOn = (who: 'b' | 'p', c: string) => { tintC.current[who] = c; anim(who + 'Tint', 'nyst-tint .28s step-end'); };
   /** 1 回 100 以上の数字で画面が揺れる＋音 heavy（決定 12-14 18:34・試作 14 の quake）*/
   const quake = (n: number) => { if (n < 100) return false; anim('wAnim', n >= 200 ? 'nyb-quakeBig .48s steps(6,end)' : 'nyb-quake .36s steps(6,end)'); nyBattleSfx('heavy'); return true; };
   const pop = (t: string, x: number, y: number, c: string, size: number) => {
@@ -571,7 +575,6 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     const sc = S.current, prev = sc.st;
     let n = 0;
     for (const c of CHIP) {
-      if (c.k === 'kata') continue;   // 型は下で形質ごとに
       const a = prev[c.k as keyof NyBossSt], b = next[c.k as keyof NyBossSt];
       const add = typeof b === 'number' ? (b > (typeof a === 'number' ? a : 0) ? '+' + Math.round((b - (typeof a === 'number' ? a : 0)) * 10) / 10 : null)
         : b === true ? (a === true ? null : '')
@@ -582,7 +585,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       const up = (c.side === 'm') !== !!c.flip, i = n++;
       nyStatusTag({
         stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
-        tag: { id: ++pid.current, up, name, add, c: c.c, x: up ? 122 : 256, y: (up ? 548 : 214) + i * 50 }, target: 'st-' + c.k, row: c.side,
+        tag: { id: ++pid.current, up, name, add, c: c.c, x: up ? 122 : 256, y: (up ? 548 : 214) + i * 50 }, target: 'st-' + c.k, row: c.side, tint: (col) => tintOn(up ? 'p' : 'b', col),
         land: () => { delete S.current.hid[c.k]; anim('chip-' + c.k, 'nyst-bump .3s steps(2,end)'); },
       });
     }
@@ -591,7 +594,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       if (x.fresh) sc.hid[key] = true;
       nyStatusTag({
         stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
-        tag: { id: ++pid.current, up: true, name: x.name, add: x.add, c: '#3DDC97', x: 122, y: 548 + n++ * 50 }, target: 'st-' + key, row: 'm',
+        tag: { id: ++pid.current, up: true, name: x.name, add: x.add, c: x.c, x: 122, y: 548 + n++ * 50 }, target: 'st-' + key, row: 'm', tint: (c) => tintOn('p', c),
         land: () => { delete S.current.hid[key]; anim('chip-' + key, 'nyst-bump .3s steps(2,end)'); },
       });
     }
@@ -815,14 +818,14 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   };
   /** 札を出す・閉じる（ほかの場所を押すと舞台の onClick で閉じる）*/
   const tog = (k: string) => (e: { stopPropagation: () => void }) => { e.stopPropagation(); setTip(tip === k ? null : k); };
-  /** 形質（守・避・攻）は 1 つずつ別のチップ・数を入れる。型になったものは「攻型」・まだのものは色を落とす */
-  const trChips = (): { k: string; name: string; c: string; val: string | null; icon?: [string, number] }[] => nyTraits(sc.st).map((x) => ({ k: 'tr' + x.t, name: nyTraitName(x), c: x.on ? '#3DDC97' : '#8FBFA8', val: x.n == null ? '' : String(x.n) }));
-  const chips = (side: 'b' | 'm') => [...CHIP.filter((c) => c.side === side && c.k !== 'kata').map((c) => ({ ...c, val: chipVal(sc.st[c.k as keyof NyBossSt]) })).filter((c) => c.val != null), ...(side === 'm' ? trChips() : [])].map((c) => {
+  /** 形質（守・避・攻）は 1 つずつ別のチップ・数を入れる（試作の 形質 攻・形質 避）。型のチップは別 */
+  const trChips = (): { k: string; name: string; c: string; val: string | null; icon?: [string, number] }[] => nyTraits(sc.st).map((x) => ({ k: 'tr' + x.t, name: x.name, c: x.c, val: String(x.n), ...(x.ib != null ? { icon: ['buff', x.ib] as [string, number] } : {}) }));
+  const chips = (side: 'b' | 'm') => [...CHIP.filter((c) => c.side === side).map((c) => ({ ...c, val: chipVal(sc.st[c.k as keyof NyBossSt]) })).filter((c) => c.val != null), ...(side === 'm' ? trChips() : [])].map((c) => {
     const key = 'st-' + c.k, name = c.k === 'kata' ? c.val! : c.name + (c.val ? ' ' + c.val : '');
     return (
       <button key={c.k} type="button" data-st={key} onClick={tog(key)} aria-label={`${name}（押すと効果）`} aria-expanded={tip === key} style={{ height: 44, margin: '-10px 0', padding: '0 6px', border: 0, background: 'transparent', color: 'inherit', display: 'flex', alignItems: 'center', cursor: 'pointer', opacity: sc.hid[c.k] ? 0 : 1 }}>
         <span className="nyb-chip" style={{ ['--c' as string]: c.c, animation: an('chip-' + c.k) }}>
-          {c.icon ? <span className="nyd-icD" aria-hidden="true" style={{ backgroundImage: `url(${c.icon[0] === 'buff' ? B + 'buff.png' : A + 'debuff.png'})`, backgroundSize: `${c.icon[0] === 'buff' ? 144 : 192}px 24px`, backgroundPosition: `-${c.icon[1] * 24}px 0` }} /> : <span className="t">{c.name}</span>}
+          {c.icon ? <span className="nyd-icD" aria-hidden="true" style={{ backgroundImage: `url(${c.icon[0] === 'buff' ? B + 'buff14.png' : A + 'debuff14.png'})`, backgroundSize: 'auto 24px', backgroundPosition: `-${c.icon[1] * 24}px 0` }} /> : <span className="t">{c.name}</span>}
           <span className="px" style={{ fontFamily: "'Press Start 2P', monospace", fontSize: 16, lineHeight: 1, padding: '0 6px 0 3px' }}>{c.k === 'kata' ? c.val!.replace(/型/g, '') : c.val}</span>
         </span>
       </button>
@@ -834,7 +837,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     if (tip === 'pv-boss') return { top: 356, ink: '#FF5068', name: bo.name + ' のスキル', eff: '', list: (NY_BOSS_SKILL[bo.name] ?? []).filter((x) => !bo.atk.some((a) => a.name === x.name)) };
     if (tip === 'pv-me') { const l = nyPassives(wear?.all ?? wear?.parts ?? []); return { top: 250, ink: '#00E5FF', name: 'あなたのパッシブスキル', eff: l.length ? '' : 'パッシブスキルはありません', list: l }; }
     if (tip === 'tel') return tel ? { top: 214, ink: '#FF5068', name: `${tel.name} ${tel.dmg}${strong ? '（強い）' : ''}`, eff: skillDesc(v.boss.k, tel.name) } : { top: 214, ink: '#FF5068', name: 'ボスの次の攻撃', eff: 'ふつうか強いかは見えない（オクテット・光周性などで見える）。' + (NY_BASIC['ボスの攻撃'] ?? '') };
-    if (tip.startsWith('st-tr')) { const x = nyTraits(sc.st).find((y) => 'st-tr' + y.t === tip); return x ? { top: 572, ink: '#3DDC97', ...nyTraitTip(x, NY_STATE) } : null; }
+    if (tip.startsWith('st-tr')) { const x = nyTraits(sc.st).find((y) => 'st-tr' + y.t === tip); return x ? { top: 572, ink: x.c, ...nyTraitTip(x, NY_STATE) } : null; }
     const c = CHIP.find((x) => 'st-' + x.k === tip);
     if (!c) return null;
     const val = chipVal(sc.st[c.k as keyof NyBossSt]) ?? '';
@@ -867,13 +870,14 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
             <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', animation: an('bShake') }}>
               <div style={{ position: 'absolute', left: 0, top: 0, width: 720, height: 240, animation: rm.current ? 'none' : 'nyb-idle .9s step-end infinite' }}>
                 <img className="nyd-pix" src={`${B}b${v.boss.k}.png`} alt={bo.name} style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 720, height: 240, animation: an('bFlash') }} />
+                {an('bTint') && <div aria-hidden="true" className="nyst-tint" style={{ width: 720, height: 240, background: tintC.current.b, WebkitMaskImage: `url(${B}b${v.boss.k}.png)`, maskImage: `url(${B}b${v.boss.k}.png)`, animation: an('bTint') }} />}
               </div>
             </div>
           </div>
           {/* 自分のバスピス */}
           <div role="button" tabIndex={0} aria-label="あなたのバスピス（押すとパッシブスキル）" aria-expanded={tip === 'pv-me'} onClick={tog('pv-me')} onKeyDown={(e) => { if (e.key === 'Enter') tog('pv-me')(e); }} style={{ position: 'absolute', left: 8, top: 450, width: 228, height: 168, cursor: 'pointer', animation: an('pMove') }}>
             <div style={{ position: 'absolute', inset: 0, transformOrigin: '114px 110px', animation: an('pSpin') }}>
-            <NyBas skills={wear?.parts ?? []} five={!!wear?.five} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} />
+            <NyBas skills={wear?.parts ?? []} five={!!wear?.five} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} tint={[tintC.current.p ?? '', an('pTint')]} />
             </div>
           </div>
           {[1, 2].slice(0, nSlots).map(slotEl)}

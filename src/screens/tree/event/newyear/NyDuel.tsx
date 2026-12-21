@@ -14,7 +14,7 @@ import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
 import { NY_PART } from './nyPartText';
 import { NY_DUEL, NY_DUEL_SCALE, NY_DUEL_STATE } from './nyDuelText';
 import { CHIP, chipVal, TimerChip } from './NyBoss';
-import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitName, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
+import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
 import { nyCoinSfx } from './nySfx';
 import { NY_BATTLE_SFX, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
@@ -400,6 +400,9 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
 
   const later = (ms: number, f: () => void) => { if (dead.current) return; const t = window.setTimeout(() => { timers.current.delete(t); f(); }, ms); timers.current.add(t); };
   const wait = (ms: number) => (rm.current ? Promise.resolve() : new Promise<void>((r) => later(fastRef.current ? Math.round(ms * 0.2) : ms, r)));
+  /** 状態が付いたとき、体（e 相手・p 自分）がその色に 2 回光る（試作 14c の tint）*/
+  const tintC = useRef<Record<string, string>>({});
+  const tintOn = (who: 'e' | 'p', c: string) => { tintC.current[who] = c; anim(who + 'Tint', 'nyst-tint .28s step-end'); };
   const anim = (k: string, val: string) => {
     S.current.an[k] = 'none'; paint();
     if (rm.current) return;
@@ -432,17 +435,17 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       if (chipVal(a) == null) sc.hid[key] = true;
       tags.push(() => nyStatusTag({
         stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
-        tag: { id: ++pid.current, up: (c.side === 'm') !== !!c.flip, name: c.name, add, c: c.c, x: sd === 'me' ? 122 : 254, y: (sd === 'me' ? 398 : 214) + ((i % 3) + 3) * 50 }, target: key, row: sd,
+        tag: { id: ++pid.current, up: (c.side === 'm') !== !!c.flip, name: c.name, add, c: c.c, x: sd === 'me' ? 122 : 254, y: (sd === 'me' ? 398 : 214) + ((i % 3) + 3) * 50 }, target: key, row: sd, tint: (col) => tintOn(sd === 'me' ? 'p' : 'e', col),
         land: () => { delete S.current.hid[key]; anim('chip-' + key, 'nyst-bump .3s steps(2,end)'); },
       }));
     }
-    // 形質（守・避・攻）が増えた・型になった: ▲ 攻 +1・▲ 攻型 +1
+    // 形質（守・避・攻）が増えた: ▲ 形質 攻 +1（型になった札は setBf）
     for (const sd of ['me', 'en'] as const) for (const x of show ? nyTraitAdds(prev[sd === 'me' ? 'me' : 'foe'], next[sd === 'me' ? 'me' : 'foe']) : []) {
       const key = `tr${x.t}-${sd}`;
       if (x.fresh) sc.hid[key] = true;
       tags.push(() => nyStatusTag({
         stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
-        tag: { id: ++pid.current, up: true, name: x.name, add: x.add, c: '#3DDC97', x: sd === 'me' ? 122 : 254, y: sd === 'me' ? 548 : 214 }, target: key, row: sd,
+        tag: { id: ++pid.current, up: true, name: x.name, add: x.add, c: x.c, x: sd === 'me' ? 122 : 254, y: sd === 'me' ? 548 : 214 }, target: key, row: sd, tint: (c) => tintOn(sd === 'me' ? 'p' : 'e', c),
         land: () => { delete S.current.hid[key]; anim('chip-' + key, 'nyst-bump .3s steps(2,end)'); },
       }));
     }
@@ -450,7 +453,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     tags.forEach((f) => f());
     return tags.length > 0;
   };
-  /** 甲と型を合わせる。増えた甲は札（▲ 甲 +1）→ チップへ。減ったものはそのまま（型・形質の札は setSt）*/
+  /** 甲と型を合わせる。増えた甲・新しい型は札（▲ 甲 +1・▲ 守型）→ チップへ。減った・外れたものはそのまま（形質の札は setSt）*/
   const setBf = (s: 'me' | 'en', next: NyDuelBf) => {
     const sc = S.current, k = s === 'me' ? 'me' : 'foe', prev = sc.bf[k];
     const dk = next.koh - prev.koh, nk = next.kata.filter((x) => !prev.kata.includes(x));
@@ -458,12 +461,13 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     const show = !rm.current;
     const tags: { key: string; name: string; add: string; c: string }[] = [];
     if (dk > 0) tags.push({ key: 'koh-' + s, name: '甲', add: '+' + dk, c: '#C9D6EA' });
-    if (show && dk > 0 && prev.koh <= 0) sc.hid['koh-' + s] = true;
+    if (nk.length) tags.push({ key: 'kata-' + s, name: nk.map((x) => x + '型').join('・'), add: '', c: '#3DF29A' });
+    if (show) { if (dk > 0 && prev.koh <= 0) sc.hid['koh-' + s] = true; if (nk.length && !prev.kata.length) sc.hid['kata-' + s] = true; }
     sc.bf = { ...sc.bf, [k]: { koh: next.koh, kata: [...next.kata] } }; paint();
     if (!show) return false;
     tags.forEach((t, i) => nyStatusTag({
       stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
-      tag: { id: ++pid.current, up: true, name: t.name, add: t.add, c: t.c, x: s === 'me' ? 122 : 254, y: (s === 'me' ? 548 : 214) + (i + 1) * 50 }, target: t.key, row: s,
+      tag: { id: ++pid.current, up: true, name: t.name, add: t.add, c: t.c, x: s === 'me' ? 122 : 254, y: (s === 'me' ? 548 : 214) + (i + 1) * 50 }, target: t.key, row: s, tint: (c) => tintOn(s === 'me' ? 'p' : 'e', c),
       land: () => { delete S.current.hid[t.key]; anim('chip-' + t.key, 'nyst-bump .3s steps(2,end)'); },
     }));
     return tags.length > 0;
@@ -477,7 +481,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     sc.poison = { ...sc.poison, [k]: n }; paint();
     if (tag) nyStatusTag({
       stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
-      tag: { id: ++pid.current, up: false, name: '毒', add: '+' + d, c: '#C77DFF', x: s === 'me' ? 122 : 254, y: s === 'me' ? 548 : 214 }, target: 'psn-' + s, row: s,
+      tag: { id: ++pid.current, up: false, name: '毒', add: '+' + d, c: '#C77DFF', x: s === 'me' ? 122 : 254, y: s === 'me' ? 548 : 214 }, target: 'psn-' + s, row: s, tint: (c) => tintOn(s === 'me' ? 'p' : 'e', c),
       land: () => { delete S.current.hid[s]; anim('chip-' + s, 'nyst-bump .3s steps(2,end)'); },
     });
     return tag;
@@ -687,10 +691,11 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     'psn-en': { top: 338, ink: '#C77DFF', name: '毒 ' + sc.poison.foe, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.foe * 1.25}・特攻のパーツの分は別）· 4 まで` },
     'psn-me': { top: 572, ink: '#C77DFF', name: '毒 ' + sc.poison.me, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.me * 1.25}・特攻のパーツの分は別）· 4 まで` },
     ...Object.fromEntries((['en', 'me'] as const).flatMap((sd) => {
-      const b = sc.bf[sd === 'me' ? 'me' : 'foe'], top = sd === 'en' ? 338 : 572;
+      const b = sc.bf[sd === 'me' ? 'me' : 'foe'], top = sd === 'en' ? 338 : 572, kn = b.kata.map((x) => x + '型');
       return [
         ['koh-' + sd, { top, ink: '#C9D6EA', name: '甲 ' + b.koh, eff: NY_DUEL_STATE['甲'] }],
-        ...trOf(sd).map((x) => [`tr${x.t}-${sd}`, { top, ink: '#3DDC97', ...nyTraitTip(x, NY_DUEL_STATE) }]),
+        ['kata-' + sd, kn.length === 1 ? { top, ink: '#3DF29A', name: kn[0], eff: NY_DUEL_STATE[kn[0]] ?? '' } : { top, ink: '#3DF29A', name: kn.join('・'), eff: '', list: kn.map((n) => ({ name: n, desc: NY_DUEL_STATE[n] ?? '' })) }],
+        ...trOf(sd).map((x) => [`tr${x.t}-${sd}`, { top, ink: x.c, ...nyTraitTip(x, NY_DUEL_STATE) }]),
       ];
     })),
     ...Object.fromEntries((['en', 'me'] as const).flatMap((sd) => EX.map((c) => {
@@ -713,14 +718,15 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const one = (key: string, label: string, c: string, ic: number | [string, number] | undefined, txt: string) => (
       <button key={key} type="button" data-st={key} onClick={tog(key)} aria-label={`${label}（押すと効果）`} aria-expanded={tip === key} style={{ height: 44, margin: '-10px 0', padding: '0 6px', border: 0, background: 'transparent', color: 'inherit', display: 'flex', alignItems: 'center', cursor: 'pointer', opacity: sc.hid[key] ? 0 : 1 }}>
         <span className="nyb-chip" style={{ ['--c' as string]: c, animation: an('chip-' + key) }}>
-          {ic != null && <span className="nyd-icD" aria-hidden="true" style={{ backgroundImage: `url(${NY_ASSET}${typeof ic === 'number' || ic[0] === 'buff' ? 'boss/buff' : 'duel/debuff'}.png)`, backgroundSize: 'auto 24px', backgroundPosition: `-${(typeof ic === 'number' ? ic : ic[1]) * 24}px 0` }} />}
+          {ic != null && <span className="nyd-icD" aria-hidden="true" style={{ backgroundImage: `url(${NY_ASSET}${typeof ic === 'number' || ic[0] === 'buff' ? 'boss/buff14' : 'duel/debuff14'}.png)`, backgroundSize: 'auto 24px', backgroundPosition: `-${(typeof ic === 'number' ? ic : ic[1]) * 24}px 0` }} />}
           <span className="px" style={{ fontFamily: "'Press Start 2P', monospace", fontSize: 16, lineHeight: 1, padding: '0 6px 0 3px' }}>{txt}</span>
         </span>
       </button>
   );
   const bfChips = (sd: 'en' | 'me') => {
     const b = sc.bf[sd === 'me' ? 'me' : 'foe'];
-    return [b.koh > 0 && one('koh-' + sd, '甲 ' + b.koh, '#C9D6EA', 3, String(b.koh)), ...trOf(sd).map((x) => { const l = nyTraitName(x) + (x.n != null ? ' ' + x.n : ''); return one(`tr${x.t}-${sd}`, l, x.on ? '#3DDC97' : '#8FBFA8', undefined, l); }),
+    return [b.koh > 0 && one('koh-' + sd, '甲 ' + b.koh, '#C9D6EA', 3, String(b.koh)), b.kata.length > 0 && one('kata-' + sd, b.kata.map((x) => x + '型').join('・'), '#3DF29A', 2, b.kata.join('')),
+      ...trOf(sd).map((x) => one(`tr${x.t}-${sd}`, `${x.name} ${x.n}`, x.c, x.ib, x.ib != null ? String(x.n) : `${x.t} ${x.n}`)),
       ...EX.map((c) => { const val = chipVal(exVal(sc.st, c, sd)); return val != null && one(`x-${c.k}-${sd}`, c.name + (val ? ' ' + val : ''), c.c, c.icon, c.icon ? val || c.name : c.name + (val ? ' ' + val : '')); })];
   };
   const mySlotEl = (no: number) => {
@@ -774,11 +780,11 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           {[0, 1].map(enSlotEl)}
           <div role="button" tabIndex={0} aria-label={`${foe.name}（押すとパッシブスキル）`} aria-expanded={tip === 'pv-en'} onClick={tog('pv-en')} onKeyDown={(e) => { if (e.key === 'Enter') tog('pv-en')(e); }} style={{ position: 'absolute', left: 140, top: 128, width: 228, height: 168, cursor: 'pointer', animation: an('eMove') }}>
             <div style={{ position: 'absolute', inset: 0, transform: 'scaleX(-1)' }}>
-              <NyBas skills={wear?.foe.parts ?? []} five={!!wear?.foe.five} alt={foe.name} stripAnim={an('ePose') ?? (rm.current ? 'none' : 'nyd-mochi 2.1s step-end -0.6s infinite')} imgAnim={an('eFlash')} />
+              <NyBas skills={wear?.foe.parts ?? []} five={!!wear?.foe.five} alt={foe.name} stripAnim={an('ePose') ?? (rm.current ? 'none' : 'nyd-mochi 2.1s step-end -0.6s infinite')} imgAnim={an('eFlash')} tint={[tintC.current.e ?? '', an('eTint')]} />
             </div>
           </div>
           <div role="button" tabIndex={0} aria-label="あなたのバスピス（押すとパッシブスキル）" aria-expanded={tip === 'pv-me'} onClick={tog('pv-me')} onKeyDown={(e) => { if (e.key === 'Enter') tog('pv-me')(e); }} style={{ position: 'absolute', left: 8, top: 450, width: 228, height: 168, cursor: 'pointer', animation: an('pMove') }}>
-            <NyBas skills={wear?.me.parts ?? []} five={!!wear?.me.five} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} />
+            <NyBas skills={wear?.me.parts ?? []} five={!!wear?.me.five} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} tint={[tintC.current.p ?? '', an('pTint')]} />
           </div>
           {[1, 2].slice(0, nSlots).map(mySlotEl)}
           {sc.fxs.map((e) => (

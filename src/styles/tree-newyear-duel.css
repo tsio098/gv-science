@@ -37,6 +37,9 @@
 .nyst-tag b { align-self: stretch; display: grid; place-items: center; width: 42px; background: var(--c); color: #02050E; font-size: 24px; font-weight: 400; }
 .nyst-tag span { padding: 0 12px; }
 .nyst-tag i { font: normal 24px/1 'Press Start 2P', monospace; color: var(--c); padding-right: 12px; }
+/* 体がその色に光る（試作 14c の tint: 70ms ごとに 点く・消える を 2 回）*/
+.nyst-tint { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+@keyframes nyst-tint { 0% { opacity: .8 } 25% { opacity: 0 } 50% { opacity: .8 } 75%, 100% { opacity: 0 } }
 /* その場の知らせ（試作 14c の .tag.note）*/
 .nyst-tag.nyst-note { height: 36px; font-size: 24px; }
 .nyst-note b { width: 36px; font-size: 18px; }

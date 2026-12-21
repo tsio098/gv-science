@@ -55,7 +55,7 @@ function SugataFx({ series, keys, s, strip, back, front }: { series: string; key
   return null;
 }
 
-export function NyBas({ skills, five, s = 3, alt, stripAnim, imgAnim, hopKey = 0 }: { skills: string[]; five?: boolean; s?: number; alt: string; stripAnim?: string; imgAnim?: string; hopKey?: number }) {
+export function NyBas({ skills, five, s = 3, alt, stripAnim, imgAnim, hopKey = 0, tint }: { skills: string[]; five?: boolean; s?: number; alt: string; stripAnim?: string; imgAnim?: string; hopKey?: number; /** 状態が付いたとき体がこの色に光る（[色, 動き]）*/ tint?: [string, string | undefined] }) {
   const strip = useRef<HTMLDivElement>(null), back = useRef<HTMLCanvasElement>(null), front = useRef<HTMLCanvasElement>(null);
   const keys = wearKeys(skills), series = hopKey ? null : sugataOf(skills, five), W = 76 * s, H = 56 * s;
   const cv = (r: React.RefObject<HTMLCanvasElement>) => <canvas ref={r} width={SUGATA_W} height={SUGATA_H} className="nyd-pix" aria-hidden="true" style={{ position: 'absolute', left: -SUGATA_FISH[0] * s, top: -SUGATA_FISH[1] * s, width: SUGATA_W * s, height: SUGATA_H * s, pointerEvents: 'none' }} />;
@@ -67,6 +67,7 @@ export function NyBas({ skills, five, s = 3, alt, stripAnim, imgAnim, hopKey = 0
         <div ref={strip} style={{ position: 'absolute', left: 0, top: 0, width: W * 9, height: H, animation: hopKey ? 'nyp-hopX 1.32s step-end 1 forwards' : stripAnim }}>
           {img(NY_ASSET + 'duel/bas_sheet.png', series ? `${alt}（${series}の姿）` : alt)}
           {keys.map((k) => img(NY_ASSET + 'parts/wear/' + k + '.png', ''))}
+          {tint?.[1] && <div aria-hidden="true" className="nyst-tint" style={{ width: W * 9, height: H, background: tint[0], WebkitMaskImage: `url(${NY_ASSET}duel/bas_sheet.png)`, maskImage: `url(${NY_ASSET}duel/bas_sheet.png)`, animation: tint[1] }} />}
         </div>
       </div>
       {series && cv(front)}
