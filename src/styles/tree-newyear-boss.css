@@ -24,7 +24,8 @@
 .nyb-total { position: absolute; left: 0; width: 390px; top: 196px; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
 .nyb-total b { font-family: 'Press Start 2P', monospace; font-weight: 400; font-size: 52px; line-height: 1; color: #FFD86B; text-shadow: 3px 0 #02050E, -3px 0 #02050E, 0 3px #02050E, 0 -3px #02050E, 5px 5px #A0142C; }
 .nyb-total span { font-family: 'Press Start 2P', monospace; font-size: 10px; letter-spacing: .12em; color: #FFF3C4; }
-.nyb-chip { display: flex; align-items: center; gap: 2px; height: 24px; padding: 0 6px 0 0; background: #0A1328; border: 2px solid var(--c, #C77DFF); box-sizing: border-box; color: #F4F7FF; font-size: 12px; white-space: nowrap; }
+/* 板 K03c の .chip14＋縁（効果の色＋外に黒・角を 1 ドット欠く）*/
+.nyb-chip { display: flex; align-items: center; height: 24px; background: #0A1328; color: #F4F7FF; font-size: 16px; line-height: 1; white-space: nowrap; box-shadow: 0 -3px 0 0 var(--c, #C77DFF), 0 3px 0 0 var(--c, #C77DFF), -3px 0 0 0 var(--c, #C77DFF), 3px 0 0 0 var(--c, #C77DFF), 0 -6px 0 0 #02050E, 0 6px 0 0 #02050E, -6px 0 0 0 #02050E, 6px 0 0 0 #02050E, -3px -3px 0 0 #02050E, 3px -3px 0 0 #02050E, -3px 3px 0 0 #02050E, 3px 3px 0 0 #02050E, 0 12px 0 0 rgba(2, 5, 14, .55); }
 .nyb-chip .t { padding-left: 6px; }
 .nyb-tm { height: 26px; box-sizing: border-box; padding: 0 12px 0 10px; border-radius: 13px; border: 1px solid; background: rgba(2, 5, 14, .6); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .nyb-tm b { font-size: 17px; font-weight: 700; line-height: 1; letter-spacing: .04em; }

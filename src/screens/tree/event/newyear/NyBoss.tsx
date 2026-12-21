@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { TreeApiError, choiceText, treeImage } from '../../../../lib/treeApi';
 import type { AbyssPart, PlayQuestion } from '../../../../lib/treeApi';
 import { AbyssAnswer, AbyssKeypad, emptyRaw, toValue, type RawVal } from '../../AbyssAnswer';
-import type { NyBossAnswer, NyBossInfo, NyBossLog, NyBossMove, NyBossNeed, NyBossQ, NyBossView, NyPart } from './nyApi';
+import type { NyBossAnswer, NyBossInfo, NyBossLog, NyBossMove, NyBossNeed, NyBossQ, NyBossSt, NyBossView, NyPart } from './nyApi';
 import { nyAt, nyBossAway, nyBossGet, nyBossInfo, nyBossStart, nyBossStep, nyParts } from './nyApi';
 import { NY_BASIC, NY_BOSS_SKILL, NY_PART, NY_STATE } from './nyPartText';
 import { NY_SLOTS, PartRow, SeriesBox } from './NyPartsScreen';
@@ -17,6 +17,8 @@ import { NY_ASSET, hm } from './nyTeams';
 import { nyCoinSfx } from './nySfx';
 import { NY_BATTLE_SFX, NY_BOSS_ATK_SFX, NY_T, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
 import { subjectJa } from './NyPlay';
+import { NyStTags, NyTipCard, nyPassives, nyStatusTag, type NyStTag, type NyTip } from './nyStatusFx';
+import { nyBgm } from './nyBgm';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
 import '../../../../styles/tree-newyear-boss.css';
@@ -328,7 +330,7 @@ export function TimerChip({ left, label, rm = false }: { left: number; label: st
 type Coin = { st: 'idle' | 'spin' | 'h' | 't' };
 interface Fx { id: number; src: string; l: number; t: number; size: number; d: number; f: number }
 interface Pop { id: number; t: string; x: number; y: number; c: string; size: number }
-interface Scene { hp: number; left: number; cs: Record<string, Coin[]>; pw: Record<string, number>; act: string; fxs: Fx[]; pops: Pop[]; an: Record<string, string>; total: { id: number; n: number } | null; banner: string | null }
+interface Scene { hp: number; left: number; cs: Record<string, Coin[]>; pw: Record<string, number>; act: string; fxs: Fx[]; pops: Pop[]; an: Record<string, string>; total: { id: number; n: number } | null; banner: string | null; st: NyBossSt; hid: Record<string, boolean>; tags: NyStTag[] }
 
 /** 選ぶ 60 秒の締め切り: いまから 60 秒と、Proxy の手の期限 until の 15 秒前の早い方（一騎打ちの dueOf と同じ）*/
 const dueOf = (v: NyBossView) => Math.min(Date.now() + 60_000, v.untilAt ? v.untilAt - 15_000 : Infinity);
@@ -351,7 +353,8 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const [tl, setTl] = useState(60);
   const endCb = useRef(onEnd);
   endCb.current = onEnd;
-  const S = useRef<Scene>({ hp: init.me.hp, left: init.boss.left, cs: {}, pw: {}, act: '', fxs: [], pops: [], an: {}, total: null, banner: null });
+  const S = useRef<Scene>({ hp: init.me.hp, left: init.boss.left, cs: {}, pw: {}, act: '', fxs: [], pops: [], an: {}, total: null, banner: null, st: init.me.st, hid: {}, tags: [] });
+  const stageRef = useRef<HTMLDivElement>(null);
   const [, setTick] = useState(0);
   const paint = useCallback(() => setTick((x) => x + 1), []);
   const timers = useRef(new Set<number>());
@@ -362,7 +365,8 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const rm = useRef(typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const pid = useRef(0);
   useEffect(() => { fastRef.current = fast; }, [fast]);
-  useEffect(() => { verRef.current = v.ver; seq.current = Math.max(seq.current, v.awaySeq); }, [v]);
+  useEffect(() => { verRef.current = v.ver; seq.current = Math.max(seq.current, v.awaySeq); S.current.st = v.me.st; paint(); }, [v, paint]);   // チップは S.st（記録を動かす間は行動ごとに進める）
+  useEffect(() => nyBgm('boss'), []);
   useEffect(() => {
     const fit = () => setScale(Math.min(window.innerWidth / 390, window.innerHeight / 844));
     fit();
@@ -453,6 +457,29 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     nyBattleSfx('jump', NY_T.lift - 10);
     if (mf.elec) { later(NY_T.air, () => anim('pFlash', 'nyb-elec .45s steps(9,end)')); nyBattleSfx('charge', NY_T.air); }
   };
+  /** 状態を次の形へ: 増えた・新しく付いたものは札（▼ 毒 +2）→ チップへ（試作 14c の status）。減った・消えたものはそのまま */
+  const applySt = async (next: NyBossSt | undefined) => {
+    if (!next) return;
+    const sc = S.current, prev = sc.st;
+    let n = 0;
+    for (const c of CHIP) {
+      const a = prev[c.k as keyof NyBossSt], b = next[c.k as keyof NyBossSt];
+      const add = typeof b === 'number' ? (b > (typeof a === 'number' ? a : 0) ? '+' + Math.round((b - (typeof a === 'number' ? a : 0)) * 10) / 10 : null)
+        : b === true ? (a === true ? null : '')
+        : Array.isArray(b) ? (b.filter((x) => !(Array.isArray(a) && a.includes(x))).length ? '' : null) : null;
+      if (add == null || rm.current || fastRef.current) continue;
+      const name = Array.isArray(b) ? b.filter((x) => !(Array.isArray(a) && a.includes(x))).map((x) => x + '型').join('・') : c.name;
+      if (chipVal(a) == null) sc.hid[c.k] = true;   // 新しいチップは札が着くまで見せない
+      const up = c.side === 'm', i = n++;
+      nyStatusTag({
+        stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
+        tag: { id: ++pid.current, up, name, add, c: c.c, x: up ? 122 : 256, y: (up ? 548 : 214) + i * 50 }, target: 'st-' + c.k, row: c.side,
+        land: () => { delete S.current.hid[c.k]; anim('chip-' + c.k, 'nyst-bump .3s steps(2,end)'); },
+      });
+    }
+    sc.st = next; paint();
+    if (n) await wait(950);
+  };
   /** 1 手の記録を動かす（K03c の attack / defend / endRound と同じ順）*/
   const replay = async (log: NyBossLog[], mine: string[]) => {
     const sc = S.current, k = v.boss.k;
@@ -532,6 +559,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           sc.act = ''; paint();
         }
         sc.hp = L.hp; paint();
+        await applySt(L.st);
         await wait(300);
         continue;
       }
@@ -572,8 +600,10 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
         await wait(700);
         sc.act = ''; sc.an.pPose = sc.an.pMove = sc.an.pFlash = sc.an.bMove = 'none'; paint();
       }
+      await applySt(L.st0);   // 防御で付いた分は、ラウンドの終わりに減る前に札を出す
       if (L.end && L.end.dmg > 0) { anim('bFlash', 'nyd-flashWK .2s step-end'); sc.left = Math.max(0, sc.left - L.end.dmg); pop(String(L.end.dmg), 300, 176, '#C77DFF', 16); paint(); await wait(700); }
       if (L.end && L.end.heal > 0) { pop('+' + L.end.heal, 98, 470, '#3DDC97', 14); await wait(600); }
+      await applySt(L.st);
     }
   };
 
@@ -597,6 +627,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     verRef.current = r.ver;
     setReplaying(true);
     await replay(r.log, mine);
+    await applySt(r.me.st);   // 古い Proxy（記録に st が無い）でもここで札を出す
     const sc = S.current;
     sc.hp = r.me.hp; sc.left = r.boss.left; sc.cs = {}; sc.pw = {}; sc.act = '';
     setV(r);
@@ -651,25 +682,31 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       </div>
     );
   };
-  const chips = (side: 'b' | 'm') => CHIP.filter((c) => c.side === side).map((c) => ({ ...c, val: chipVal(v.me.st[c.k as keyof typeof v.me.st]) })).filter((c) => c.val != null).map((c) => {
+  /** 札を出す・閉じる（ほかの場所を押すと舞台の onClick で閉じる）*/
+  const tog = (k: string) => (e: { stopPropagation: () => void }) => { e.stopPropagation(); setTip(tip === k ? null : k); };
+  const chips = (side: 'b' | 'm') => CHIP.filter((c) => c.side === side).map((c) => ({ ...c, val: chipVal(sc.st[c.k as keyof NyBossSt]) })).filter((c) => c.val != null).map((c) => {
     const key = 'st-' + c.k, name = c.k === 'kata' ? c.val! : c.name + (c.val ? ' ' + c.val : '');
     return (
-      <button key={c.k} type="button" onClick={() => setTip(tip === key ? null : key)} aria-label={`${name}（押すと効果）`} aria-expanded={tip === key} style={{ height: 44, margin: '-10px 0', padding: '0 3px', border: 0, background: 'transparent', color: 'inherit', display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
-        <span className="nyb-chip" style={{ ['--c' as string]: c.c }}>
+      <button key={c.k} type="button" data-st={key} onClick={tog(key)} aria-label={`${name}（押すと効果）`} aria-expanded={tip === key} style={{ height: 44, margin: '-10px 0', padding: '0 6px', border: 0, background: 'transparent', color: 'inherit', display: 'flex', alignItems: 'center', cursor: 'pointer', opacity: sc.hid[c.k] ? 0 : 1 }}>
+        <span className="nyb-chip" style={{ ['--c' as string]: c.c, animation: an('chip-' + c.k) }}>
           {c.icon ? <span className="nyd-icD" aria-hidden="true" style={{ backgroundImage: `url(${c.icon[0] === 'buff' ? B + 'buff.png' : A + 'debuff.png'})`, backgroundSize: `${c.icon[0] === 'buff' ? 144 : 192}px 24px`, backgroundPosition: `-${c.icon[1] * 24}px 0` }} /> : <span className="t">{c.name}</span>}
-          <span className="px" style={{ fontFamily: "'Press Start 2P', monospace", fontSize: 12, padding: '0 2px 0 3px' }}>{c.k === 'kata' ? c.val!.replace(/型/g, '') : c.val}</span>
+          <span className="px" style={{ fontFamily: "'Press Start 2P', monospace", fontSize: 16, lineHeight: 1, padding: '0 6px 0 3px' }}>{c.k === 'kata' ? c.val!.replace(/型/g, '') : c.val}</span>
         </span>
       </button>
     );
   });
-  const tipOf = (): { top: number; ink: string; name: string; eff: string } | null => {
+  const tipOf = (): NyTip | null => {
     if (!tip) return null;
-    if (tip === 'tel') return tel ? { top: 236, ink: '#FF5068', name: `${tel.name} ${tel.dmg}${strong ? '（強い）' : ''}`, eff: skillDesc(v.boss.k, tel.name) } : { top: 236, ink: '#FF5068', name: 'ボスの次の攻撃', eff: 'ふつうか強いかは見えない（オクテット・光周性などで見える）。' + (NY_BASIC['ボスの攻撃'] ?? '') };
+    // ボス・自分を押すとパッシブスキル（ボスは攻撃のほかのスキルと得意・苦手）
+    if (tip === 'pv-boss') return { top: 356, ink: '#FF5068', name: bo.name + ' のスキル', eff: '', list: (NY_BOSS_SKILL[bo.name] ?? []).filter((x) => !bo.atk.some((a) => a.name === x.name)) };
+    if (tip === 'pv-me') { const l = nyPassives(wear?.all ?? wear?.parts ?? []); return { top: 250, ink: '#00E5FF', name: 'あなたのパッシブスキル', eff: l.length ? '' : 'パッシブスキルはありません', list: l }; }
+    if (tip === 'tel') return tel ? { top: 214, ink: '#FF5068', name: `${tel.name} ${tel.dmg}${strong ? '（強い）' : ''}`, eff: skillDesc(v.boss.k, tel.name) } : { top: 214, ink: '#FF5068', name: 'ボスの次の攻撃', eff: 'ふつうか強いかは見えない（オクテット・光周性などで見える）。' + (NY_BASIC['ボスの攻撃'] ?? '') };
     const c = CHIP.find((x) => 'st-' + x.k === tip);
     if (!c) return null;
-    const val = chipVal(v.me.st[c.k as keyof typeof v.me.st]) ?? '';
-    return { top: c.side === 'b' ? 398 : 600, ink: c.c, name: c.k === 'kata' ? val : c.name + (val ? ' ' + val : ''), eff: c.k === 'kata' ? stateDesc(val.split('・')[0], val) : stateDesc(c.name, val) };
+    const val = chipVal(sc.st[c.k as keyof NyBossSt]) ?? '';
+    return { top: c.side === 'b' ? 398 : 572, ink: c.c, name: c.k === 'kata' ? val : c.name + (val ? ' ' + val : ''), eff: c.k === 'kata' ? stateDesc(val.split('・')[0], val) : stateDesc(c.name, val) };
   };
+  const wear = v.wear ?? init.wear;
   const T = tipOf();
   // 防御の枠があるラウンドはメガツナミを使えない（Proxy は体当たりにする）→ もう一方が防御なら出さない
   const otherGuard = need?.k === 'plan' && need.guard && picks.slice(0, nSlots).some((x, i) => i !== open - 1 && x === 'guard');
@@ -685,14 +722,14 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const canPlan = need?.k === 'plan' && !busy && !done && !over;
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#02050E', overflow: 'hidden' }}>
-      <div className="nyd-stage" style={{ transform: `translateX(-50%) scale(${scale})` }}>
+      <div ref={stageRef} className="nyd-stage" onClick={() => { if (tip) setTip(null); }} style={{ transform: `translateX(-50%) scale(${scale})` }}>
         <div style={{ position: 'absolute', inset: 0, animation: an('wAnim') }}>
           <img className="nyd-pix" src={A + 'bg.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 390, height: 798 }} />
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'rgba(4,8,22,.28)' }} />
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: 390, height: 150, background: 'linear-gradient(180deg,rgba(2,5,14,.9),rgba(2,5,14,0))', pointerEvents: 'none' }} />
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 640, width: 390, height: 204, background: 'linear-gradient(0deg,rgba(2,5,14,.92),rgba(2,5,14,0))', pointerEvents: 'none' }} />
-          {/* ボス（240 角・もにゅもにゅ）*/}
-          <div style={{ position: 'absolute', left: 136, top: 112, width: 240, height: 240, animation: an('bMove') }}>
+          {/* ボス（240 角・もにゅもにゅ）。押すとスキル */}
+          <div role="button" tabIndex={0} aria-label={`${bo.name}（押すとスキル）`} aria-expanded={tip === 'pv-boss'} onClick={tog('pv-boss')} onKeyDown={(e) => { if (e.key === 'Enter') tog('pv-boss')(e); }} style={{ position: 'absolute', left: 136, top: 112, width: 240, height: 240, cursor: 'pointer', animation: an('bMove') }}>
             <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', animation: an('bShake') }}>
               <div style={{ position: 'absolute', left: 0, top: 0, width: 720, height: 240, animation: rm.current ? 'none' : 'nyb-idle .9s step-end infinite' }}>
                 <img className="nyd-pix" src={`${B}b${v.boss.k}.png`} alt={bo.name} style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 720, height: 240, animation: an('bFlash') }} />
@@ -700,9 +737,9 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
             </div>
           </div>
           {/* 自分のバスピス */}
-          <div style={{ position: 'absolute', left: 8, top: 450, width: 228, height: 168, animation: an('pMove') }}>
+          <div role="button" tabIndex={0} aria-label="あなたのバスピス（押すとパッシブスキル）" aria-expanded={tip === 'pv-me'} onClick={tog('pv-me')} onKeyDown={(e) => { if (e.key === 'Enter') tog('pv-me')(e); }} style={{ position: 'absolute', left: 8, top: 450, width: 228, height: 168, cursor: 'pointer', animation: an('pMove') }}>
             <div style={{ position: 'absolute', inset: 0, transformOrigin: '114px 110px', animation: an('pSpin') }}>
-            <NyBas skills={(v.wear ?? init.wear)?.parts ?? []} five={!!(v.wear ?? init.wear)?.five} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} />
+            <NyBas skills={wear?.parts ?? []} five={!!wear?.five} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} />
             </div>
           </div>
           {[1, 2].slice(0, nSlots).map(slotEl)}
@@ -712,6 +749,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
             </div>
           ))}
           {sc.pops.map((p) => <span key={p.id} className="nyd-pop" style={{ left: p.x, top: p.y, color: p.c, fontSize: Math.round(p.size * 1.5) }}>{p.t}</span>)}
+          <NyStTags tags={sc.tags} />
           {sc.total && !rm.current && <div key={sc.total.id} className="nyb-total" style={{ animation: 'nyb-total 1.4s ease-out forwards' }}><span>TOTAL</span><b>{sc.total.n}</b></div>}
         </div>
 
@@ -722,30 +760,31 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           <span className="rj nyd-round" role="img" aria-label={`ラウンド ${round} / ${v.me.rmax || 8}`} style={{ position: 'static' }}>ROUND <span style={{ color: '#FFD86B' }}>{round}</span>/{v.me.rmax || 8}</span>
         </div>
         <div role="img" aria-label={`${bo.name}の残り ${sc.left} / ${v.boss.hp}`} style={{ position: 'absolute', left: 20, top: 58, width: 288, height: 6, borderRadius: 3, background: 'rgba(232,238,255,.16)', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', inset: 0, background: '#FF5068', transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.left / (v.boss.hp || 1)).toFixed(4)})`, transition: 'transform .2s steps(2,end)' }} />
+          <div style={{ position: 'absolute', inset: 0, background: '#FFF3C4', transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.left / (v.boss.hp || 1)).toFixed(4)})`, transition: 'transform .5s ease-out .35s' }} />
+          <div style={{ position: 'absolute', inset: 0, background: '#FF5068', transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.left / (v.boss.hp || 1)).toFixed(4)})`, transition: 'transform .15s steps(2,end)' }} />
         </div>
         <span className="rj" aria-hidden="true" style={{ position: 'absolute', right: 16, top: 48, fontSize: 22, fontWeight: 700, lineHeight: 1 }}>{sc.left}</span>
         {/* ボスの次の攻撃（予告）*/}
-        <button type="button" onClick={() => setTip(tip === 'tel' ? null : 'tel')} aria-expanded={tip === 'tel'} aria-label={`ボスの次の攻撃 ${tel ? tel.name + ' ' + tel.dmg : '見えない'}（押すと効果）`} style={{ position: 'absolute', left: 40, top: 150, width: 78, height: 96, padding: 0, border: 0, background: 'transparent', cursor: 'pointer', animation: an('telAnim') }}>
-          <span style={{ position: 'absolute', left: 0, top: 0, width: 78, height: 78, overflow: 'hidden' }}>
-            {tel ? <img className="nyd-pix" src={B + 'fxb_' + tel.fx + '.png'} alt="" style={{ position: 'absolute', left: -183, top: -6, maxWidth: 'none', width: 540, height: 90 }} />
-              : <span className="rj" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, fontWeight: 700, color: '#F0B4BE', background: '#1A0610' }}>?</span>}
-            <img className="nyd-pix" src={B + 'tel.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 78, height: 78 }} />
+        {/* 板 K03c: 枠 52（60・154）の中に 46 の八角の絵・数字は枠の左に 34px（押せる広さは 44 以上に広げる）*/}
+        <button type="button" onClick={tog('tel')} aria-expanded={tip === 'tel'} aria-label={`ボスの次の攻撃 ${tel ? tel.name + ' ' + tel.dmg : '見えない'}（押すと効果）`} style={{ position: 'absolute', left: 10, top: 150, width: 106, height: 60, padding: 0, border: 0, background: 'transparent', cursor: 'pointer' }}>
+          <span style={{ position: 'absolute', left: 50, top: 4, width: 52, height: 52, animation: an('telAnim') }}>
+            <span style={{ position: 'absolute', left: 3, top: 3, width: 46, height: 46, overflow: 'hidden', background: '#2A0A12', clipPath: 'polygon(28% 0,72% 0,100% 28%,100% 72%,72% 100%,28% 100%,0 72%,0 28%)' }}>
+              {tel ? <img className="nyd-pix" src={B + 'fxb_' + tel.fx + '.png'} alt="" style={{ position: 'absolute', left: -127, top: -6, maxWidth: 'none', width: 360, height: 60 }} />
+                : <span className="rj" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 700, color: '#F0B4BE' }}>?</span>}
+            </span>
+            <img className="nyd-pix" src={B + 'tel.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 52, height: 52 }} />
           </span>
-          <span className="rj" style={{ position: 'absolute', left: 0, top: 78, width: 78, textAlign: 'center', fontSize: 18, fontWeight: 700, lineHeight: '18px', color: strong ? '#FF5068' : '#F0B4BE' }}>{tel ? tel.dmg : '？'}</span>
+          {/* 20×2（ダイオウイカ）は 48 の幅に入らないので小さく（Claude の仮・板は 2 桁だけ）*/}
+          <span className="rj" style={{ position: 'absolute', left: 0, top: 12, width: 48, textAlign: 'right', fontSize: tel && tel.dmg.length > 2 ? 17 : 34, fontWeight: 700, lineHeight: tel && tel.dmg.length > 2 ? '34px' : 1, color: strong ? '#FF5068' : '#F0B4BE', textShadow: '0 0 12px rgba(255,80,104,.6)' }}>{tel ? tel.dmg : '？'}</span>
         </button>
-        <div style={{ position: 'absolute', left: 142, top: 364, width: 236, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '15px 3px' }}>{chips('b')}</div>
-        <div style={{ position: 'absolute', left: 12, top: 636, width: 162, display: 'flex', flexWrap: 'wrap', gap: '15px 3px' }}>{chips('m')}</div>
-        {T && (
-          <button type="button" onClick={() => setTip(null)} aria-live="polite" style={{ position: 'absolute', left: 20, top: T.top, maxWidth: 350, boxSizing: 'border-box', padding: '8px 12px', border: `1px solid ${T.ink}`, background: '#0A1328', color: '#E8EEFF', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4, cursor: 'pointer', zIndex: 3 }}>
-            <span style={{ fontSize: 13, lineHeight: 1.2, color: T.ink }}>{T.name}</span>
-            <span style={{ fontSize: 12, lineHeight: 1.5, color: '#C8D2F0' }}>{T.eff}</span>
-          </button>
-        )}
+        <div data-strow="b" style={{ position: 'absolute', left: 142, top: 364, width: 236, minHeight: 24, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '15px 3px' }}>{chips('b')}</div>
+        <div data-strow="m" style={{ position: 'absolute', left: 12, top: 636, width: 162, minHeight: 24, display: 'flex', flexWrap: 'wrap', gap: '15px 3px' }}>{chips('m')}</div>
+        {T && <NyTipCard tip={T} onClose={() => setTip(null)} />}
 
         {/* 下: 自分の HP・撤退・早送り・ENGAGE */}
         <span style={{ position: 'absolute', left: 20, top: 706, fontSize: 13, lineHeight: 1, letterSpacing: '.12em', color: '#C8D2F0' }}>あなた</span>
         <div aria-hidden="true" style={{ position: 'absolute', left: 20, top: 726, width: 150, height: 6, borderRadius: 3, background: 'rgba(232,238,255,.16)', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', inset: 0, background: '#FFF3C4', transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.hp / hpMax).toFixed(4)})`, transition: 'transform .5s ease-out .35s' }} />
           <div style={{ position: 'absolute', inset: 0, background: sc.hp > hpMax / 2 ? '#3DDC97' : sc.hp > hpMax / 5 ? '#FFD86B' : '#FF5068', transformOrigin: 'left', transform: `scaleX(${Math.max(0, sc.hp / hpMax).toFixed(4)})`, transition: 'transform .15s steps(2,end)' }} />
         </div>
         <span className="rj" role="img" aria-label={`自分の HP ${sc.hp} / ${hpMax}`} style={{ position: 'absolute', left: 20, top: 740, fontSize: 26, fontWeight: 700, lineHeight: 1 }}>{sc.hp}<span style={{ fontSize: 15, color: '#8A9AC8' }}>/{hpMax}</span></span>

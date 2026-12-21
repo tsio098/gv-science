@@ -245,7 +245,7 @@ export interface NyDuelList {
 }
 export type NyDuelEv =
   | { k: 'act'; mv: string; coins: number[]; res: boolean[]; hits: number; d: number }
-  | { k: 'skill'; mv: string; slot: number; guard: boolean; ok: boolean; dmg?: number; back?: number; hp: [number, number]; nulled?: string }
+  | { k: 'skill'; mv: string; slot: number; guard: boolean; ok: boolean; dmg?: number; back?: number; hp: [number, number]; nulled?: string; /** [この番の子が相手に付けた毒, 相手がこの番の子に付けた毒]（この行動のあと）*/ psn?: [number, number] }
   | { k: 'counter2'; dmg: number; hp: [number, number] }
   | { k: 'skipped' }
   | { k: string; [x: string]: unknown };
@@ -290,7 +290,7 @@ export interface NyDuelView {
   wear?: { me: NyLook; foe: NyLook };
 }
 /** バスピスの見た目: 絵に出る枠のパーツ（アイテム枠は来ない）・five = シリーズ 5 つそろえ（姿のエフェクト）*/
-export interface NyLook { parts: string[]; five: boolean }
+export interface NyLook { parts: string[]; five: boolean; /** 自分だけ: 着けているパーツ全部（アイテム枠も）*/ all?: string[] }
 export interface NyDuelNews { id: string; day: number; /** 終えた時刻 */ at: number; name: string; slot: number; res: 0 | 1; took: number[]; info: NyDuelInfo | null }
 export const nyDuelList = () => nyGet<NyDuelList>('duel');
 /** 期限を端末の時刻に直す（受け取った時刻＋残り）*/
@@ -350,8 +350,8 @@ export type NyBossEv =
   | { k: 'wake'; n: number }
   | { k: string; [x: string]: unknown };
 export type NyBossLog =
-  | { k: 'act'; mv: string; ev: NyBossEv[]; hp: number }
-  | { k: 'boss'; ev: NyBossEv[]; strong: boolean; taken: number; end: { dmg: number; heal: number } | null };
+  | { k: 'act'; mv: string; ev: NyBossEv[]; hp: number; st?: NyBossSt }
+  | { k: 'boss'; ev: NyBossEv[]; strong: boolean; taken: number; end: { dmg: number; heal: number } | null; /** st0 = ラウンドの終わりの前・st = 終わりのあと */ st0?: NyBossSt; st?: NyBossSt };
 export type NyBossSt = Record<'poison' | 'yoshin' | 'narabi' | 'kyomei' | 'jika' | 'kata' | 'kasei' | 'ne' | 'koh' | 'du' | 'frag' | 'seal' | 'suki', unknown>;
 export interface NyBossMark { qid: string; k: 'atk' | 'def'; ok: boolean; again?: boolean }
 export interface NyBossView {

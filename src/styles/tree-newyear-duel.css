@@ -32,3 +32,11 @@
 .nyd-btn { position: absolute; top: 786px; height: 44px; padding: 0 14px; border: 1px solid rgba(232, 238, 255, .35); border-radius: 22px; font-size: 13px; cursor: pointer; }
 .nyd-row { flex: none; position: relative; height: 52px; box-sizing: border-box; padding: 0 12px 0 16px; margin: 0; display: flex; align-items: center; gap: 10px; color: #E8EEFF; text-align: left; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .nyd-stage * { animation: none !important; transition: none !important; } }
+/* 状態が付いた瞬間の札（試作 14c の .tag）と、チップの跳ね（bump）*/
+.nyst-tag { position: absolute; z-index: 5; display: flex; align-items: center; height: 42px; background: #0A1328; color: #F4F7FF; font-size: 32px; line-height: 1; white-space: nowrap; pointer-events: none; transform: translate(-50%, -50%); transition: transform .24s steps(4, end); box-shadow: 0 -3px 0 0 var(--c), 0 3px 0 0 var(--c), -3px 0 0 0 var(--c), 3px 0 0 0 var(--c), 0 -6px 0 0 #02050E, 0 6px 0 0 #02050E, -6px 0 0 0 #02050E, 6px 0 0 0 #02050E, -3px -3px 0 0 #02050E, 3px -3px 0 0 #02050E, -3px 3px 0 0 #02050E, 3px 3px 0 0 #02050E, 0 12px 0 0 rgba(2, 5, 14, .55); }
+.nyst-tag b { align-self: stretch; display: grid; place-items: center; width: 42px; background: var(--c); color: #02050E; font-size: 24px; font-weight: 400; }
+.nyst-tag span { padding: 0 12px; }
+.nyst-tag i { font: normal 24px/1 'Press Start 2P', monospace; color: var(--c); padding-right: 12px; }
+@keyframes nyst-tagDown { 0% { transform: translate(-50%, calc(-50% - 48px)) scale(1.5); } 45% { transform: translate(-50%, -50%) scale(1); } 60% { transform: translate(-50%, calc(-50% + 6px)) scale(1.1, .85); } 75%, 100% { transform: translate(-50%, -50%) scale(1); } }
+@keyframes nyst-tagUp { 0% { transform: translate(-50%, calc(-50% + 48px)) scale(.6); } 45% { transform: translate(-50%, calc(-50% - 9px)) scale(1.1); } 60%, 100% { transform: translate(-50%, -50%) scale(1); } }
+@keyframes nyst-bump { 0% { transform: scale(1.6); } 50% { transform: scale(.85); } 100% { transform: scale(1); } }
