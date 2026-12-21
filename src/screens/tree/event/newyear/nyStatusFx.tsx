@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { NY_BONUS, NY_PART } from './nyPartText';
 import { NY_DUEL_TOKKO } from './nyDuelText';
 
-export interface NyStTag { id: number; up: boolean; name: string; add: string; c: string; x: number; y: number; to: [number, number] | null }
+export interface NyStTag { id: number; up: boolean; name: string; add: string; c: string; x: number; y: number; to: [number, number] | null; /** その場の知らせ（試作の note）: 小さめ・チップへ飛ばず 1 秒で消える */ note?: boolean; out?: boolean }
 
 /** 札を出す。target = チップの data-st（無ければ row = チップの列の data-strow）。land = チップへ着いたとき */
 export function nyStatusTag(o: {
@@ -30,11 +30,16 @@ export function nyStatusTag(o: {
     o.later(250, () => { o.set(o.get().filter((t) => t.id !== tag.id)); o.land(); });
   });
 }
+/** その場の知らせ（試作 14c の note()）: ボスの上 / 自分の上に出て 1 秒で消える。例 ▼ スキップ・▼ 強い攻撃。basd = 自分の側に ▼ */
+export function nyNote(o: { get: () => NyStTag[]; set: (l: NyStTag[]) => void; later: (ms: number, f: () => void) => void; id: number; side: 'boss' | 'bas' | 'basd'; text: string; c: string }) {
+  o.set([...o.get(), { id: o.id, up: o.side === 'bas', name: o.text, add: '', c: o.c, x: 195, y: o.side === 'boss' ? 214 : 440, to: null, note: true }]);
+  o.later(1000, () => { o.set(o.get().map((t) => (t.id === o.id ? { ...t, out: true } : t))); o.later(260, () => o.set(o.get().filter((t) => t.id !== o.id))); });
+}
 export function NyStTags({ tags }: { tags: NyStTag[] }) {
   return (
     <>
       {tags.map((t) => (
-        <div key={t.id} aria-hidden="true" className="nyst-tag" style={{ left: t.x, top: t.y, ['--c' as string]: t.c, ...(t.to ? { animation: 'none', transform: `translate(calc(-50% + ${t.to[0]}px), calc(-50% + ${t.to[1]}px)) scale(.45)` } : { animation: `${t.up ? 'nyst-tagUp' : 'nyst-tagDown'} .42s steps(3,end) forwards` }) }}>
+        <div key={t.id} aria-hidden="true" className={t.note ? 'nyst-tag nyst-note' : 'nyst-tag'} style={{ left: t.x, top: t.y, ['--c' as string]: t.c, ...(t.out ? { animation: 'nyst-fade .24s steps(3,end) forwards' } : t.to ? { animation: 'none', transform: `translate(calc(-50% + ${t.to[0]}px), calc(-50% + ${t.to[1]}px)) scale(.45)` } : { animation: `${t.up ? 'nyst-tagUp' : 'nyst-tagDown'} .42s steps(3,end) forwards` }) }}>
           <b>{t.up ? '▲' : '▼'}</b><span>{t.name}</span>{t.add && <i>{t.add}</i>}
         </div>
       ))}

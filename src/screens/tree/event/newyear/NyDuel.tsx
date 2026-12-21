@@ -14,7 +14,7 @@ import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
 import { NY_PART } from './nyPartText';
 import { NY_DUEL, NY_DUEL_SCALE, NY_DUEL_STATE } from './nyDuelText';
 import { CHIP, chipVal, TimerChip } from './NyBoss';
-import { NyStTags, NyTipCard, nyPassives, nyStatusTag, nyTraitAdds, nyTraitName, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
+import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitName, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
 import { nyCoinSfx } from './nySfx';
 import { NY_BATTLE_SFX, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
@@ -513,7 +513,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         return 'en' + (i + 1);
       };
       for (const e of tn.ev) {
-        if (e.k === 'skipped') { pop('動けない', tx - 60, ty - 30, '#8A9AC8', 12); nyBattleSfx('skip'); await wait(700); continue; }
+        if (e.k === 'skipped') { if (!rm.current) nyNote({ get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later, id: ++pid.current, side: side === 'me' ? 'basd' : 'boss', text: 'スキップ', c: '#7DF9FF' }); nyBattleSfx('skip'); await wait(900); continue; }   // 試作の note（▼ スキップ）
         if (e.k === 'act') {
           const a = e as Extract<NyDuelEv, { k: 'act' }>;
           const id = sid[si] ?? (sid[si] = atkSlot(si));
@@ -695,7 +695,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     })),
     ...Object.fromEntries((['en', 'me'] as const).flatMap((sd) => EX.map((c) => {
       const val = chipVal(exVal(sc.st, c, sd));
-      return [`x-${c.k}-${sd}`, { top: sd === 'en' ? 338 : 572, ink: c.c, name: c.name + (val ? ' ' + val : ''), eff: NY_DUEL_STATE[c.name] ?? (c.src?.startsWith('part:') ? NY_DUEL[c.src.slice(5)] : '') ?? '' }];
+      return [`x-${c.k}-${sd}`, { top: sd === 'en' ? 338 : 572, ink: c.c, name: c.name + (val ? ' ' + val : ''), eff: NY_DUEL_STATE[c.dk ?? c.name] ?? (c.src?.startsWith('part:') ? NY_DUEL[c.src.slice(5)] : '') ?? '' }];
     }))),
     top: { top: 92, ink: '#FF5068', name: 'トップ −10%', eff: 'いま 1 位のチームの子は、表面確率が 10% 下がる' },
     tide: { top: 120, ink: '#00E5FF', name: '潮', eff: '9 ラウンド目から、防御のコインの表が毎ラウンド 5% ずつ下がる（両方）。甲は増えない' },

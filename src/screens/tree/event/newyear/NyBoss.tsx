@@ -17,7 +17,7 @@ import { NY_ASSET, hm, teamColor } from './nyTeams';
 import { nyCoinSfx } from './nySfx';
 import { NY_BATTLE_SFX, NY_BOSS_ATK_SFX, NY_T, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
 import { SEAC, TINC, chromeOf } from './NyPlay';
-import { NyStTags, NyTipCard, nyPassives, nyStatusTag, nyTraitAdds, nyTraitName, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
+import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitName, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
@@ -55,7 +55,7 @@ const mvEff = (mv: string) => (mv === 'tackle' ? NY_BASIC['体当たり'] : mv =
 
 /* ── 状態のチップ（ボスの側・自分の側）。icon = [絵, 何番目] ── */
 /** side b = ボス（相手）の側に出す・m = 自分の側。flip = 向きが逆（ボスの強化・自分が受けた弱体）。src = 説明の元（part: パーツのスキル・boss: ボスのスキル）*/
-export const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?: [string, number]; flip?: boolean; src?: string }[] = [
+export const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?: [string, number]; flip?: boolean; src?: string; /** 説明文の鍵（名前と違うとき）*/ dk?: string }[] = [
   { k: 'poison', side: 'b', name: '毒', c: '#C77DFF', icon: ['debuff', 1] }, { k: 'yoshin', side: 'b', name: '余震', c: '#E6B65C', icon: ['debuff', 2] },
   { k: 'kasei', side: 'b', name: '火勢', c: '#FF7A5C', icon: ['debuff', 3] }, { k: 'ne', side: 'b', name: '根', c: '#3DDC97', icon: ['debuff', 4] },
   { k: 'du', side: 'b', name: '脆弱', c: '#FF5068', icon: ['debuff', 5] }, { k: 'frag', side: 'b', name: '腐蝕', c: '#FF5068' },
@@ -64,7 +64,7 @@ export const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?:
   { k: 'kata', side: 'm', name: '型', c: '#3DDC97', icon: ['buff', 2] }, { k: 'koh', side: 'm', name: '甲', c: '#C9D6EA', icon: ['buff', 3] },
   { k: 'narabi', side: 'm', name: '並び', c: '#FFD86B' },
   // 12-21 先生「全てのバフ・デバフをチップに」（絵は無いので字だけ）
-  { k: 'mahi', side: 'b', name: '麻痺', c: '#FFD86B' }, { k: 'skip', side: 'b', name: 'とばす', c: '#8FA3FF' }, { k: 'nostrong', side: 'b', name: '牽制', c: '#8FA3FF' }, { k: 'cap', side: 'm', name: '牽制', c: '#8FA3FF', flip: true },
+  { k: 'mahi', side: 'b', name: '麻痺', c: '#FFD86B' }, { k: 'skip', side: 'b', name: 'スキップ', c: '#7DF9FF', dk: 'とばす' }, { k: 'nostrong', side: 'b', name: '牽制', c: '#8FA3FF' }, { k: 'cap', side: 'm', name: '牽制', c: '#8FA3FF', flip: true },
   { k: 'grav', side: 'm', name: '重力', c: '#FFD86B' }, { k: 'np', side: 'm', name: '次の威力', c: '#00E5FF' }, { k: 'nm', side: 'm', name: '倍化', c: '#00E5FF' },
   { k: 'pend', side: 'm', name: '追加コイン', c: '#00E5FF' }, { k: 'pf', side: 'm', name: '1 枚目強化', c: '#00E5FF' },
   { k: 'kamae', side: 'm', name: '構え', c: '#C9D6EA', src: 'part:反作用' }, { k: 'anchor', side: 'm', name: 'アンカー', c: '#C9D6EA', src: 'part:アンカー' },
@@ -77,7 +77,7 @@ export const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?:
 export const chipVal = (v: unknown): string | null => (typeof v === 'number' ? (v > 0 ? String(Math.round(v * 10) / 10) : null) : v === true ? '' : Array.isArray(v) ? (v.length ? v.map((x) => x + '型').join('・') : null) : null);
 const stateDesc = (name: string, val: string) => NY_STATE[name] ?? NY_STATE[val.split('・')[0]] ?? NY_STATE['形質'] ?? '';
 /** チップの説明: 状態の説明があればそれ・無ければ元のパーツのスキル・ボスのスキルの説明 */
-const chipDesc = (c: (typeof CHIP)[number], val: string, bossK: number) => NY_STATE[c.name] ?? (c.src?.startsWith('part:') ? NY_PART[c.src.slice(5)]?.desc : c.src?.startsWith('boss:') ? skillDesc(bossK, c.src.slice(5)) : null) ?? stateDesc(c.name, val);
+const chipDesc = (c: (typeof CHIP)[number], val: string, bossK: number) => NY_STATE[c.dk ?? c.name] ?? (c.src?.startsWith('part:') ? NY_PART[c.src.slice(5)]?.desc : c.src?.startsWith('boss:') ? skillDesc(bossK, c.src.slice(5)) : null) ?? stateDesc(c.name, val);
 
 /* ───────── M05 入口 ───────── */
 export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack: () => void; onStarted: (v: NyBossView) => void }) {
@@ -685,6 +685,11 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       }
       // ボスの攻撃 → 防御 → ラウンドの終わり
       const atk = bossOf(k).atk[L.strong ? 1 : 0];
+      // その場の知らせ（試作の note）: スキップでボスの攻撃が来なかった・強い攻撃
+      const hasDef = L.ev.some((e) => e.k === 'def');
+      const note = (text: string, c: string) => { if (!rm.current) nyNote({ get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later, id: ++pid.current, side: 'boss', text, c }); };
+      if (!hasDef && sc.st.skip === true) { note('スキップ', '#7DF9FF'); nyBattleSfx('skip'); await wait(900); }
+      else if (hasDef && L.strong) note('強い攻撃', '#FF5068');
       anim('telAnim', 'nyb-blink .52s steps(4,end)');
       await wait(560);
       for (const e of L.ev) {

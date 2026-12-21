@@ -37,6 +37,11 @@
 .nyst-tag b { align-self: stretch; display: grid; place-items: center; width: 42px; background: var(--c); color: #02050E; font-size: 24px; font-weight: 400; }
 .nyst-tag span { padding: 0 12px; }
 .nyst-tag i { font: normal 24px/1 'Press Start 2P', monospace; color: var(--c); padding-right: 12px; }
+/* その場の知らせ（試作 14c の .tag.note）*/
+.nyst-tag.nyst-note { height: 36px; font-size: 24px; }
+.nyst-note b { width: 36px; font-size: 18px; }
+.nyst-note span { padding: 0 9px; }
+@keyframes nyst-fade { from { opacity: 1; } to { opacity: 0; } }
 @keyframes nyst-tagDown { 0% { transform: translate(-50%, calc(-50% - 48px)) scale(1.5); } 45% { transform: translate(-50%, -50%) scale(1); } 60% { transform: translate(-50%, calc(-50% + 6px)) scale(1.1, .85); } 75%, 100% { transform: translate(-50%, -50%) scale(1); } }
 @keyframes nyst-tagUp { 0% { transform: translate(-50%, calc(-50% + 48px)) scale(.6); } 45% { transform: translate(-50%, calc(-50% - 9px)) scale(1.1); } 60%, 100% { transform: translate(-50%, -50%) scale(1); } }
 @keyframes nyst-bump { 0% { transform: scale(1.6); } 50% { transform: scale(.85); } 100% { transform: scale(1); } }
