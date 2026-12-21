@@ -1,7 +1,7 @@
 /**
  * お正月のパーツの付け替え（束 G・ボード M07）。盤面の「パーツ」から開く。1 か所 1 つ（着けると同じ枠の前のパーツは外れる）
  * パーツの見た目（ボスの入口 M05 と同じ行）も ここの PartRow / seriesCount を使う
- * Claude の仮: 着たパーツをバスピスの絵に重ねる層（M07 の上の絵）はまだ（パーツの着せ絵が全部そろってから）。いまはバスピスだけ
+ * 上の絵 = バスピス（duel/bas_sheet.png）に着けたパーツの層（nyWear.ts）を リング → 目・体 → 頭 → 持ち物 の順に重ねる（置き場所ページ f9.js の TORD）
  */
 import { useEffect, useState } from 'react';
 import { TreeApiError } from '../../../../lib/treeApi';
@@ -10,10 +10,12 @@ import { nyParts, nyWearPart } from './nyApi';
 import { NY_BONUS, NY_PART } from './nyPartText';
 import { NY_DUEL_TOKKO } from './nyDuelText';
 import { NY_ASSET } from './nyTeams';
+import { NY_WEAR } from './nyWear';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
 
 export const NY_SLOTS: NySlot[] = ['頭', '目体', '持', '環', '隠'];
+const WEAR_ORDER: NySlot[] = ['環', '目体', '頭', '持'];
 export const SLOT_JA: Record<NySlot, string> = { 頭: '頭', 目体: '目', 持: '持ち物', 環: 'リング', 隠: 'アイテム' };
 const RING = 'M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v3H6zM1 5h1v1H1zM5 5h1v1H5zM2 6h3v1H2z';
 const BAG = 'M2 0h3v1H2zM3 1h1v1H3zM1 2h5v1H1zM0 3h7v3H0zM1 6h5v1H1z';
@@ -136,6 +138,10 @@ export function NyPartsScreen({ onBack }: { onBack: () => void }) {
               <div style={{ width: 228, height: 168, overflow: 'hidden', position: 'relative', transform: 'scale(.8)' }}>
                 <div style={{ position: 'absolute', left: 0, top: 0, width: 2052, height: 168, animation: 'nyd-mochi 1.8s step-end infinite' }}>
                   <img className="nyd-pix" src={NY_ASSET + 'duel/bas_sheet.png'} alt="あなたのバスピス" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 2052, height: 168 }} />
+                  {WEAR_ORDER.map((s) => {
+                    const k = NY_WEAR[worn.find((x) => x.slot === s)?.skill ?? ''];
+                    return k && <img key={k} className="nyd-pix" src={NY_ASSET + 'parts/wear/' + k + '.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 2052, height: 168 }} />;
+                  })}
                 </div>
               </div>
             </div>
