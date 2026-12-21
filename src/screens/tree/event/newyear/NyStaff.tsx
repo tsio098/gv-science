@@ -139,6 +139,13 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
     }
     await advance(done);
   };
+  // 試す準備（12-21 先生）: 開戦中の日付でなければ 12/29（ボス 7 体）にしてから。ボスの包囲・一騎打ちの相手・模擬戦の仲間・パーツ全部・回数を戻す
+  const tryout = async () => {
+    if (busy) return;
+    const t = evnow ? Date.parse(evnow) : Date.now();
+    if (!(t >= Date.parse('2026-12-25T00:00:00+09:00') && t < Date.parse('2027-01-05T05:00:00+09:00'))) { setSeasonEventNow('2026-12-29T10:00:00+09:00'); await advance(); }
+    await run({ op: 'tryout' }, '試す準備ができました。盤面から一騎打ち・模擬戦・ボス戦・パーツを試せます');
+  };
   const sum = (v: NyTeamView | null) =>
     v ? `${PHASE_JA[v.phase] ?? v.phase} · ${v.teams.length} チーム · ${v.teams.reduce((a, t) => a + t.count, 0)} 人 · おまかせの候補 ${v.pool} 人` : '—';
   return (
@@ -169,6 +176,10 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
             <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => void run({ op: 'reset' }, '練習の盤面を消しました')}>練習の盤面を消す</button>
             <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => onGo('teams')}>練習のチームの確認</button>
           </div>
+          <div className="ny-staffbar">
+            <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => void tryout()}>試す準備（ボス戦・一騎打ち・模擬戦・パーツ）</button>
+          </div>
+          <span style={{ fontSize: 11, color: '#8A9AC8' }}>先生がチームに入っていると使える。押すたびに一騎打ち・模擬戦の回数が戻る</span>
           {msg && <span style={{ fontSize: 11, color: '#9FF4FF' }}>{msg}</span>}
         </div>
         <div className="ny-card">

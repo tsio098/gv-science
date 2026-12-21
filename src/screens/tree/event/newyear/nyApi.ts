@@ -58,6 +58,7 @@ export const nyAddMembers = (members: string[]) => nyPost<{ ok: true; added: num
 export const nyJoin = () => nyPost<{ ok: true; slot?: number; wait?: boolean; how?: string }>('team/join');
 export const nyDraftPick = (buff: NyBuff) => nyPost<{ ok: true; buff: NyBuff }>('draft/pick', { buff });
 export type NyStaffOp =
+  | { op: 'tryout' }
   | { op: 'check'; slot: number; name?: string }
   | { op: 'lv'; slot: number; lv: number }
   | { op: 'order'; slots: number[] }
