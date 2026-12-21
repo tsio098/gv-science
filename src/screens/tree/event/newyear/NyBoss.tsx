@@ -672,7 +672,12 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
               t = 80;
             }
             if (mf.after) nyBattleSfx(mf.after, t + 20);
-            if (hits.length > 1) { await wait(380); sc.total = { id: ++pid.current, n: D }; paint(); later(150, () => { if (!quake(D)) anim('wAnim', 'nyb-wshakeBig .4s steps(4,end)'); }); await wait(1100); sc.total = null; }
+            if (hits.length > 1) {
+              await wait(380);
+              // 合計は板 K03c の total(): 早送り中は出さない・1.6 秒で消す（待ちは 1.1 秒＝次の動きに重なって消える）
+              if (!fastRef.current) { const tid = ++pid.current; sc.total = { id: tid, n: D }; paint(); later(1600, () => { if (S.current.total?.id === tid) { S.current.total = null; paint(); } }); }
+              later(150, () => { if (!quake(D)) anim('wAnim', 'nyb-wshakeBig .4s steps(4,end)'); }); await wait(1100);
+            }
             else await wait(760);
             sc.an.pPose = sc.an.pMove = sc.an.pSpin = sc.an.pFlash = 'none';
           }
@@ -879,7 +884,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           ))}
           {sc.pops.map((p) => <span key={p.id} className="nyd-pop" style={{ left: p.x, top: p.y, color: p.c, fontSize: Math.round(p.size * 1.5) }}>{p.t}</span>)}
           <NyStTags tags={sc.tags} />
-          {sc.total && !rm.current && <div key={sc.total.id} className="nyb-total" style={{ animation: 'nyb-total 1.4s ease-out forwards' }}><span>TOTAL</span><b>{sc.total.n}</b></div>}
+          {sc.total && !rm.current && <div key={sc.total.id} className="nyb-total" style={{ animation: 'nyb-total 1.5s ease-out forwards' }}><span>TOTAL</span><b>{sc.total.n}</b></div>}
         </div>
 
         {/* 上: 名前・ゲージ・ROUND・時間 */}
