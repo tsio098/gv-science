@@ -10,7 +10,7 @@ import { TreeApiError, choiceText, treeImage } from '../../../../lib/treeApi';
 import type { AbyssPart, PlayQuestion } from '../../../../lib/treeApi';
 import { AbyssAnswer, AbyssKeypad, emptyRaw, toValue, type RawVal } from '../../AbyssAnswer';
 import type { NyBossAnswer, NyBossInfo, NyBossLog, NyBossMove, NyBossNeed, NyBossQ, NyBossView, NyPart } from './nyApi';
-import { nyBossAway, nyBossGet, nyBossInfo, nyBossStart, nyBossStep, nyParts } from './nyApi';
+import { nyAt, nyBossAway, nyBossGet, nyBossInfo, nyBossStart, nyBossStep, nyParts } from './nyApi';
 import { NY_BASIC, NY_BOSS_SKILL, NY_PART, NY_STATE } from './nyPartText';
 import { NY_SLOTS, PartRow, SeriesBox } from './NyPartsScreen';
 import { NY_ASSET, hm } from './nyTeams';
@@ -42,7 +42,7 @@ const WHY: Record<string, string> = {
 const whyOf = (e: unknown) => (e instanceof TreeApiError ? WHY[e.code.toLowerCase()] : null) ?? '読み込めませんでした';
 const END_JA: Record<string, string> = { kill: '撃破', down: '倒れた', tide: '潮が引いた', retreat: '撤退', left: '離れた', closed: '時間切れ', lost: '中断' };
 /** 古い画面からの手は 409 で、本文がいまの状態（ver・need）*/
-const staleView = (e: unknown): NyBossView | null => (e instanceof TreeApiError && e.status === 409 && e.detail && (e.detail as { why?: string }).why === 'stale' && typeof (e.detail as { id?: unknown }).id === 'string' ? (e.detail as unknown as NyBossView) : null);
+const staleView = (e: unknown): NyBossView | null => (e instanceof TreeApiError && e.status === 409 && e.detail && (e.detail as { why?: string }).why === 'stale' && typeof (e.detail as { id?: unknown }).id === 'string' ? nyAt(e.detail as unknown as NyBossView) : null);
 
 /* ── わざの絵と名前 ── */
 const MV_NAME: Record<string, string> = { tackle: '体当たり', guard: '防御' };
@@ -331,7 +331,7 @@ interface Pop { id: number; t: string; x: number; y: number; c: string; size: nu
 interface Scene { hp: number; left: number; cs: Record<string, Coin[]>; pw: Record<string, number>; act: string; fxs: Fx[]; pops: Pop[]; an: Record<string, string>; total: { id: number; n: number } | null; banner: string | null }
 
 /** 選ぶ 60 秒の締め切り: いまから 60 秒と、Proxy の手の期限 until の 15 秒前の早い方（一騎打ちの dueOf と同じ）*/
-const dueOf = (v: NyBossView) => Math.min(Date.now() + 60_000, v.until ? v.until - 15_000 : Infinity);
+const dueOf = (v: NyBossView) => Math.min(Date.now() + 60_000, v.untilAt ? v.untilAt - 15_000 : Infinity);
 
 export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyBossView) => void }) {
   const [v, setV] = useState<NyBossView>(init);
@@ -581,6 +581,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   /** 手を送る → 記録を動かす。古い画面（409）は本文の状態に合わせる */
   const step = async (o: Parameters<typeof nyBossStep>[2], mine: string[]) => {
     if (busy || done) return;
+    if ((o.op === 'plan' || o.op === 'pick') && Date.now() >= due) { setOver(true); setOpen(0); return; }   // タイマーの次の刻みより先に押されても締め切りを過ぎたら送らない（一騎打ちと同じ）
     setBusy(true); setErr(null); setOpen(0); setTip(null);
     let r: NyBossView;
     try { r = await nyBossStep(v.id, verRef.current, o); }

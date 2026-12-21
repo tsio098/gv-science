@@ -264,6 +264,9 @@ export interface NyDuelView {
   /** 1 ラウンドの選ぶ時間（秒）*/
   limitSec: number;
   until?: number | null;
+  /** 手の期限まで（ms・Proxy の時刻で）。untilAt = 受け取った端末の時刻＋これ（端末の時計のずれに左右されない・12-21 Codex）*/
+  untilIn?: number | null;
+  untilAt?: number | null;
   kind: 'duel' | 'spar';
   pa: number;
   pb: number;
@@ -290,12 +293,14 @@ export interface NyDuelView {
 export interface NyLook { parts: string[]; five: boolean }
 export interface NyDuelNews { id: string; day: number; /** 終えた時刻 */ at: number; name: string; slot: number; res: 0 | 1; took: number[]; info: NyDuelInfo | null }
 export const nyDuelList = () => nyGet<NyDuelList>('duel');
-export const nyDuelGet = (id: string) => nyGet<NyDuelView>(`duel?id=${encodeURIComponent(id)}`);
+/** 期限を端末の時刻に直す（受け取った時刻＋残り）*/
+export const nyAt = <T extends { untilIn?: number | null }>(r: T): T & { untilAt: number | null } => ({ ...r, untilAt: typeof r.untilIn === 'number' ? Date.now() + r.untilIn : null });
+export const nyDuelGet = (id: string) => nyGet<NyDuelView>(`duel?id=${encodeURIComponent(id)}`).then(nyAt);
 /** cell = 選んだときの相手のマス（一騎打ち・動いていれば MOVED）*/
-export const nyDuelStart = (h: string, kind: 'duel' | 'spar', cell: number | null = null) => nyPost<NyDuelView>('duel/start', cell == null ? { h, kind } : { h, kind, cell });
-export const nyDuelStep = (id: string, slots: (string | null)[], giveup = false, ver?: number) => nyPost<NyDuelView>('duel/step', giveup ? { id, giveup: true } : { id, slots, ver });
+export const nyDuelStart = (h: string, kind: 'duel' | 'spar', cell: number | null = null) => nyPost<NyDuelView>('duel/start', cell == null ? { h, kind } : { h, kind, cell }).then(nyAt);
+export const nyDuelStep = (id: string, slots: (string | null)[], giveup = false, ver?: number) => nyPost<NyDuelView>('duel/step', giveup ? { id, giveup: true } : { id, slots, ver }).then(nyAt);
 /** 選ぶ 60 秒が切れた → Proxy がすぐ時間切れの負けにする（板 I04: すぐ TIME OVER → 結果・12-21）*/
-export const nyDuelTimeout = (id: string, ver: number) => nyPost<NyDuelView>('duel/step', { id, timeout: true, ver });
+export const nyDuelTimeout = (id: string, ver: number) => nyPost<NyDuelView>('duel/step', { id, timeout: true, ver }).then(nyAt);
 export const nyDuelNews = () => nyGet<{ ok: true; news: NyDuelNews[] }>('duel/news');
 export const nyDuelSeen = (ids: string[]) => nyPost<{ ok: true }>('duel/seen', { ids });
 
@@ -363,8 +368,10 @@ export interface NyBossView {
   done: boolean;
   why: string | null;
   wakeIn: number;
-  /** 手の期限（ms・終わったら null）。画面の 60 秒は until − 15 秒で切る */
+  /** 手の期限（ms・終わったら null）。画面の 60 秒は untilAt − 15 秒で切る（untilIn・untilAt は一騎打ちと同じ）*/
   until?: number | null;
+  untilIn?: number | null;
+  untilAt?: number | null;
   /** 始めたときのビルド（バスピスに着せるパーツ・12-21）*/
   wear?: NyLook;
   /** 先生の練習の盤面: 問題を出さない（Proxy が 1 問 80% で正解にする）*/
@@ -373,8 +380,8 @@ export interface NyBossView {
 }
 export type NyBossAnswer = { qid: string; value: unknown; timeMs: number };
 export const nyBossInfo = (cell: number) => nyGet<NyBossInfo>(`boss/info?cell=${cell}`);
-export const nyBossGet = (id: string) => nyGet<NyBossView>(`boss?id=${encodeURIComponent(id)}`);
-export const nyBossStart = (cell: number) => nyPost<NyBossView>('boss/start', { cell });
+export const nyBossGet = (id: string) => nyGet<NyBossView>(`boss?id=${encodeURIComponent(id)}`).then(nyAt);
+export const nyBossStart = (cell: number) => nyPost<NyBossView>('boss/start', { cell }).then(nyAt);
 export type NyBossOp =
   | { op: 'plan'; slots: string[] }
   | { op: 'pick'; mv: string }
@@ -382,8 +389,8 @@ export type NyBossOp =
   | { op: 'retreat' }
   /** 枠・3 回目を選ぶ 60 秒が切れた（Proxy はすぐ「離れた」で終える・12-21）*/
   | { op: 'timeout' };
-export const nyBossStep = (id: string, ver: number, o: NyBossOp) => nyPost<NyBossView>('boss/step', { id, ver, ...o });
-export const nyBossAway = (id: string, op: 'leave' | 'back', seq: number) => nyPost<NyBossView>('boss/step', { id, op, seq });
+export const nyBossStep = (id: string, ver: number, o: NyBossOp) => nyPost<NyBossView>('boss/step', { id, ver, ...o }).then(nyAt);
+export const nyBossAway = (id: string, op: 'leave' | 'back', seq: number) => nyPost<NyBossView>('boss/step', { id, op, seq }).then(nyAt);
 
 /* ── 航海記（束 H・Proxy src/newyear_story.js）── */
 export type NyRoute = '紅' | '白' | '金';

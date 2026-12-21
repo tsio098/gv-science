@@ -314,7 +314,7 @@ interface Scene {
 
 /** 選ぶ時間の締め切り（端末の時計）: 受け取ってから limitSec 秒、ただし Proxy の期限（until＝60 秒＋演出と通信の 15 秒）の 15 秒前まで。
  *  開き直したときも Proxy の期限で縮む。Claude の仮: 端末の時計が進んでいると短めに出る（遅れていても受け取りから 60 秒より長くはならない） */
-const dueOf = (v: NyDuelView) => Math.min(Date.now() + (v.limitSec || 60) * 1000, v.until ? v.until - 15_000 : Infinity);
+const dueOf = (v: NyDuelView) => Math.min(Date.now() + (v.limitSec || 60) * 1000, v.untilAt ? v.untilAt - 15_000 : Infinity);
 
 export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   init: NyDuelView;
