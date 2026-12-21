@@ -72,7 +72,7 @@ export function TrophyDetailSheet({ item, fieldInfo, onClose, onReplay, holderNa
                 <TrophyIcon
                   grade={item.grade}
                   eventKind={item.eventKind}
-                  size={104}
+                  size={item.eventKind === 'newyear' ? 124 : 104}   // 板 R01 の詳細は 116×124
                   stroke={0.55}
                   // 残念トロフィー: 倒れた姿（-14°）と足もとのかけら（2026-10-19）
                   chip={item.grade === 'Z'}

@@ -24,14 +24,15 @@ const PIX = {
   bag: 'M2 0h3v1H2zM1 1h5v2H1zM0 3h7v4H0z',
   pawn: 'M3 0h1v1H3zM2 1h3v2H2zM3 3h1v2H3zM1 5h5v2H1z',
 };
-const NEU = '#0B1D40', SEAC = 'linear-gradient(180deg,#FFFFFF 0%,#D8F8FF 30%,#62CCF2 52%,#1E5AA8 52%,#2F8FD2 74%,#9FE6F2 100%)';
-const TINC = 'linear-gradient(180deg,#FFFFFF 0%,#E4E8D8 30%,#A9B09A 52%,#4C523F 52%,#6E7560 72%,#C7CDB5 100%)';
+const NEU = '#0B1D40';
+export const SEAC = 'linear-gradient(180deg,#FFFFFF 0%,#D8F8FF 30%,#62CCF2 52%,#1E5AA8 52%,#2F8FD2 74%,#9FE6F2 100%)';
+export const TINC = 'linear-gradient(180deg,#FFFFFF 0%,#E4E8D8 30%,#A9B09A 52%,#4C523F 52%,#6E7560 72%,#C7CDB5 100%)';
 const tint = (a: string, b: string, t: number) => {
   const A = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16)), B = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
   return '#' + A.map((x, i) => Math.round(x + (B[i] - x) * t).toString(16).padStart(2, '0')).join('');
 };
 /** チームの色の文字（M04 のスコア）: 明るい色から暗い色へ */
-const chromeOf = (c: string) => `linear-gradient(180deg,#FFFFFF 0%,${tint(c, '#FFFFFF', 0.75)} 30%,${tint(c, '#FFFFFF', 0.3)} 52%,${tint(c, '#000000', 0.45)} 52%,${c} 74%,${tint(c, '#FFFFFF', 0.6)} 100%)`;
+export const chromeOf = (c: string) => `linear-gradient(180deg,#FFFFFF 0%,${tint(c, '#FFFFFF', 0.75)} 30%,${tint(c, '#FFFFFF', 0.3)} 52%,${tint(c, '#000000', 0.45)} 52%,${c} 74%,${tint(c, '#FFFFFF', 0.6)} 100%)`;
 /** 奪取に要る最小のスコア（0.1 刻み）: Proxy nyJudge と同じ式 round(round1(s × 倍率) × 10) > 守り × 10 を下から探す */
 export function needAtk(def: number, mult: number) {
   const r1 = (x: number) => Math.round(x * 10) / 10, d10 = Math.round(def * 10);

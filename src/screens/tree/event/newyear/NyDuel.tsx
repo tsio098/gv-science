@@ -51,7 +51,7 @@ const Back = ({ onClick, aria }: { onClick: () => void; aria: string }) => (
 const untilText = (next: number | null | undefined, now: number) => {
   if (!next) return '';
   const m = Math.max(0, Math.floor((next - now) / 60_000));
-  return `${hm(next)} まで ${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  return `回数の更新まで ${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;   // 板 I02（12-21）・盤面の上の帯と同じ言い方
 };
 
 /* ───────── I02 相手を選ぶ ───────── */
@@ -131,7 +131,7 @@ export function NyDuelListScreen({ kind, now, teamName, onKind, onBack, onPick, 
           const p = f.p;
           return (
             <button key={f.h} type="button" role="listitem" className="nyd-row" aria-pressed={on} aria-disabled={dis}
-              aria-label={`${f.name}（${teamName(f.slot)}） · 表面確率 ${p}%${f.hit ? ' · 今日はもう挑まれた' : f.home ? ' · 本陣' : ''}`}
+              aria-label={`${f.name}（${teamName(f.slot)}） · 表面確率 ${p}%${f.hit ? ' · 今日はもう挑戦された' : f.home ? ' · 本陣' : ''}`}
               onClick={() => !dis && setSel(on ? null : f.h)}
               style={{ border: `1.5px solid ${on ? '#00E5FF' : '#15254D'}`, background: on ? '#0C1B3A' : '#0A1328', boxShadow: on ? '0 0 14px rgba(0,229,255,.35)' : 'none', opacity: dis ? 0.55 : 1 }}>
               <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, background: c }} />

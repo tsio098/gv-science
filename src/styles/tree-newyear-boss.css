@@ -39,3 +39,16 @@
 .nyb-key[aria-pressed='true'] { border-color: #E6B65C; background: #0C1B3A; color: #FFD86B; }
 .nyb-go { height: 50px; border: 0; background: #E6B65C; color: #140A05; font-size: 15px; cursor: pointer; clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); }
 .nyb-go:disabled { background: #1C2C58; color: #5A6888; }
+/* M08b（3 回目の行動のスキルを選ぶ）: 板の .cut と一覧のスクロールバー */
+.nyb-cut { clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); }
+button.nyb-cut:focus-visible { outline: 2px solid #FFE3A0; outline-offset: 2px; }
+.nyb-m08b-list { scrollbar-width: thin; scrollbar-color: #E6B65C transparent; }
+/* M09（ボス撃破）: BOSS DOWN! の判子と、札が下から出る（板の stamp・rise）*/
+@keyframes nyb-stamp { 0% { transform: scale(2.6); opacity: 0 } 30% { opacity: 1 } 60% { transform: scale(.92) } 100% { transform: none; opacity: 1 } }
+@keyframes nyb-rise { from { transform: translateY(12px); opacity: 0 } to { transform: none; opacity: 1 } }
+.nyb-st { display: inline-block; animation: nyb-stamp .42s steps(6) both; }
+.nyb-sb { animation: nyb-rise .3s steps(3) .3s both; }
+/* 「結果へ」の入った札は透明から始めない（WebView でアニメが止まると押せなくなる・板は opacity 0 から） */
+@keyframes nyb-rise2 { from { transform: translateY(12px) } to { transform: none } }
+.nyb-sb2 { animation: nyb-rise2 .3s steps(3) .55s both; }
+@media (prefers-reduced-motion: reduce) { .nyb-st, .nyb-sb, .nyb-sb2 { animation: none; } }

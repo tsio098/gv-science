@@ -9,14 +9,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { TreeApiError, choiceText, treeImage } from '../../../../lib/treeApi';
 import type { AbyssPart, PlayQuestion } from '../../../../lib/treeApi';
 import { AbyssAnswer, AbyssKeypad, emptyRaw, toValue, type RawVal } from '../../AbyssAnswer';
-import type { NyBossAnswer, NyBossInfo, NyBossLog, NyBossMove, NyBossNeed, NyBossQ, NyBossSt, NyBossView, NyPart } from './nyApi';
-import { nyAt, nyBossAway, nyBossGet, nyBossInfo, nyBossStart, nyBossStep, nyParts } from './nyApi';
+import type { NyBossAnswer, NyBossInfo, NyBossLog, NyBossMark, NyBossMove, NyBossNeed, NyBossQ, NyBossSt, NyBossView, NyPart } from './nyApi';
+import { nyAt, nyBoard, nyBossAway, nyBossGet, nyBossInfo, nyBossStart, nyBossStep, nyParts } from './nyApi';
 import { NY_BASIC, NY_BOSS_SKILL, NY_PART, NY_STATE } from './nyPartText';
 import { NY_SLOTS, PartRow, SeriesBox } from './NyPartsScreen';
-import { NY_ASSET, hm } from './nyTeams';
+import { NY_ASSET, hm, teamColor } from './nyTeams';
 import { nyCoinSfx } from './nySfx';
 import { NY_BATTLE_SFX, NY_BOSS_ATK_SFX, NY_T, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
-import { subjectJa } from './NyPlay';
+import { SEAC, TINC, chromeOf } from './NyPlay';
 import { NyStTags, NyTipCard, nyPassives, nyStatusTag, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
 import '../../../../styles/tree-newyear-play.css';
@@ -326,6 +326,100 @@ export function TimerChip({ left, label, rm = false }: { left: number; label: st
   );
 }
 
+/* ───────── M08b 3 回目の行動のスキルを選ぶ（別の画面・プルダウン）───────── */
+type PickRow = { no: number; name: string; note: string; ink: string; noteInk: string };
+function ThirdPick({ need, bossName, round, rmax, gauge, left, rm, rows, onGo }: {
+  need: Extract<NyBossNeed, { k: 'pick' }>; bossName: string; round: number; rmax: number; gauge: number; left: number; rm: boolean;
+  /** このラウンドの行動 1・2（開き直したあとは分からないので空）*/
+  rows: PickRow[];
+  onGo: (mv: string) => void;
+}) {
+  const [pick, setPick] = useState(need.moves[0]?.mv ?? 'tackle');
+  const [open, setOpen] = useState(false);
+  const m = need.moves.find((x) => x.mv === pick) ?? need.moves[0];
+  if (!m) return null;
+  const coins = (cs: number[] | null, w: number, num: (p: number) => React.ReactNode) => (cs ?? []).map((p, i) => (
+    <span key={i} style={{ display: 'flex', alignItems: 'center', gap: w >= 20 ? 2 : 1 }}>
+      <span style={{ position: 'relative', width: w, height: w, overflow: 'hidden' }}><img className="nyd-pix" src={A + 'coin.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: w * 7, height: w }} /></span>{num(p)}
+    </span>
+  ));
+  const pxNum = (fs: number) => (p: number) => <span style={{ fontFamily: "'Press Start 2P', monospace", fontSize: fs, color: '#FFF3C4' }}>{p}</span>;
+  return (
+    <div role="dialog" aria-label="3 回目の行動のスキルを選ぶ" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,#0A1E44 0%,#071838 30%,#040C20 100%)', zIndex: 4 }}>
+      <span style={{ position: 'absolute', left: 20, top: 26, fontSize: 13, lineHeight: 1, letterSpacing: '.12em', color: '#C8D2F0' }}>{bossName}</span>
+      <div style={{ position: 'absolute', right: 16, top: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <TimerChip left={left} label="行動を選ぶ残り時間" rm={rm} />
+        <span className="rj nyd-round" role="img" aria-label={`ラウンド ${round} / ${rmax}`} style={{ position: 'static' }}>ROUND <span style={{ color: '#FFD86B' }}>{round}</span>/{rmax}</span>
+      </div>
+      <div aria-hidden="true" style={{ position: 'absolute', left: 20, top: 58, width: 288, height: 6, borderRadius: 3, background: 'rgba(232,238,255,.16)', overflow: 'hidden' }}>
+        <div style={{ position: 'absolute', inset: 0, background: '#FF5068', transformOrigin: 'left', transform: `scaleX(${Math.max(0, Math.min(1, gauge)).toFixed(4)})` }} />
+      </div>
+      {rows.length > 0 && (
+        <div style={{ position: 'absolute', left: 16, right: 16, top: 90, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span style={{ fontSize: 12, lineHeight: 1, color: '#A9B6DC', letterSpacing: '.08em' }}>このラウンド</span>
+          {rows.map((d) => (
+            <div key={d.no} style={{ height: 44, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, padding: '0 12px', background: 'rgba(2,5,14,.55)', borderLeft: `3px solid ${d.ink}` }}>
+              <span className="rj" style={{ flex: 'none', fontSize: 18, fontWeight: 700, color: d.ink }}>{d.no}</span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</span>
+              <span style={{ flex: 'none', fontSize: 12, lineHeight: 1, color: d.noteInk }}>{d.note}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div style={{ position: 'absolute', left: 14, right: 14, top: 222 }}>
+        <div className="nyb-cut" style={{ boxSizing: 'border-box', padding: 1.5, background: '#E6B65C' }}><div className="nyb-cut" style={{ boxSizing: 'border-box', background: '#0A1328', padding: '16px 16px 18px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span className="rj" style={{ flex: 'none', fontSize: 22, fontWeight: 700, lineHeight: 1, color: '#E6B65C' }}>3</span>
+            <h1 style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 16, fontWeight: 400, lineHeight: 1.3, color: '#FFE3A0' }}>3 回目の行動</h1>
+          </div>
+          <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span id="m08b-lbl" style={{ fontSize: 12, lineHeight: 1, color: '#A9B6DC' }}>使うスキル（いま使えるものだけ）</span>
+            <button type="button" onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open} aria-labelledby="m08b-lbl m08b-cur" className="nyb-cut" style={{ position: 'relative', height: 64, border: 0, margin: 0, padding: 1.5, background: '#E6B65C', cursor: 'pointer', textAlign: 'left', color: 'inherit', font: 'inherit' }}>
+              <span className="nyb-cut" style={{ height: '100%', boxSizing: 'border-box', background: '#050B1C', display: 'flex', alignItems: 'center', gap: 10, padding: '0 12px 0 10px' }}>
+                <img className="nyd-pix" src={mvIcon(m.mv)} alt="" style={{ width: 39, height: 39, flex: 'none' }} />
+                <span id="m08b-cur" style={{ flex: 1, minWidth: 0, fontSize: 16, lineHeight: 1.2, color: '#FFE3A0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mvName(m.mv)}</span>
+                <span aria-hidden="true" style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 3 }}>{coins(m.coins, 16, pxNum(9))}</span>
+                <svg aria-hidden="true" viewBox="0 0 12 8" width="14" height="10" style={{ flex: 'none', transform: open ? 'rotate(180deg)' : 'none' }}><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="#E6B65C" strokeWidth="2" strokeLinecap="square" /></svg>
+              </span>
+            </button>
+            {open && (
+              <div role="listbox" aria-labelledby="m08b-lbl" className="nyb-m08b-list" style={{ maxHeight: 300, overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: 6, padding: '2px 2px 2px 0' }}>
+                {need.moves.map((o) => {
+                  const sel = o.mv === m.mv;
+                  return (
+                    <button key={o.mv} type="button" role="option" aria-selected={sel} aria-label={`${mvName(o.mv)}・コイン ${(o.coins ?? []).length} 枚・威力 ${(o.coins ?? []).join('・')}`} onClick={() => { setPick(o.mv); setOpen(false); }} className="nyb-cut" style={{ flex: 'none', height: 56, border: 0, margin: 0, padding: 1.5, background: sel ? '#E6B65C' : 'rgba(232,238,255,.35)', cursor: 'pointer', textAlign: 'left', color: 'inherit', font: 'inherit' }}>
+                      <span className="nyb-cut" style={{ height: '100%', boxSizing: 'border-box', background: sel ? '#2A2312' : '#050B1C', display: 'flex', alignItems: 'center', gap: 10, padding: '0 12px 0 8px' }}>
+                        <img className="nyd-pix" src={mvIcon(o.mv)} alt="" style={{ width: 32, height: 32, flex: 'none' }} />
+                        <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.2, color: sel ? '#FFE3A0' : '#E8EEFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mvName(o.mv)}</span>
+                        <span aria-hidden="true" style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 3 }}>{coins(o.coins, 14, pxNum(8))}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          {!open && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 12, borderTop: '1px dashed rgba(232,238,255,.2)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 15, lineHeight: 1.3, color: '#FFE3A0' }}>{mvName(m.mv)}</span>
+                <div role="img" aria-label={`コイン ${(m.coins ?? []).length} 枚・威力 ${(m.coins ?? []).join('・')}`} style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {coins(m.coins, 20, (p) => <span className="rj" style={{ fontSize: 15, fontWeight: 700, lineHeight: 1, color: '#E8EEFF' }}>{p}</span>)}
+                </div>
+              </div>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.75, color: '#C8D2F0' }}>{mvEff(m.mv)}</p>
+            </div>
+          )}
+        </div></div>
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, boxSizing: 'border-box', borderTop: '1.5px solid #E6B65C', background: '#0A1328', padding: '14px 16px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <span style={{ fontSize: 12, lineHeight: 1, color: '#A9B6DC', textAlign: 'center' }}>決定すると {m.n} 問が出ます</span>
+        <button type="button" className="nyb-go" style={{ width: '100%', height: 52 }} onClick={() => onGo(m.mv)}>決定</button>
+      </div>
+    </div>
+  );
+}
+
 /* ───────── K03c 戦闘 ───────── */
 type Coin = { st: 'idle' | 'spin' | 'h' | 't' };
 interface Fx { id: number; src: string; l: number; t: number; size: number; d: number; f: number }
@@ -348,6 +442,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const [qk, setQk] = useState(0);   // 送れなかった答えをもう一度送れるようにする合図
   const [replaying, setReplaying] = useState(false);   // 返ってきた記録を動かしている間は出題を隠す
   const usedSlots = useRef(new Set<number>());   // このラウンドで動かした枠（同じわざ 2 つ・防御 2 枠を順に）
+  const acts = useRef<Record<number, { n: number; hits: number }> | null>(null);   // このラウンドの行動の結果（M08b の「このラウンド」・開き直したら null）
   const [scale, setScale] = useState(1);
   const [due, setDue] = useState(() => dueOf(init));
   const [tl, setTl] = useState(60);
@@ -487,6 +582,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     for (const L of log) {
       if (L.k === 'act') {
         let si = mine.findIndex((m, i) => m === L.mv && !used.has(i));
+        const own = si >= 0;   // 枠の行動（3 回目などは枠に無い）
         if (si < 0) si = 0;
         used.add(si);
         const id = 's' + (si + 1);
@@ -498,6 +594,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           await wait(560);
           let cum = 0;
           const hits: number[] = [];
+          if (acts.current && own) acts.current[si] = { n: coins.length, hits: res.filter(Boolean).length };
           for (let i = 0; i < coins.length; i++) {
             if (i >= res.length) { sc.cs[id][i] = { st: 't' }; continue; }
             if (res[i]) { cum += coins[i]; hits.push(cum); anim('pw' + id, 'nyb-punch .22s ease-out'); }
@@ -640,6 +737,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     const mine = picks.slice(0, nSlots);
     plan.current = mine;
     usedSlots.current = new Set();
+    acts.current = {};
     void step({ op: 'plan', slots: mine }, mine);
   };
 
@@ -826,20 +924,15 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           </div>
         )}
 
-        {/* M08b: 3 回目の行動（今選べるわざから）*/}
+        {/* M08b: 3 回目の行動のスキルを選ぶ（板のとおり別の画面）。二の矢・紫電で体当たりに決まるときは Proxy がすぐ問題を出すので、この画面は出ない（板の「体当たりに決まる」の場面は出題の期限を削るので作らない）*/}
         {pickNeed && (
-          <div role="dialog" aria-label="もう 1 回の行動" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, boxSizing: 'border-box', borderTop: '1.5px solid #00E5FF', background: '#0A1328', padding: '12px 16px 20px', display: 'flex', flexDirection: 'column', gap: 10, zIndex: 4 }}>
-            <span style={{ fontSize: 13, color: '#B8F6FF' }}>もう 1 回の行動 · スキルを選ぶ </span>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {pickNeed.moves.map((m) => (
-                <button key={m.mv} type="button" onClick={() => void step({ op: 'pick', mv: m.mv }, [m.mv])} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 56, padding: '0 10px', border: '1.5px solid #1C2C58', background: '#050B1C', color: '#E8EEFF', cursor: 'pointer', textAlign: 'left' }}>
-                  <img className="nyd-pix" src={mvIcon(m.mv)} alt="" style={{ width: 39, height: 39, flex: 'none' }} />
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 14 }}>{mvName(m.mv)}</span>
-                  <span style={{ fontSize: 12, color: '#A9B6DC' }}>コイン {(m.coins ?? []).join('・')}{m.again?.some(Boolean) ? ' · 2 回チャンス' : ''}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <ThirdPick key={v.ver} need={pickNeed} bossName={bo.name} round={round} rmax={v.me.rmax || 8} gauge={sc.left / (v.boss.hp || 1)} left={tl} rm={rm.current}
+            rows={acts.current ? plan.current.map((mv, i): PickRow => {
+              const a = acts.current?.[i], more = !!a && ((mv === '霹靂' && a.hits > 0) || (mv === 'インパルス' && a.hits === a.n));
+              return mv === 'guard' ? { no: i + 1, name: '防御', note: 'ボスの攻撃のときに出題', ink: '#7FB2FF', noteInk: '#A9B6DC' }
+                : { no: i + 1, name: mvName(mv), note: !a ? '' : (a.n === 1 ? (a.hits ? '当たった' : '外れた') : `${a.n} 枚中 ${a.hits} 枚`) + (more ? ' · もう 1 回行動' : ''), ink: '#E6B65C', noteInk: more ? '#FFE3A0' : '#A9B6DC' };
+            }) : []}
+            onGo={(mv) => void step({ op: 'pick', mv }, [mv])} />
         )}
 
         {askRetreat && canPlan && (
@@ -869,85 +962,301 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   );
 }
 
-/* ───────── M09 撃破 → M06 結果 ───────── */
-export function NyBossResult({ view, onBoard }: { view: NyBossView; onBoard: () => void }) {
-  const [down, setDown] = useState(view.why === 'kill');
+/* ───────── M09 撃破（立体の盤面）→ M06 結果 ───────── */
+/** 板 M09 の TEAM の中・暗い色（BOSS DOWN! の影・札の縁）*/
+const TEAM_MD = [['#C8304A', '#8E2238'], ['#C6CEDF', '#6E7896'], ['#C9952E', '#8A6A1C'], ['#3460C0', '#24407A'], ['#22B070', '#1A7A52'], ['#7A44B0', '#3A1F5C']];
+/** 占領の効果の札。板はダイオウイカの「挑戦数 +1」だけ → ほかのボスは Claude の仮の短い言い方 */
+const BUFF_CHIP = ['挑戦数 +1', '解答時間 −2 秒', '毎朝アイテム', '要塞化 +1', '守りの支援 +3 秒', '支援 ×1.3', '挟撃・鶴翼 +15%'];
+const PXF = "'Press Start 2P', monospace";
+function BossDown({ view, team, onNext }: { view: NyBossView; team: { slot: number; name: string }; onNext: () => void }) {
+  const stage = useRef<HTMLDivElement>(null), flash = useRef<HTMLDivElement>(null);
+  const [done, setDone] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const bo = bossOf(view.boss.k), tCol = teamColor(team.slot), [tMid, tDark] = TEAM_MD[team.slot] ?? TEAM_MD[0];
+  useEffect(() => {
+    nyBattleSfx('boom'); nyBattleSfx('defeat', 340);
+    let dead = false, w: { dispose: () => void } | null = null;
+    // 盤面（three.js）は lazy（NyBoard と同じかたまり）。描けない・読めないときは札と「結果へ」だけ出す
+    Promise.all([import('./board/nyWorld'), nyBoard()]).then(([m, b]) => {
+      if (dead || !stage.current) return;
+      if (!b.ready || !b.cells) throw new Error('no board');
+      const i = view.boss.cell, names = new Map(b.teams.map((t) => [t.slot, t.name]));
+      const world = m.bootWorld(stage.current, NY_ASSET, { onSelect: () => {}, teamName: (x) => names.get(x) ?? '' });
+      w = world;
+      // 板 M09 はボスがいる盤面から始まる → もう占領になっているボスのマスを、始めだけ持ち主なしにして描く。slot = null で挑めるマスの点線を出さない
+      world.update({ map: b.map, day: b.day, cells: b.cells.slice(0, i * 6) + '-' + b.cells.slice(i * 6 + 1), slot: null, isolated: b.isolated ?? [], marks: b.marks ?? [], koma: b.koma ?? [] });
+      world.bossDown(i, team.slot, () => flash.current, () => { if (!dead) setDone(true); });
+      setLoading(false);
+    }).catch(() => { if (!dead) { setLoading(false); setDone(true); } });
+    return () => { dead = true; w?.dispose(); };
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- 開いたときに 1 回だけ流す
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 30, overflow: 'hidden', background: '#050B1E', color: '#E8EEFF', fontFamily: "'DotGothic16','Hiragino Sans',sans-serif" }}>
+      <div ref={stage} role="img" aria-label={`盤面: ${bo.name}が渦に沈み、ボスのマスが持ち上がって裏返り、自チームの色で着地して水柱が上がる`} style={{ position: 'absolute', inset: 0, touchAction: 'none' }} />
+      {loading && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#8A9AC8', pointerEvents: 'none' }}>海を描いています…</div>}
+      <div ref={flash} aria-hidden="true" style={{ position: 'absolute', inset: 0, background: '#FFFFFF', opacity: 0, pointerEvents: 'none' }} />
+      <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 120, background: 'linear-gradient(180deg,rgba(2,5,14,.85),rgba(2,5,14,0))', pointerEvents: 'none' }} />
+      {/* 板の右上の「もう一度」は見本だけなので出さない */}
+      <h1 aria-label="RULE THE WAVES 紅白お年玉チャレンジ" style={{ position: 'absolute', left: 16, top: 10, height: 44, margin: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 7, fontWeight: 400, pointerEvents: 'none' }}>
+        <span style={{ fontFamily: PXF, fontSize: 10, lineHeight: 1, letterSpacing: '.14em' }}>RULE THE WAVES</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, lineHeight: 1, color: '#8A9AC8' }}><span aria-hidden="true" style={{ display: 'flex' }}><span style={{ display: 'block', width: 6, height: 6, background: '#FF5068' }} /><span style={{ display: 'block', width: 6, height: 6, background: '#E8EEFF' }} /></span>紅白お年玉チャレンジ</span>
+      </h1>
+      {done && (
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 118, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, pointerEvents: 'none' }}>
+          <span className="nyb-st" style={{ fontFamily: PXF, fontSize: 27, lineHeight: 1, color: '#FFFFFF', textShadow: `3px 3px 0 ${tDark},0 0 18px ${tCol}` }}>BOSS DOWN!</span>
+          <span className="nyb-sb" style={{ fontSize: 16, lineHeight: 1, color: '#FFFFFF', textShadow: '2px 2px 0 #02050F' }}>{bo.name}を撃破</span>
+        </div>
+      )}
+      {done && (
+        <div className="nyb-sb2" style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', border: '1.5px solid rgba(0,229,255,.5)', background: 'rgba(10,19,40,.94)', boxShadow: '0 0 20px rgba(0,229,255,.14)', padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 30 }}>
+            <svg viewBox="0 0 7 7" width="12" height="12" aria-hidden="true" style={{ flex: 'none' }}><path shapeRendering="crispEdges" d="M1 0h5v1H1zM0 1h7v4H0zM1 5h5v1H1zM2 6h1v1H2zM4 6h1v1H4z" fill={tCol} /></svg>
+            <h2 style={{ margin: 0, fontSize: 15, lineHeight: 1.25, fontWeight: 400 }}>{team.name} が占領</h2>
+            <span style={{ marginLeft: 'auto', height: 24, boxSizing: 'border-box', padding: '0 8px', border: `1px solid ${tMid}`, background: '#1E0E22', display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: tCol, whiteSpace: 'nowrap' }}>
+              <svg viewBox="0 0 7 7" width="9" height="9" aria-hidden="true"><path shapeRendering="crispEdges" d="M3 0h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2zM3 5h1v2H3z" fill={tCol} /></svg>{BUFF_CHIP[view.boss.k] ?? ''}
+            </span>
+          </div>
+          <button type="button" onClick={onNext} style={{ height: 48, border: 0, margin: 0, background: '#00E5FF', color: '#031B24', boxShadow: '0 0 12px rgba(0,229,255,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontFamily: 'inherit', cursor: 'pointer' }}>結果へ</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** M06 TIDE OUT: 潮が引く（板の tideGo をそのまま）。118×40 のドットで描いて 3 倍に・15 コマ/秒・時間だけで決まる（止まっても最後は水なし）*/
+function TideCanvas() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current, x = cv?.getContext('2d');
+    if (!cv || !x) return;
+    const W = 118, H = 40, img = x.createImageData(W, H), d = img.data;
+    const hx = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const FOAM = hx('#EAF6FF'), LITE = hx('#9FE6F2'), CY = hx('#55BDCE'), MID = hx('#2F8FD2'), DEEP = hx('#1E5AA8'), ABY = hx('#163F80'), GL = hx('#62CCF2'), SHD = hx('#123468');
+    const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const put = (px: number, py: number, c: number[]) => { if (px < 0 || px >= W || py < 0 || py >= H) return; const i = (py * W + px) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+    const T0 = 0.9, DUR = 1.25, LAG = 0.75, TOP = 14, GONE = H + 6;   // 岸（右・バスピスの側）から先に引き、沖（左）へ退いていく
+    const reduce = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const drops: { x: number; y: number; v: number }[] = [];
+    let lastSurf: number[] | null = null, last = 0, raf = 0;
+    const t0 = performance.now();
+    const ez = (f: number) => (f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2);
+    const fAt = (s: number, px: number) => Math.max(0, Math.min(1, (s - T0 - (1 - px / (W - 1)) * LAG) / DUR));
+    const frame = (now: number) => {
+      const s = reduce ? 9 : (now - t0) / 1000;
+      if (s < 4 && !reduce) raf = requestAnimationFrame(frame);
+      if (now - last < 66 && s < 4 && !reduce) return;
+      last = now;
+      d.fill(0);
+      const surf: number[] = [], ebbing = fAt(s, W - 1) > 0 && fAt(s, 0) < 1;
+      for (let px = 0; px < W; px++) {
+        const f = fAt(s, px), amp = 1.8 * (1 - f * 0.4);
+        const w = Math.sin(px * 0.17 + s * 3.4) * amp + Math.sin(px * 0.071 - s * 1.9 + 1.3) * amp * 0.7 + Math.sin(px * 0.33 + s * 5.1) * 0.5;
+        const swash = Math.sin(s * 5.2 - px * 0.05) * 1.6 * Math.sin(Math.PI * f);   // 引きながら寄せ返す
+        surf.push(Math.round(TOP + (GONE - TOP) * ez(f) + w + swash));
+      }
+      for (let px = 0; px < W; px++) {
+        const y0 = surf[px], crest = (surf[px - 1] === undefined || surf[px - 1] > y0) && (surf[px + 1] === undefined || surf[px + 1] >= y0);
+        for (let py = Math.max(0, y0); py < H; py++) {
+          const dep = py - y0, b = BAY[(py & 3) * 4 + (px & 3)] / 16;
+          let c: number[];
+          if (dep === 0) c = crest || hash(px, Math.floor(s * 6)) > 0.8 ? FOAM : LITE;
+          else if (dep === 1) c = LITE;
+          else if (dep < 4) c = dep - 2 + b > 1.4 ? MID : CY;
+          else if (dep < 11) c = (dep - 4) / 7 > b ? DEEP : MID;
+          else c = (dep - 11) / 10 > b ? ABY : DEEP;
+          if (dep >= 3 && dep < 16) { const lane = Math.floor(py / 3); if (py % 3 === 0 && ((px + s * (9 + (lane % 3) * 5) + hash(lane, 7) * 60) % 26) < 4 && hash(lane, 3) > 0.35) c = GL; }   // 沖へ流れる光の線
+          if (dep === 2 && crest) c = SHD;
+          put(px, py, c);
+        }
+      }
+      // 引いていくとき、前の縁にしずくが残って落ちる
+      if (lastSurf && ebbing) for (let px = 1; px < W - 1; px += 1) if (lastSurf[px] < surf[px] - 1 && hash(px, Math.floor(s * 15)) > 0.975) drops.push({ x: px, y: lastSurf[px], v: 0 });
+      lastSurf = surf;
+      for (let i = drops.length - 1; i >= 0; i--) { const p = drops[i]; p.v += 0.35; p.y += p.v; if (p.y >= surf[p.x] || p.y >= H) { drops.splice(i, 1); put(p.x - 1, surf[p.x] - 1, FOAM); put(p.x + 1, surf[p.x] - 1, FOAM); continue; } put(p.x, Math.round(p.y), LITE); put(p.x, Math.round(p.y) - 1, FOAM); }
+      x.putImageData(img, 0, 0);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} width={118} height={40} aria-hidden="true" className="pix" style={{ position: 'absolute', left: 0, bottom: 0, width: 354, height: 120, pointerEvents: 'none' }} />;
+}
+
+const MK_O = 'M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v3H6zM1 5h1v1H1zM5 5h1v1H5zM2 6h3v1H2z';
+const MK_X = 'M0 0h1v1H0zM6 0h1v1H6zM1 1h1v1H1zM5 1h1v1H5zM2 2h1v1H2zM4 2h1v1H4zM3 3h1v1H3zM2 4h1v1H2zM4 4h1v1H4zM1 5h1v1H1zM5 5h1v1H5zM0 6h1v1H0zM6 6h1v1H6z';
+const Mk = ({ ok, s = 12 }: { ok: boolean; s?: number }) => <svg viewBox="0 0 7 7" width={s} height={s} aria-hidden="true"><path shapeRendering="crispEdges" d={ok ? MK_O : MK_X} fill={ok ? '#55BDCE' : '#FF8A98'} /></svg>;
+/** 問題の表・裏をラウンド → 行動ごとに（2 回チャンスは 2 回目の結果）。古い戦闘（r・a なし）は 1 行にまとめる */
+function markRows(marks: NyBossMark[]) {
+  const fin: NyBossMark[] = [];
+  for (const m of marks) { const p = m.again ? [...fin].reverse().find((y) => y.qid === m.qid && y.a === m.a) : null;   // 番号の無い古い記録は、いちばん新しい同じ問題に当てる if (p) p.ok = m.ok; else fin.push({ ...m }); }
+  const rows = new Map<number | undefined, { acts: Map<number | undefined, boolean[]>; defs: boolean[] }>();
+  for (const m of fin) {
+    const row = rows.get(m.r) ?? { acts: new Map<number | undefined, boolean[]>(), defs: [] as boolean[] };
+    rows.set(m.r, row);
+    if (m.k === 'def') row.defs.push(m.ok); else row.acts.set(m.a, [...(row.acts.get(m.a) ?? []), m.ok]);
+  }
+  return { rows: [...rows].map(([r, x]) => ({ r, acts: [...x.acts.values()], defs: x.defs })), ok: fin.filter((m) => m.ok).length, n: fin.length };
+}
+const f3 = (n: number) => n.toLocaleString('en-US');
+const REDC = 'linear-gradient(180deg,#FFFFFF 0%,#FFE0E4 30%,#FF8A98 52%,#A0142C 52%,#E0405A 74%,#FFC4CC 100%)';
+
+export function NyBossResult({ view, team, onBoard }: { view: NyBossView; team?: { slot: number; name: string } | null; onBoard: () => void }) {
+  // 占領できた撃破だけ M09（包囲が解けていて占領しなかった撃破は、そのまま M06 の BOSS DOWN! の帯へ）
+  const [down, setDown] = useState(view.why === 'kill' && !!view.end?.took && !!team);
   const e = view.end, bo = bossOf(view.boss.k);
   const rm = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  useEffect(() => { if (view.why === 'kill') { nyBattleSfx('boom'); nyBattleSfx('defeat', 340); } }, [view.why]);
-  if (down)
-    return (
-      <div className="nyp">
-        <div className="nyp-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18 }}>
-          <div style={{ position: 'relative', width: 240, height: 240 }}>
-            <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', opacity: 0.85 }}>
-              <img className="nyd-pix" src={`${B}b${view.boss.k}.png`} alt={bo.name} style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 720, height: 240 }} />
-            </div>
-            {!rm && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}><img className="nyd-pix" src={B + 'fx_gekiha.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 1440, height: 240, animation: 'nyd-fxrun .9s steps(6,end) forwards' }} /></div>}
-          </div>
-          <span className="arc chrome" style={{ fontSize: 30, lineHeight: 1, backgroundImage: 'linear-gradient(180deg,#FFFFFF 0%,#FFE0E4 30%,#FF8A98 52%,#A0142C 52%,#E0405A 74%,#FFC4CC 100%)' }}>BOSS DOWN!</span>
-          <span className="dot" style={{ fontSize: 15 }}>{bo.name}を撃破した{e?.took ? ' · チームが占領' : ''}</span>
-          <button type="button" className="nyp-cta px2 dot" style={{ width: 260, background: '#FFD86B' }} onClick={() => setDown(false)}>結果へ</button>
-        </div>
-      </div>
-    );
-  type Row = { k: string; a?: string; v: string; c?: string };
-  const rows: Row[] = e ? [
-    { k: '削った量', v: String(e.dealt), c: '#FFD86B' },
-    { k: 'チームのゲージ', a: String(e.before), v: view.why === 'kill' ? '撃破 → 満タン' : String(view.boss.left) },
-    { k: 'ラウンド', v: `${e.rounds}/8` },
-    { k: '終わり方', v: END_JA[e.why] ?? e.why },
-    ...(e.wake > 0 ? [{ k: '航跡に残した量', v: '+' + e.wake }] : []),
-  ] : [];
-  const marks = e?.marks ?? [];
+  if (down && team) return <BossDown view={view} team={team} onNext={() => setDown(false)} />;
+  const why = e?.why ?? view.why ?? '', rounds = e?.rounds ?? view.me.rnd, hp = view.me.hp, myC = team ? teamColor(team.slot) : '#FF5068';
+  const lit = { sky: 'rgba(159,230,242,.2)', glow: 'rgba(85,189,206,.45)', frame: '#55BDCE', chrome: SEAC, btnBg: '#55BDCE', btnSh: '#1F5A7A' };
+  const sea = { sky: 'rgba(61,116,184,.18)', glow: 'rgba(61,116,184,.3)', frame: '#3D74B8', chrome: SEAC, btnBg: '#55BDCE', btnSh: '#1F5A7A' };
+  const tin = { sky: 'rgba(169,176,154,.12)', glow: 'rgba(169,176,154,.3)', frame: '#A9B09A', chrome: TINC, btnBg: '#A9B09A', btnSh: '#4C523F' };
+  // 帯（板 M06 の BANDS）。scene = flag 旗が立つ＋バスピスが歩く／tide 潮が引く／bass バスピスだけ／oops 旗が倒れる。closed・lost は板に無い（Claude の仮）
+  const B = ({
+    tide: { look: sea, scene: 'tide', n: 'TIDE OUT', head: 'TIDE OUT', msg: ['潮が引いた', `${rounds} ラウンド`], sub: `HP ${hp} で帰還` },
+    down: { look: tin, scene: 'oops', n: 'DOWN', head: 'KNOCKED OUT', msg: [`${rounds} ラウンド目で`, '倒れた'], sub: '削った分は残る' },
+    retreat: { look: sea, scene: 'bass', n: 'RETREAT', head: 'RETREAT', msg: [`${rounds} ラウンド目で`, '撤退した'], sub: '削った分は残る' },
+    left: { look: tin, scene: 'oops', n: 'LOST', head: 'SIGNAL LOST', msg: ['画面を離れて', '終わった'], sub: '削った分は残る' },
+    kill: { look: lit, scene: 'flag', n: 'BOSS DOWN', head: 'BOSS DOWN!', msg: [`${bo.name}を`, '撃破した'], sub: e?.took ? '5 マス分を占領' : '' },
+    closed: { look: sea, scene: 'bass', n: 'END', head: 'TIME UP', msg: ['海戦が', '終わった'], sub: '削った分は残る' },
+    lost: { look: tin, scene: 'oops', n: 'LOST', head: 'SIGNAL LOST', msg: ['中断して', '終わった'], sub: '' },
+  } as Record<string, { look: typeof lit; scene: string; n: string; head: string; msg: string[]; sub: string }>)[why];
+  const b = B ?? { look: tin, scene: 'oops', n: 'END', head: 'END', msg: [END_JA[why] ?? '終わった'], sub: '' };
+  const L = b.look, kill = why === 'kill';
+  const mk = markRows(e?.marks ?? []);
+  const FULL = view.boss.hp || 1, before = e?.before ?? view.boss.left, after = kill ? 0 : view.boss.left;
+  // MVP スコア（Proxy newyear_final.js と同じ割合）: 削った量・航跡に残した量 ÷ ボスの最大 HP × 500
+  const toPt = (n: number) => Math.round((n / FULL) * 500);
+  const mvpRows = [{ t: 'ボスへの貢献', v: e?.dealt ?? 0 }, ...(e && e.wake > 0 ? [{ t: '航跡に残した', v: e.wake }] : [])].map((m) => ({ ...m, p: toPt(m.v) }));
+  const sparks = [{ x: -20, y: -6, d: 1.3 }, { x: 34, y: -8, d: 1.42 }, { x: 10, y: -26, d: 1.36 }, { x: 12, y: 40, d: 1.5 }];
+  const bubs = [{ x: 196, y: 140, s: 6, d: 1.3 }, { x: 214, y: 132, s: 4, d: 1.5 }, { x: 232, y: 146, s: 6, d: 1.7 }, { x: 300, y: 150, s: 5, d: 2.0 }, { x: 320, y: 138, s: 4, d: 2.3 }];
   return (
     <div className="nyp">
       <div className="nyp-in">
+        <div aria-hidden="true" className="nyp-sky" style={{ background: `radial-gradient(ellipse 60% 70% at 50% 0%,${L.sky},rgba(0,0,0,0) 70%)` }} />
         <div className="nyp-head">
           <span style={{ flex: 1, minWidth: 0, height: 16, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
             <span className="arc" style={{ fontSize: 9, lineHeight: '16px' }}>RULE THE WAVES</span>
-            <span className="dot" style={{ fontSize: 13, lineHeight: '16px', color: '#9FC3DA' }}>· ボス戦の結果</span>
+            <span className="dot" style={{ fontSize: 13, lineHeight: '16px', color: '#9FC3DA' }}>· ボス戦 · 結果</span>
           </span>
           <button type="button" className="nyp-icon px2" aria-label="盤面へ戻る" onClick={onBoard}>
-            <span className="px2"><svg viewBox="0 0 7 7" width="14" height="14" aria-hidden="true"><path shapeRendering="crispEdges" d="M0 0h1v1H0zM6 0h1v1H6zM1 1h1v1H1zM5 1h1v1H5zM2 2h1v1H2zM4 2h1v1H4zM3 3h1v1H3zM2 4h1v1H2zM4 4h1v1H4zM1 5h1v1H1zM5 5h1v1H5zM0 6h1v1H0zM6 6h1v1H6z" fill="#EAF6FF" /></svg></span>
+            <span className="px2"><svg viewBox="0 0 7 7" width="14" height="14" aria-hidden="true"><path shapeRendering="crispEdges" d={MK_X} fill="#EAF6FF" /></svg></span>
           </button>
         </div>
-        <div className="nyp-body" style={{ padding: '4px 16px 16px' }}>
-          <div className="px box" style={{ background: view.why === 'kill' ? '#55BDCE' : '#A9B09A' }}>
-            <div className="px" style={{ padding: '18px 16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <span className="dot" style={{ fontSize: 13, lineHeight: 1, color: '#9FC3DA' }}>{bo.name} · {subjectJa(view.subject)}</span>
-              <span className="arc" style={{ fontSize: 28, lineHeight: 1, color: '#FFFFFF' }}>{e?.dealt ?? 0}</span>
-              <span className="dot" style={{ fontSize: 15, lineHeight: 1 }}>ボスを削った（{END_JA[e?.why ?? ''] ?? ''}）</span>
+        <div className="nyp-body">
+          <div className="r-in" style={{ filter: `drop-shadow(4px 4px 0 #02101E) drop-shadow(0 0 14px ${L.glow})` }}>
+            <div className="px box" style={{ background: L.frame }}>
+              <div className="px" style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><span className="dot" style={{ fontSize: 12, color: '#9FC3DA' }}>ボス戦 · {bo.name}</span><span className="arc" style={{ fontSize: 7, color: '#9FC3DA' }}>DAMAGE</span></div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+                  <span className="arc chrome r-pct" style={{ fontSize: 40, lineHeight: 1, backgroundImage: team ? chromeOf(myC) : REDC }}>{f3(e?.dealt ?? 0)}</span>
+                  <span className="arc" style={{ fontSize: 9, color: '#9FC3DA' }}>{b.n}</span>
+                </div>
+                <div className="dot" style={{ display: 'flex', gap: 16, fontSize: 12, color: '#9FC3DA' }}>
+                  <span>ラウンド <span className="arc" style={{ fontSize: 9, color: '#EAF6FF' }}>{rounds}/{view.me.rmax || 8}</span></span>
+                  <span>正解 <span className="arc" style={{ fontSize: 9, color: '#EAF6FF' }}>{mk.ok}/{mk.n}</span></span>
+                  <span>HP <span className="arc" style={{ fontSize: 9, color: '#EAF6FF' }}>{hp}</span></span>
+                </div>
+                <div className="scan" style={{ opacity: 0.4 }} />
+              </div>
             </div>
           </div>
-          <div className="px2 box"><div className="px2" style={{ padding: '2px 14px', display: 'flex', flexDirection: 'column' }}>
-            {rows.map((r, i) => (
-              <div key={r.k} style={{ display: 'flex', alignItems: 'center', gap: 8, height: 42, borderTop: i ? '1px solid rgba(234,246,255,.1)' : 0 }}>
-                <span className="dot" style={{ fontSize: 13, whiteSpace: 'nowrap' }}>{r.k}</span>
-                <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'baseline', gap: 6, whiteSpace: 'nowrap' }}>
-                  {r.a && <span className="arc" style={{ fontSize: 8, color: '#9FC3DA' }}>{r.a} →</span>}
-                  <span className="dot" style={{ fontSize: 13, color: r.c ?? '#EAF6FF' }}>{r.v}</span>
-                </span>
-              </div>
-            ))}
-          </div></div>
-          {marks.length > 0 && (
-            <div className="px2 box"><div className="px2" style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <span style={{ fontSize: 12, color: '#9FC3DA' }}>問題の ○×（正答・解説は出しません）</span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {marks.map((m, i) => (
-                  <span key={i} role="img" aria-label={`${i + 1} 問目 ${m.k === 'def' ? '防御' : '攻撃'}${m.again ? '（2 回目）' : ''} ${m.ok ? '正解' : '不正解'}`} style={{ minWidth: 34, height: 30, boxSizing: 'border-box', padding: '0 6px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, border: `1px solid ${m.k === 'def' ? '#FF5068' : '#E6B65C'}`, background: '#071630', fontSize: 13, color: m.ok ? '#3DDC97' : '#FF8A98' }}>
-                    {m.ok ? '○' : '×'}{m.again && <span style={{ fontSize: 9, color: '#9FC3DA' }}>2</span>}
+
+          <div className="r-in2" style={{ filter: 'drop-shadow(4px 4px 0 #02101E)' }}>
+            <div className="px box" style={{ background: L.frame }}>
+              <div className="px" style={{ height: 176, boxSizing: 'border-box', padding: '14px 16px' }}>
+                <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 200 }}>
+                  <span className="arc chrome r-txt" style={{ fontSize: 10, lineHeight: 1.4, backgroundImage: L.chrome }}>{b.head}</span>
+                  <span className="dot r-txt" style={{ fontSize: 16, lineHeight: 1.4, color: '#FFFFFF', textShadow: '2px 2px 0 #02101E' }}>{b.msg.map((w) => <span key={w} style={{ display: 'block' }}>{w}</span>)}</span>
+                  <span className="dot r-txt" style={{ fontSize: 12, lineHeight: 1.5, color: '#C4DDEC' }}>{b.sub}</span>
+                </div>
+                {b.scene === 'flag' && (
+                  <span aria-hidden="true" style={{ position: 'absolute', left: 222, top: 52, width: 28, height: 36 }}>
+                    <span className="r-glow" style={{ position: 'absolute', left: -18, top: -14, width: 64, height: 64, borderRadius: '50%', background: `radial-gradient(circle,${myC} 0,rgba(0,0,0,0) 66%)` }} />
+                    <span className="r-ring" style={{ position: 'absolute', left: -16, top: -12, width: 60, height: 60, borderRadius: '50%', boxShadow: `0 0 0 3px ${myC},0 0 14px ${myC}` }} />
+                    <svg className="r-drop" viewBox="0 0 7 9" width="28" height="36" shapeRendering="crispEdges" style={{ position: 'absolute', left: 0, top: 0, filter: 'drop-shadow(2px 0 0 #FFFFFF) drop-shadow(-2px 0 0 #FFFFFF) drop-shadow(0 2px 0 #FFFFFF) drop-shadow(0 -2px 0 #FFFFFF)' }}>
+                      <path d="M1 0h1v9H1z" fill="#C6CEDF" /><path d="M2 0h4v1H2zM2 1h5v1H2zM2 2h4v1H2zM2 3h3v1H2z" fill={myC} /><path d="M0 8h3v1H0z" fill="#8A6A40" />
+                    </svg>
+                    {sparks.map((s) => <span key={s.d} className="r-spark" style={{ position: 'absolute', left: s.x, top: s.y, width: 4, height: 4, background: '#FFFFFF', boxShadow: `0 0 6px ${myC}`, animationDelay: `${s.d}s` }} />)}
                   </span>
-                ))}
+                )}
+                {b.scene === 'tide' && (
+                  <>
+                    {/* 潮が引いたあとバスピスがその場で跳ね続ける（板 r-flop 1.32 秒・2.5 秒から）。板の hop シートの代わりに M07 と同じ nyp-hopX／hopY（228 幅のコマ）を半分に縮める */}
+                    <span aria-hidden="true" style={{ position: 'absolute', right: -4, bottom: 6, width: 114, height: 84, transform: 'scaleX(-1)' }}>
+                      <span style={{ position: 'absolute', left: 0, top: 0, width: 228, height: 168, transform: 'scale(.5)', transformOrigin: '0 0' }}>
+                        <span style={{ position: 'absolute', inset: 0, overflow: 'hidden', animation: rm ? 'none' : 'nyp-hopY 1.32s step-end 2.5s infinite' }}>
+                          <img className="pix" src={NY_ASSET + 'duel/bas_sheet.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 2052, height: 168, animation: rm ? 'none' : 'nyp-hopX 1.32s step-end 2.5s infinite' }} />
+                        </span>
+                      </span>
+                    </span>
+                    <TideCanvas />
+                  </>
+                )}
+                {(b.scene === 'flag' || b.scene === 'bass') && (
+                  <span className={b.scene === 'flag' ? 'r-walk' : undefined} aria-hidden="true" style={{ position: 'absolute', right: -4, bottom: 6, width: 114, height: 84 }}>
+                    <span className="r-bob" style={{ position: 'absolute', inset: 0 }}>
+                      <span style={{ position: 'absolute', inset: 0, overflow: 'hidden', transform: 'scaleX(-1)' }}>
+                        <img className="pix" src={NY_ASSET + 'result/saca_sheet.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 1026, height: 84 }} />
+                      </span>
+                    </span>
+                  </span>
+                )}
+                {b.scene === 'oops' && (
+                  <svg className="r-sink" viewBox="0 0 7 9" width="56" height="72" aria-hidden="true" shapeRendering="crispEdges" style={{ position: 'absolute', right: 44, top: 56, overflow: 'visible' }}>
+                    <path d="M1 0h1v9H1z" fill="#8A96BC" /><path d="M2 0h4v1H2zM2 1h5v1H2zM2 2h4v1H2z" fill="#6E7896" /><path d="M0 8h3v1H0z" fill="#4C523F" />
+                  </svg>
+                )}
+                {bubs.map((u) => <span key={u.d} className="r-bub" aria-hidden="true" style={{ position: 'absolute', left: u.x, top: u.y, width: u.s, height: u.s, boxSizing: 'border-box', border: '1px solid #D8FAFF', background: 'rgba(159,230,242,.25)', animationDelay: `${u.d}s` }} />)}
+                <div className="scan" style={{ opacity: 0.35 }} />
+              </div>
+            </div>
+          </div>
+
+          <div className="r-in3 px2 box"><div className="px2" style={{ padding: '11px 14px 12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span role="img" aria-label={`ボスのゲージ ${before} から ${after}（最大 ${FULL}）`} style={{ marginLeft: 'auto', display: 'flex', alignItems: 'baseline', gap: 6, whiteSpace: 'nowrap' }}>
+                <span className="arc" style={{ fontSize: 8, color: '#9FC3DA' }}>{f3(before)} →</span><span className="arc" style={{ fontSize: 13, color: '#FFFFFF' }}>{f3(after)}</span><span className="arc" style={{ fontSize: 8, color: '#9FC3DA' }}>/{f3(FULL)}</span>
+              </span>
+            </div>
+            <div style={{ position: 'relative', height: 8, marginTop: 9, background: 'rgba(234,246,255,.1)' }}>
+              <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${((after / FULL) * 100).toFixed(2)}%`, background: 'repeating-linear-gradient(90deg,#FF5068 0 6px,rgba(0,0,0,0) 6px 8px)' }} />
+              <div className="r-bar" style={{ position: 'absolute', left: `${((after / FULL) * 100).toFixed(2)}%`, top: 0, bottom: 0, width: `max(4px, ${((Math.max(0, before - after) / FULL) * 100).toFixed(2)}%)`, background: '#FFFFFF', boxShadow: '0 0 6px #FFB4C0' }} />
+            </div>
+            {kill && <div className="dot" style={{ marginTop: 8, fontSize: 11, color: '#9FC3DA' }}>全チームのゲージは満タンに戻る</div>}
+          </div></div>
+
+          <div className="r-in3 px2 box"><div className="px2" style={{ padding: '11px 14px 6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span className="dot" style={{ fontSize: 12, color: '#9FC3DA' }}>MVP スコア</span><span className="arc" style={{ marginLeft: 'auto', fontSize: 13, color: '#FFFFFF' }}>+{mvpRows.reduce((t, m) => t + m.p, 0)}</span></div>
+            <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column' }}>
+              {mvpRows.map((m) => (
+                <div key={m.t} style={{ display: 'flex', alignItems: 'center', gap: 8, height: 26, borderTop: '1px solid rgba(234,246,255,.08)' }}><span className="dot" style={{ fontSize: 12, color: '#EAF6FF' }}>{m.t}</span><span className="arc" style={{ fontSize: 8, color: '#9FC3DA' }}>{f3(m.v)}</span><span className="arc" style={{ marginLeft: 'auto', fontSize: 9, color: '#EAF6FF' }}>+{m.p}</span></div>
+              ))}
+            </div>
+          </div></div>
+
+          {/* 板の「間違えた問題」「チェックした問題」は出さない: ボス戦は ○× だけ（正答・解説なし・先生）で、答えた番号も「あとで復習」も Proxy に無い */}
+          {mk.n > 0 && (
+            <div className="r-in3 px2 box"><div className="px2" style={{ padding: '11px 14px 8px' }}>
+              <div className="dot" style={{ display: 'flex', alignItems: 'center', fontSize: 12, color: '#9FC3DA' }}>問題<span style={{ marginLeft: 'auto', display: 'flex', gap: 12, fontSize: 11 }}><span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Mk ok s={10} />表</span><span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Mk ok={false} s={10} />裏</span></span></div>
+              <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column' }}>
+                {mk.rows.map((r, i) => {
+                  const at = r.acts.flat();
+                  return (
+                    <div key={i} role="img" aria-label={`${r.r != null ? `ラウンド ${r.r} · ` : ''}攻撃 ${at.length} 問中 ${at.filter(Boolean).length} 問 表${r.defs.length ? ` · 防御 ${r.defs.map((x) => (x ? '表' : '裏')).join('・')}` : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 26, borderTop: '1px solid rgba(234,246,255,.08)' }}>
+                      <span className="arc" style={{ width: 22, flex: 'none', fontSize: 7, color: '#9FC3DA' }}>{r.r != null ? 'R' + r.r : ''}</span>
+                      <span style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px' }}>{r.acts.map((a, j) => <span key={j} style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>{a.map((x, q) => <Mk key={q} ok={x} />)}</span>)}</span>
+                      <span className="dot" style={{ minWidth: 46, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 5, fontSize: 11, color: '#9FC3DA' }}>防{r.defs.length ? r.defs.map((x, q) => <Mk key={q} ok={x} />) : <span>—</span>}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div></div>
           )}
         </div>
         <div className="nyp-foot">
           <div className="pxtop" style={{ padding: '2px 2px 0', background: '#3D74B8' }}>
-            <div className="pxtop" style={{ padding: '16px 16px calc(26px + env(safe-area-inset-bottom, 0px))', background: '#06142C', display: 'flex' }}>
-              <button type="button" className="nyp-cta px2 dot" style={{ flex: 1, background: '#55BDCE' }} onClick={onBoard}>盤面へ</button>
+            <div className="pxtop" style={{ padding: '16px 16px calc(26px + env(safe-area-inset-bottom, 0px))', background: '#06142C', display: 'flex', gap: 8 }}>
+              <span style={{ flex: 1, filter: `drop-shadow(3px 3px 0 ${L.btnSh}) drop-shadow(0 0 10px ${L.glow})` }}><button type="button" className="nyp-cta px2 dot" style={{ background: L.btnBg }} onClick={onBoard}>盤面へ ▶</button></span>
             </div>
           </div>
         </div>

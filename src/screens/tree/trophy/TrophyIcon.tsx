@@ -79,8 +79,10 @@ const gid = (g: ToastGrade) => g.toLowerCase();
 const EVENT_TROPHY_KINDS = new Set(['halloween', 'bottle']);
 /** クリスマスの杯（ボード R01 の決定版・44×40 の 12 倍の PNG）*/
 export const XMAS_TROPHY_IMG = '/tree/brand/ev/xmas/trophy_xmas.png';
+/** お正月の杯（ボード R01 の B 宝船・466×496・トーストと同じ絵）*/
+export const NY_TROPHY_IMG = '/tree/newyear/toast/cup.png';
 export const eventTrophyImg = (kind?: string | null) =>
-  kind === 'xmas' ? XMAS_TROPHY_IMG : `/tree/brand/ev/icon_trophy_ev_${kind && EVENT_TROPHY_KINDS.has(kind) ? kind : 'halloween'}.svg`;
+  kind === 'xmas' ? XMAS_TROPHY_IMG : kind === 'newyear' ? NY_TROPHY_IMG : `/tree/brand/ev/icon_trophy_ev_${kind && EVENT_TROPHY_KINDS.has(kind) ? kind : 'halloween'}.svg`;
 export const EVENT_TROPHY_IMG = eventTrophyImg('halloween');
 
 /** グラデの定義（画面に 1 つ）*/
@@ -148,7 +150,8 @@ export function TrophyIcon({
         width={size}
         height={size}
         className={className}
-        style={{ display: 'block', objectFit: 'contain', imageRendering: 'pixelated', ...style }}
+        // お正月の杯は大きい絵を縮めて置く（板 R01 は pixelated なし）
+        style={{ display: 'block', objectFit: 'contain', imageRendering: eventKind === 'newyear' ? undefined : 'pixelated', ...style }}
       />
     );
   }

@@ -868,7 +868,12 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       isArena
         ? 'CHAMPION ARENA › '
         : isNy
-          ? `${nyInfo?.title ?? 'RULE THE WAVES'} · ${subjectName} › `
+          ? (
+            // ボード M03「攻撃 · 青嵐 · 化学」
+            <>
+              <span style={{ color: '#EAF6FF' }}>{nyInfo?.title ?? 'RULE THE WAVES'}</span> · {subjectName}
+            </>
+          )
         : isXmas
           ? (
             // ボード E03「マーク演習 · 化学 · 2 回目」
@@ -963,7 +968,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
             {q.answer.kind === 'choice' && q.answer.group === 'unordered' && k === 0 ? '（順不同）' : ''}
           </div>
         )}
-        <div className="tr-choices">
+        <div className="tr-choices" style={isNy && (b.choices || 10) <= 6 ? { gridTemplateColumns: `repeat(${b.choices || 10},minmax(0,1fr))` } : undefined}>
           {Array.from({ length: b.choices || 10 }, (_, i) => i + (b.min ?? 1)).map((n) => {
             const on = picks[q.id]?.[k] === String(n);
             return (
@@ -975,7 +980,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
                 aria-pressed={on}
                 onClick={() => pick(q.id, k, n, boxesOf(q).length)}
               >
-                {choiceText(b, n)}
+                {isNy ? circled(choiceText(b, n)) : choiceText(b, n)}
               </button>
             );
           })}
@@ -1017,10 +1022,12 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
     return (
       <div className={rootClass(playRoot)}>
         <div className={`tr-overlay${isArena ? ' tr-ar-overlay' : ''}`}>
-          <div className={isArena ? 'tr-ar-dialog' : 'tr-card'} role="alertdialog" aria-label={isArena ? '挑戦の終了' : 'テストの終了'}>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>{ended.reason === 'timeup' ? '時間切れ' : isArena || isNy ? '挑戦は終了しました' : isMsg ? '採点しました' : isXmas ? 'マーク演習は終了しました' : 'テストは終了しました'}</div>
+          <div className={isArena ? 'tr-ar-dialog' : isNy && ended.reason !== 'quit' ? 'tr-card is-away' : 'tr-card'} role="alertdialog" aria-label={isArena || isNy ? '挑戦の終了' : 'テストの終了'}>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{ended.reason === 'timeup' ? '時間切れ' : isNy ? (ended.reason === 'quit' ? '中断した' : '画面を離れた') : isArena || isNy ? '挑戦は終了しました' : isMsg ? '採点しました' : isXmas ? 'マーク演習は終了しました' : 'テストは終了しました'}</div>
             <div style={{ color: 'var(--tr-sub)', fontSize: 13, lineHeight: 1.8 }}>
-              {isMsg ? (
+              {isNy ? (
+                <>決定した <b className="tr-num">{ended.decided}</b> 問で採点</>
+              ) : isMsg ? (
                 <>{why}選んでいた答えで採点{done ? 'しました' : 'します'}。</>
               ) : (
                 <>{why}決定した <b className="tr-num">{ended.decided}</b> 問（{totalQ} 問中）で採点{done ? 'しました' : 'します'}。</>
@@ -1033,7 +1040,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
                 className={isArena ? 'tr-ar-btn' : 'tr-cta'}
                 onClick={() => (isArena ? onArenaDone?.(done as ArenaResult) : doneWith(done))}
               >
-                結果を見る
+                {isNy ? '採点' : '結果を見る'}
               </button>
             ) : ended.error ? (
               !ended.final && (
@@ -1048,7 +1055,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
             )}
             {!done && (
               <button type="button" className={isArena ? 'tr-ar-btn2' : 'tr-ghost'} style={isArena ? { height: 50 } : undefined} disabled={ended.sending} onClick={onExit}>
-                ツリーへ戻る
+                {isNy ? '盤面へ戻る' : 'ツリーへ戻る'}
               </button>
             )}
           </div>
@@ -1056,6 +1063,28 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       </div>
     );
   }
+
+  const progress = (
+          <div className="tr-progress">
+            {RETRO ? (
+              // レトロ寄りの見た目（ボード R04 / A07r）: 問題数ぶんのマス（済み = 主色・今 = 白・まだ = 14%）
+              <div className="tr-qpips" role="img" aria-label={`${totalQ} 問中 ${Math.min(doneQ + 1, totalQ)} 問目`} style={{ ['--pip' as string]: col }}>
+                {Array.from({ length: totalQ }, (_, i) => (
+                  <i key={i} className={i < doneQ ? 'is-done' : i < doneQ + qs.length ? 'is-now' : undefined} />
+                ))}
+              </div>
+            ) : (
+              <div>
+                <i style={{ width: `${(doneQ / totalQ) * 100}%`, background: col }} />
+              </div>
+            )}
+            <span className="tr-num" style={{ fontSize: 13, fontWeight: 700 }}>
+              {Math.min(doneQ + 1, totalQ)}
+              {qs.length > 1 ? `–${doneQ + qs.length}` : ''}
+              <span style={{ color: 'var(--tr-sub)', fontWeight: 500 }}>{isNy ? '/' : ' / '}{totalQ}</span>
+            </span>
+          </div>
+  );
 
   return (
     <div className={rootClass(playRoot)}>
@@ -1087,29 +1116,24 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
             {isBack && <span className="ab-pill">ABYSS</span>}
             {isArena && <img src={CROWN_MONO} alt="" className="tr-ar-chipcrown" style={{ width: 16 }} />}
             {crumb}
-            <span style={{ color: col, fontWeight: 700 }}>{playKindLabel((arenaLike || isEvent || isFieldTest) && first ? first.type : session.qtype)}</span>
+            {!isNy && <span style={{ color: col, fontWeight: 700 }}>{playKindLabel((arenaLike || isEvent || isFieldTest) && first ? first.type : session.qtype)}</span>}
           </div>
-          <div className="tr-progress">
-            {RETRO ? (
-              // レトロ寄りの見た目（ボード R04 / A07r）: 問題数ぶんのマス（済み = 主色・今 = 白・まだ = 14%）
-              <div className="tr-qpips" role="img" aria-label={`${totalQ} 問中 ${Math.min(doneQ + 1, totalQ)} 問目`} style={{ ['--pip' as string]: col }}>
-                {Array.from({ length: totalQ }, (_, i) => (
-                  <i key={i} className={i < doneQ ? 'is-done' : i < doneQ + qs.length ? 'is-now' : undefined} />
-                ))}
-              </div>
-            ) : (
-              <div>
-                <i style={{ width: `${(doneQ / totalQ) * 100}%`, background: col }} />
-              </div>
-            )}
-            <span className="tr-num" style={{ fontSize: 13, fontWeight: 700 }}>
-              {Math.min(doneQ + 1, totalQ)}
-              {qs.length > 1 ? `–${doneQ + qs.length}` : ''}
-              <span style={{ color: 'var(--tr-sub)', fontWeight: 500 }}> / {totalQ}</span>
-            </span>
-          </div>
+          {!isNy && progress}
         </div>
         <div className="tr-timer">
+          {isNy ? (
+            // ボード M03: 時計（この問題の経過 + 解答時間の増減）とタイム（25 未満は赤）。全体の残りは板に無い → 残り少ないときだけ出す
+            <div>
+              <span className="tr-num" role="timer">{fmtTime(Math.min(bonusElapsed, limitMs))}</span>
+              <small>
+                タイム <b className="tr-num" style={{ color: bonus >= 25 ? '#9FE6F2' : '#FF8A98' }}>+{bonus}</b>
+              </small>
+              {arenaLimitMs > 0 && arenaLimitMs - arenaUsedMs <= ARENA_LOW_MS && (
+                <small className="tr-num" style={{ color: '#FF5A5A' }}>全体の残り {fmtTime(Math.max(0, arenaLimitMs - arenaUsedMs))}</small>
+              )}
+            </div>
+          ) : (
+          <>
           <div className="tr-num" style={autoNext && limitMs - elapsed <= TIME_LOW_MS ? { color: '#FF5A5A' } : undefined}>
             <Ico id="i-clock" size={13} />
             {fmtTime(autoNext ? Math.min(elapsed, limitMs) : elapsed)}
@@ -1128,7 +1152,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
             <small style={{ color: alpha(T.text, 0.45) }}>時間ボーナスなし</small>
           ) : (
             <small className="tr-num" style={{ color: bonus > 0 ? T.accent : alpha(T.text, 0.45) }}>
-              {isNy ? 'タイム' : 'タイムボーナス'} +{bonus}
+              タイムボーナス +{bonus}
             </small>
           )}
           {arenaLike && arenaLimitMs > 0 && (
@@ -1136,7 +1160,16 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
               全体の残り {fmtTime(Math.max(0, arenaLimitMs - arenaUsedMs))}
             </small>
           )}
+          </>
+          )}
         </div>
+        {isNy && (
+          // ボード M03 の 2 段目: 10 問の進み・n/10・あとで復習
+          <div className="tr-nyrow">
+            {progress}
+            {!isSet && !isBack && first && mark(first.id)}
+          </div>
+        )}
       </div>
 
       {extraNote && !timeUp && (
@@ -1300,6 +1333,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
         ) : (
           first && (
             <>
+              {!isNy && (
               <div className="tr-pad-head">
                 <span>解答をえらぶ</span>
                 <span className="tr-member-right">
@@ -1309,6 +1343,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
                   {mark(first.id)}
                 </span>
               </div>
+              )}
               {renderChoices(first, false)}
             </>
           )
@@ -1328,7 +1363,7 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
           </button>
         ) : (
           <button type="button" className="tr-cta" disabled={!allPicked || submitting} onClick={() => decide()}>
-            {submitting ? '採点中…' : isLast ? '決定して採点へ' : '決定'}
+            {submitting ? '採点中…' : isLast ? (isNy ? '決定して採点' : '決定して採点へ') : '決定'}
           </button>
         )}
         {isXmas && <div className="xbp-leave xm-dot">画面を離れると、その時点の解答で採点して終了</div>}
@@ -1381,16 +1416,16 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
       {confirmExit && (
         <div className={`tr-overlay${isArena ? ' tr-ar-overlay' : ''}`} role="dialog" aria-label="中断の確認">
           <div className={isArena ? 'tr-ar-dialog' : 'tr-card'}>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>{isMsg ? 'やめますか？' : '中断しますか？'}</div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{isNy ? '中断する？' : isMsg ? 'やめますか？' : '中断しますか？'}</div>
             <div style={isArena ? { color: 'var(--tr-sub)', fontSize: 13, lineHeight: 1.8 } : { color: 'var(--tr-sub)' }}>
-              {isArena
+              {isNy
+                ? <>決定した <b className="tr-num">{doneQ}</b> 問で採点</>
+                : isArena
                 ? '中断すると、今シーズンの挑戦はここで終了し、決定した問題だけで採点します（続きは解けません・やり直しもできません）。'
                 : isEventTest
                   ? '中断すると、テストはここで終了し、決定した問題だけで採点します（受けられるのは 1 回だけで、続きは解けません）。'
                   : isXmas
                     ? '中断すると、マーク演習はここで終了し、決定した問題だけで採点します（今日の 1 回を使います・続きは解けません）。'
-                  : isNy
-                    ? '中断すると、この挑戦はここで終了し、決定した問題だけで採点します（今日の 1 回を使います・続きは解けません）。'
                   : isMsg
                     ? `やめると、いま選んでいる答えで採点します（${isBoss ? '1 回だけで、やり直しはできません' : isInvite ? '招待状は 1 回だけで、やり直しはできません' : 'ボトルは 1 回だけ解けます'}）。`
                     : 'この挑戦の解答は記録されません。'}

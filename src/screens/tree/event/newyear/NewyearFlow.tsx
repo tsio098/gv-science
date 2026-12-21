@@ -366,7 +366,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
         <NyBossEntry cell={boss.cell} onBack={() => setBoss(null)} onStarted={(v) => setBoss({ k: v.done ? 'result' : 'battle', view: v })} />
       )}
       {sc === 'board' && !play && !duel && boss?.k === 'battle' && <NyBossBattle key={boss.view.id} init={boss.view} onEnd={(v) => setBoss({ k: 'result', view: v })} />}
-      {sc === 'board' && !play && !duel && boss?.k === 'result' && <NyBossResult view={boss.view} onBoard={() => { setBoss(null); setBoardKey((x) => x + 1); }} />}
+      {sc === 'board' && !play && !duel && boss?.k === 'result' && <NyBossResult view={boss.view} team={view.me?.slot != null ? { slot: view.me.slot, name: teamName(view.me.slot) } : null} onBoard={() => { setBoss(null); setBoardKey((x) => x + 1); }} />}
       {sc === 'board' && !play && !duel && !boss && parts && <NyPartsScreen onBack={() => setParts(false)} />}
       {sc === 'board' && !play && !duel && !boss && !parts && story && (
         <NyStory onBack={() => { setStory(false); setBoardKey((x) => x + 1); }} onParts={() => { setStory(false); setParts(true); }} />

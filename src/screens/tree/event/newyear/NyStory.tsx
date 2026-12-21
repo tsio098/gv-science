@@ -429,6 +429,7 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
                 <Wear skill={got.part} />
                 <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <b className="mc" style={{ fontSize: 16, color: '#1E5631' }}>パーツ　{partName(got.part)}</b>
+                  {/* 板 Y05・Y15・Y25 は「頭の枠 · ボス戦のスキルが 1 つ増える」と短い効果も出すが、135 個の短い文の元が無いので枠だけ */}
                   {slot && <span style={{ fontSize: 12, color: '#1E5631' }}>{slot}の枠</span>}
                 </span>
                 <button type="button" onClick={onParts} style={{ minHeight: 44, padding: '0 8px', border: 0, background: 'transparent', fontSize: 13, fontWeight: 700, color: '#1E5631', textDecoration: 'underline', cursor: 'pointer' }}>着ける</button>
@@ -480,7 +481,8 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
       })
       .finally(() => setBusy(false));
   };
-  const effT = (c: NyStoryChoice) => { const e = effOf(c.eff); return e && 'k' in e ? `${e.t}（${e.k}）` : null; };
+  // 揚げた旗（板 Y04・Y14）は選ぶ前と同じ「今日　…」・場面の今日の道（板 Y01・Y21）は「…（今日）」
+  const effT = (c: NyStoryChoice) => { const e = effOf(c.eff); return e && 'k' in e ? (first ? `${e.k}　${e.t}` : `${e.t}（${e.k}）`) : null; };
   const toolOf = (c: NyStoryChoice) => { const e = effOf(c.eff); return e && 'tool' in e ? e.tool : null; };
   const nextLine = v.day < v.last && <p style={{ margin: 0, fontSize: 13, color: '#5E564B', borderTop: '1px solid #DDD2BC', paddingTop: 10 }}>次の場面　{md(v.day + 1)}5:00</p>;
 

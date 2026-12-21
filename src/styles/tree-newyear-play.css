@@ -85,3 +85,58 @@
 @keyframes nyp-hopY { 0% { transform: translateY(0) } 10% { transform: translateY(-18px) } 20% { transform: translateY(-33px) } 30% { transform: translateY(-39px) } 40% { transform: translateY(-33px) } 50% { transform: translateY(-18px) } 60% { transform: translateY(0) } 70% { transform: translateY(-3px) } 80%, 100% { transform: translateY(0) } }
 @keyframes nyp-shadowHop { 0% { transform: scaleX(1) } 30% { transform: scaleX(.62) } 50% { transform: scaleX(.55) } 75% { transform: scaleX(.8) } 100% { transform: scaleX(1) } }
 @media (prefers-reduced-motion: reduce) { .nyp-stage * { animation: none !important } }
+
+/* お正月の挑戦の出題（PlayScreen の .tr-play.is-ny・ボード M03_play の色と寸法）。枠は tree-retro.css の --rf-*・--rx-* に色を渡す */
+.tr-root.is-retro.tr-play.is-ny {
+  --tr-page: linear-gradient(180deg, #0B2A4C 0%, #06142C 40%, #040B1A 100%);
+  --tr-ground: #040B1A; --tr-ground-rgb: 2, 8, 20;
+  --tr-text: #EAF6FF; --tr-text-rgb: 234, 246, 255; --tr-sub: #9FC3DA;
+  --tr-accent: #55BDCE; --tr-accent-rgb: 85, 189, 206; --tr-on: #02101E; --tr-check: #B9A6FF;
+  --tr-card: #071630; --rx-face: #071630; --rx-card: rgba(3, 10, 28, .92); --rx-side: #1F5A7A; --rx-edge: #3D74B8;
+}
+.tr-root.is-retro.tr-play.is-ny > .tr-bar { flex-wrap: wrap; gap: 11px 10px; }
+.tr-root.is-retro.tr-play.is-ny .tr-iconbtn { --rf-edge: #3D74B8; --rf-face: #071630; }
+.tr-root.is-retro.tr-play.is-ny .tr-crumb { font-size: 13px; line-height: 16px; color: #9FC3DA; }
+.tr-root.is-retro.tr-play.is-ny .tr-timer > div { --rf-edge: #3D74B8; --rf-face: rgba(3, 10, 28, .92); padding: 8px 12px; flex-direction: column; align-items: flex-end; gap: 6px; color: #EAF6FF; font-size: 12px; line-height: 1; }
+.tr-root.is-retro.tr-play.is-ny .tr-timer > div > span { color: #EAF6FF; }
+.tr-root.is-retro.tr-play.is-ny .tr-timer > div > small { font-size: 10px; line-height: 1; color: #9FC3DA; font-weight: 400; }
+.tr-root.is-retro.tr-play.is-ny .tr-timer > div > small > b { font-size: 7px; font-weight: 400; }
+.tr-root.is-retro.tr-play.is-ny .tr-nyrow { flex: 0 0 100%; height: 26px; display: flex; align-items: center; gap: 10px; }
+.tr-root.is-retro.tr-play.is-ny .tr-progress { flex: 1; min-width: 0; gap: 10px; }
+.tr-root.is-retro.tr-play.is-ny .tr-qpips { filter: none; }
+.tr-root.is-retro.tr-play.is-ny .tr-qpips > i { box-sizing: border-box; border: 1px solid #3D74B8; background: rgba(234, 246, 255, .06); }
+.tr-root.is-retro.tr-play.is-ny .tr-qpips > i.is-done { border-color: #55BDCE; background: #55BDCE; }
+.tr-root.is-retro.tr-play.is-ny .tr-qpips > i.is-now { border-color: #9FE6F2; background: #071630; box-shadow: 0 0 8px rgba(159, 230, 242, .6); }
+.tr-root.is-retro.tr-play.is-ny .tr-progress > .tr-num { font-size: 11px !important; }
+.tr-root.is-retro.tr-play.is-ny .tr-progress > .tr-num > span { font-size: 7px; margin-left: 4px; color: #9FC3DA !important; }
+.tr-root.is-retro.tr-play.is-ny .tr-mark { color: #9FC3DA; border-color: rgba(234, 246, 255, .35); }
+.tr-root.is-retro.tr-play.is-ny .tr-mark.is-on { color: #B9A6FF; border-color: #B9A6FF; }
+.tr-root.is-retro.tr-play.is-ny .tr-mark.is-on .tr-mark-box { color: #14161C; }
+.tr-root.is-retro.tr-play.is-ny .tr-frame { --rf-edge: #3D74B8; --rf-face: #F7F8FB; --rf-w: 2px; --rf-filter: drop-shadow(4px 4px 0 #02101E); padding: 2px; }
+.tr-root.is-retro.tr-play.is-ny .tr-paper { --rf-edge: #F7F8FB; --rf-face: #F7F8FB; padding: 16px 16px 18px; color: #14161C; }
+.tr-root.is-retro.tr-play.is-ny .tr-ch { --rf-edge: #3D74B8; --rf-face: #071630; font-family: var(--tr-font-ui); color: #EAF6FF; }
+.tr-root.is-retro.tr-play.is-ny .tr-ch.is-sel { --rf-edge: #9FE6F2; --rf-face: #55BDCE; --rf-filter: none; color: #02101E; }
+.tr-root.is-retro.tr-play.is-ny .tr-cta { --rf-filter: drop-shadow(3px 3px 0 #1F5A7A) drop-shadow(0 0 10px rgba(85, 189, 206, .45)); font-size: 15px; }
+.tr-root.is-retro.tr-play.is-ny .tr-cta:disabled { --rf-edge: #16305E; --rf-face: #16305E; --rf-filter: none; color: #5A7A9A; }
+/* 中断・終了の箱（M03 の「中断する？」「画面を離れた」）*/
+.tr-root.is-retro.tr-play.is-ny .tr-overlay { background: rgba(2, 8, 20, .78); }
+.tr-root.is-retro.tr-play.is-ny .tr-overlay:has(> .is-away) { background: rgba(2, 8, 20, .86); }
+.tr-root.is-retro.tr-play.is-ny .tr-overlay > .tr-card { --rf-edge: #3D74B8; --rf-w: 2px; --rf-face: rgba(3, 10, 28, .92); --rf-filter: none; max-width: none; padding: 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 8px; text-align: left; }
+.tr-root.is-retro.tr-play.is-ny .tr-overlay > .tr-card.is-away { --rf-edge: #FFD86B; }
+.tr-root.is-retro.tr-play.is-ny .tr-overlay > .tr-card > div { grid-column: 1 / -1; font-size: 12px !important; line-height: 1.4 !important; font-weight: 400 !important; color: #9FC3DA; }
+.tr-root.is-retro.tr-play.is-ny .tr-overlay > .tr-card > div:first-child { font-size: 17px !important; color: #EAF6FF; }
+.tr-root.is-retro.tr-play.is-ny .tr-overlay > .tr-card > div > b { font-size: 8px; font-weight: 400; color: #EAF6FF; }
+.tr-root.is-retro.tr-play.is-ny .tr-overlay > .tr-card > button { height: 48px; font-size: 15px; --rf-filter: none; }
+.tr-root.is-retro.tr-play.is-ny .tr-overlay > .tr-card > button:only-of-type { grid-column: 1 / -1; }
+.tr-root.is-retro.tr-play.is-ny .tr-overlay > .tr-card > .tr-ghost { --rf-edge: #3D74B8; --rf-face: #071630; }
+.tr-root.is-retro.tr-play.is-ny .tr-overlay > .tr-card.is-away > .tr-cta { --rf-edge: #FFD86B; --rf-face: #FFD86B; color: #2A1A00; }
+/* スマホの縦の並び（iPad 横は tree.css の 2 列のまま・色だけ M03）*/
+@media (max-width: 899px) {
+  .tr-root.is-retro.tr-play.is-ny > .tr-bar { padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 0 14px; }
+  .tr-root.is-retro.tr-play.is-ny > .tr-qarea { padding: 7px 16px 16px 14px; }
+  .tr-root.is-retro.tr-play.is-ny > .tr-pad { isolation: isolate; background: #3D74B8; padding: 18px 18px calc(var(--tr-bottom) + 26px); gap: 12px; }
+  .tr-root.is-retro.tr-play.is-ny > .tr-pad::before { content: ''; position: absolute; inset: 2px 2px 0; z-index: -1; background: #06142C; clip-path: var(--pxtop); }
+  .tr-root.is-retro.tr-play.is-ny > .tr-pad .tr-choices { gap: 6px; }
+  .tr-root.is-retro.tr-play.is-ny > .tr-pad .tr-ch { height: 60px; font-size: 24px; }
+  .tr-root.is-retro.tr-play.is-ny > .tr-pad > .tr-cta { height: 52px; }
+}

@@ -16,7 +16,7 @@ export interface NyWorldData {
   slot: number | null;
   isolated: number[];
   marks: { cell: number; kind: string; slot: number }[];
-  koma: { cell: number; slot: number; name: string; me: boolean }[];
+  koma: { cell: number; slot: number; name: string; me: boolean; hit?: boolean }[];
   /** 自分のコマを動かせる数（1 以上なら、コマの隣の自軍の海が緑の点線）*/
   moves?: number;
 }
@@ -421,11 +421,14 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       imh.instanceMatrix.needsUpdate = true; if (imh.instanceColor) imh.instanceColor.needsUpdate = true; vox.add(imh); voxH = (maxY - minY + 1) * BS;
     }).catch(() => {});
     hole.set(bx, bz, 21.4, 0);
-    const B0 = { tick(t, dt) {
+    // o = 撃破の演出（M09・makeBossDown が入れる）: のたうつ thrash・沈む sink・傾く tilt・渦が閉じる close・消す hide。無ければいつもの動き
+    const B0 = { c, o: null, tick(t, dt) {
+      const o = B0.o || {}, vs = Math.max(0.001, 1 - (o.close || 0)), sk = o.sink || 0;
+      g.visible = !o.hide; vtx.scale.set(vs, 1, vs); hole.z = o.hide ? 0 : 21.4 * vs;
       fun.rotation.y -= dt * 0.9; ring.material.opacity = 0.55 + 0.4 * (Math.floor(t * 2.5) % 2);
-      vox.position.y = -voxH * 0.26 + Math.sin(t * 1.3) * 1.2;
-      vox.rotation.y = Math.sin(t * 0.7) * 0.28; vox.rotation.z = Math.sin(t * 1.1) * 0.03;
-      SP.forEach((p, i) => { const u = (t * 0.35 + p.ph) % 1, a = p.a - t * 1.6 - u * 3, rr = 22 * (1 - u * 0.85), y = -14 * Math.pow(u, 1.7) + 0.6 + Math.sin(u * Math.PI) * 2.5;
+      vox.position.y = -voxH * 0.26 + Math.sin(t * 1.3) * 1.2 * (1 - sk) - 60 * sk;
+      vox.rotation.y = Math.sin(t * 0.7) * 0.28 + Math.sin(t * 21) * 0.25 * (o.thrash || 0); vox.rotation.z = Math.sin(t * 1.1) * 0.03 + (o.tilt || 0);
+      SP.forEach((p, i) => { const u = (t * 0.35 + p.ph) % 1, a = p.a - t * 1.6 - u * 3, rr = 22 * (1 - u * 0.85) * vs, y = -14 * Math.pow(u, 1.7) + 0.6 + Math.sin(u * Math.PI) * 2.5;
         spray.setMatrixAt(i, M4(Math.cos(a) * rr, y, Math.sin(a) * rr, a, 0, 0, p.s * (1 - u * 0.6))); });
       spray.instanceMatrix.needsUpdate = true; } };
     return B0;
@@ -438,17 +441,21 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     body: V([[4.4, 4.4], [3.4, 6.4], [2.7, 9.5], [2.3, 12.4], [2.3, 13.2]]),
     collar: V([[2.3, 13.2], [4.3, 13.6], [4.6, 14.6], [3.7, 15.2], [2.2, 15.5], [0, 15.5]]) }; })();
   function komaMesh(k) {
-    const g = new T.Group(), tc = TEAM[k.slot] || TEAM[1], gem = k.me ? '#00E5FF' : tc[0], halos = [];
+    const g = new T.Group(), tc = TEAM[k.slot] || TEAM[1], halos = [];
+    // 今日もう挑戦された子は宝石を消して全体を灰に（板 M01 の kCols）
+    const c = k.hit ? { head: '#4A5373', body: '#4A5373', metal: '#6E7896', base: '#2E3552', band: '#4A5373', gem: '#2E3552' } : { head: '#C6CEDF', body: '#98A2BC', metal: '#C6CEDF', base: '#6E7896', band: tc[1], gem: k.me ? '#00E5FF' : tc[0] }, gem = c.gem;
     const b = new B();
-    b.add(new T.LatheGeometry(PAWN.base, 14), '#6E7896');
-    b.add(new T.LatheGeometry(PAWN.skirt, 14), '#C6CEDF');
-    b.add(new T.LatheGeometry(PAWN.body, 14), '#98A2BC');
-    b.add(new T.LatheGeometry(PAWN.collar, 14), '#C6CEDF');
-    b.add(new T.IcosahedronGeometry(4.3, 1), '#C6CEDF', M4(0, 19.6, 0));
-    b.add(new T.TorusGeometry(7.45, 0.42, 4, 20).rotateX(Math.PI / 2), tc[1], M4(0, 0.5, 0));
-    b.add(new T.TorusGeometry(2.75, 0.55, 4, 14).rotateX(Math.PI / 2), tc[1], M4(0, 12.6, 0));
+    b.add(new T.LatheGeometry(PAWN.base, 14), c.base);
+    b.add(new T.LatheGeometry(PAWN.skirt, 14), c.metal);
+    b.add(new T.LatheGeometry(PAWN.body, 14), c.body);
+    b.add(new T.LatheGeometry(PAWN.collar, 14), c.metal);
+    b.add(new T.IcosahedronGeometry(4.3, 1), c.head, M4(0, 19.6, 0));
+    b.add(new T.TorusGeometry(7.45, 0.42, 4, 20).rotateX(Math.PI / 2), c.band, M4(0, 0.5, 0));
+    b.add(new T.TorusGeometry(2.75, 0.55, 4, 14).rotateX(Math.PI / 2), c.band, M4(0, 12.6, 0));
     g.add(b.mesh());
     const gm = new T.Mesh(new T.OctahedronGeometry(1.5, 0), new T.MeshBasicMaterial({ color: gem })); gm.position.y = 25.1; g.add(gm);
+    g.userData.halos = halos;
+    if (k.hit) return g;
     const h = new T.Sprite(new T.SpriteMaterial({ map: HALO_TEX, color: gem, opacity: 1, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
     h.position.set(0, 25.1, 0); h.scale.set(16, 16, 1); h.renderOrder = 5; g.add(h); halos.push(h);
     g.userData.halos = halos;
@@ -474,6 +481,16 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   function spr(tex, x, y, z, w, h) { const m = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false })); m.position.set(x, y, z); m.scale.set(w, h, 1); ov.add(m); fxObjs.push(m); }
   function addTo(par, o) { par.add(o); fxObjs.push(o); return o; }
   const isFort = (c) => c.mk === 'fort';
+  // 攻撃されるときの守備スコアの上乗せ（Proxy nyCond と同じ・足し算）: 砦 +20%・隣の同じチームの海に砦 +5%（いくつあっても 5%）・守る側のコマ +10%
+  // shortcut: 航海記の守備スコア +10%（guard の印）は自分のチームの分だけ入る（相手チームの印は見えない）、見せると決めたら Proxy の PUBLIC_MARKS に足す
+  const defUp = (c) => ({
+    tor: TORIDES.has(c.i) ? 0.2 : 0,
+    near: DIRS.some((_, k) => { const n = nb(c, k); return n && n.vis === 2 && n.kind === '' && n.own === c.own && TORIDES.has(n.i); }) ? 0.05 : 0,
+    koma: LAST && LAST.koma.some((k) => k.cell === c.i && k.slot === c.own) ? 0.1 : 0,
+    gd: LAST && LAST.marks.some((m) => m.kind === 'guard' && m.cell === c.i && m.slot === c.own) ? 0.1 : 0,
+  });
+  /** 上乗せの札（good = 自軍の分）と、3D の札 */
+  const upTags = (up, good, team) => (up.tor ? [tg('砦 守備スコア +20%', 'tower', good, team)] : []).concat(up.near ? [tg('砦の隣 守備スコア +5%', 'tower', good, team)] : []).concat(up.koma ? [tg('コマ 守備スコア +10%', 'shield', good, team)] : []).concat(up.gd ? [tg('航海記 守備スコア +10%', 'shield', good, team)] : []);
   const fxOf = (c) => {
     const E = c.own, ns = DIRS.map((_, k) => nb(c, k)), mine = (n) => n && n.vis === 2 && n.own === M && n.kind !== 'boss';
     const myN = ns.filter(mine).length, tsuru = myN >= 4, hasami = !tsuru && [0, 1, 2].some((i) => mine(ns[i]) && mine(ns[i + 3])), isoC = iso.has(c.i);
@@ -490,8 +507,8 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     if (gy) tm.push(['魚鱗', -4, 'gyorin']);
     if (!isoC && !tsuru) ns.forEach((n) => { if (n && n.own === E) add(n, 'shield', c); });
     const mult = 1 + Math.min(50, atk.reduce((s, a) => s + a[1], 0)) / 100;
-    const def = c.mk === 'toride' ? Math.round(c.def * 1.2) : c.def;
-    return { atk, tm, mult, def, need: (Math.floor(def / mult + 1e-6) + 1) / 10, lit };   // 守り（内部は 10 倍）を超えるのに要る攻めのスコア（点・0.1 刻み）
+    const up = defUp(c), tor = up.tor + up.near + up.gd, def = Math.round(c.def * (1 + tor + up.koma));   // Proxy と同じ順に足す（丸めをそろえる）
+    return { atk, tm, mult, def, up, need: (Math.floor(def / mult + 1e-6) + 1) / 10, lit };   // 守り（内部は 10 倍）を超えるのに要る攻めのスコア（点・0.1 刻み）
   };
   function showFx(c) {
     clearFx();
@@ -507,7 +524,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     });
     const tags = f.atk.map((a) => [a[0] + ' +' + a[1] + '%', a[2], a[2] === 'iso' ? FXC.iso : TEAM[M][0]])
       .concat(f.tm.map((t) => [t[0] + (t[1] < 0 ? ' ' : ' +') + t[1] + ' 秒', t[2], t[1] < 0 ? TEAM[M][0] : TEAM[c.own][0]]))
-      .concat(c.mk === 'toride' ? [['砦 +20%', 'tower', TEAM[c.own][0]]] : []);
+      .concat(f.up.tor ? [['砦 +20%', 'tower', TEAM[c.own][0]]] : []).concat(f.up.near ? [['砦の隣 +5%', 'tower', TEAM[c.own][0]]] : []).concat(f.up.koma ? [['コマ +10%', 'shield', TEAM[c.own][0]]] : []);
     tags.forEach(([str, kind, col], i) => spr(tagTex(str, col, kind), x, 34 + i * 8.4, z, 60, 7.5));
   }
 
@@ -528,8 +545,9 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     const t = TEAM[c.own][0], isoTag = iso.has(c.i) ? [tg('孤立', 'iso', false, c.own === M ? null : c.own)] : [];
     if (c.own === M) {
       if (isFort(c)) return Object.assign(s, { title: '自軍のマス · 要塞', g: TG[M], c: t, numK: '守備スコア', num: shown(c.def), tags: [tg('要塞 · 取られない', 'tower', true)], why: '要塞は補強できない' });
-      return Object.assign(s, { title: '自軍のマス' + (c.mk === 'toride' ? ' · 砦' : ''), g: TG[M], c: t, numK: '守備スコア', num: shown(c.mk === 'toride' ? c.def * 1.2 : c.def), numSub: c.mk === 'toride' ? '（' + shown(c.def) + '）' : '',
-        tags: isoTag.concat(c.mk === 'toride' ? [tg('砦 守備スコア +20%', 'tower', true)] : []).concat(c.enc >= 0 && c.enc !== M ? [tg('包囲 1 回目', 'iso', false, c.enc)] : []).concat(MINES.has(c.i) ? [tg('機雷', 'buff', true)] : []),
+      const up = defUp(c), ex = up.tor + up.near + up.gd + up.koma;   // Proxy と同じ順に足して丸める
+      return Object.assign(s, { title: '自軍のマス' + (c.mk === 'toride' ? ' · 砦' : ''), g: TG[M], c: t, numK: '守備スコア', num: shown(Math.round(c.def * (1 + up.tor + up.near + up.gd + up.koma))), numSub: ex ? '（' + shown(c.def) + '）' : '',
+        tags: isoTag.concat(upTags(up, true)).concat(c.enc >= 0 && c.enc !== M ? [tg('包囲 1 回目', 'iso', false, c.enc)] : []).concat(MINES.has(c.i) ? [tg('機雷', 'buff', true)] : []),
         condK: '補強', cond: 'スコア ' + shown(c.def) + ' を超えれば守備スコアを書き換え · 低ければそのまま', act: 'reinforce', btn: '補強' });
     }
     const tn = OPT.teamName(c.own);
@@ -537,9 +555,9 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     if (M == null) return Object.assign(s, { title: tn + ' のマス', g: TG[c.own], c: t, numK: '守備スコア', num: shown(c.def), tags: isoTag });
     const f = fxOf(c), need = f.need, no = need > 1000;
     const tags = f.atk.map((a) => tg(a[0] + ' +' + a[1] + '%', a[2], true)).concat(f.tm.map((x) => x[1] < 0 ? tg(x[0] + ' ' + x[1] + ' 秒', x[2], true) : tg(x[0] + ' +' + x[1] + ' 秒', x[2], false, c.own)));
-    if (c.mk === 'toride') tags.push(tg('砦 守備スコア +20%', 'tower', false, c.own));
+    tags.push(...upTags(f.up, false, c.own));
     if (SUPS.has(c.i)) tags.push(tg('支援マーク', 'buff', true));
-    return Object.assign(s, { title: tn + ' のマス', g: TG[c.own], c: t, numK: '守備スコア', num: shown(f.def), numSub: c.mk === 'toride' ? '（' + shown(c.def) + '）' : '', tags,
+    return Object.assign(s, { title: tn + ' のマス', g: TG[c.own], c: t, numK: '守備スコア', num: shown(f.def), numSub: f.def !== c.def ? '（' + shown(c.def) + '）' : '', tags,
       condK: '条件', cond: '正解 6 問以上 · スコア ' + (no ? '満点でも届かない' : need.toFixed(1) + ' 以上') + (f.mult > 1 ? '（×' + f.mult.toFixed(2) + '）' : ''), condC: no ? '#FFB4C0' : '#E8EEFF',
       // 見積もり（陣形だけ）で届かなくても止めない: 支援マーク・バフ・総攻撃で届くことがある（決めるのは挑戦の前の画面 = Proxy の条件）
       act: c.ch ? 'attack' : '', btn: '攻撃', sup: !!c.ch, why: c.ch ? '' : '隣に自軍のマスがない' });
@@ -870,6 +888,115 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       end: () => { clearTimeout(tm); el.removeEventListener('pointerdown', grab); scene.remove(grp); freeGroup(grp); [zBodyG, zLampG, zBodyM, zLit, zDim, zBox, zMat, zIco, zWh, zCy, zBl].forEach((x) => x.dispose()); },
     };
   }
+  // ---------- ボス撃破の演出（ボード M09 の seqTick をそのまま）: 最後の一撃 → ボスが沈む → マスが持ち上がって裏返る → 着地で水柱・しぶき・波紋・六角の輪と火花 → 錨
+  //   i = ボスのマス（update にはボスがまだいる形＝持ち主なしで渡す）・own = 占領したチーム・flash() = 白く光らせる要素・done() = BOSS DOWN! を出してよい（3.35 秒）
+  function makeBossDown(i, own, flash, done) {
+    const C = list[i], BC = bosses.find((b) => b.c === C); if (!C) { done(); return null; }
+    const ZC = TEAM[own] || TEAM[0], ZEND = 4.8, ZLAND = 3.0, ZDONE = 3.35;
+    const [ZBX, ZBZ] = W3(C.q, C.r);
+    const zcl = (v) => Math.max(0, Math.min(1, v)), zseg = (t, a, b) => zcl((t - a) / (b - a)), zsm = (f) => f * f * (3 - 2 * f);
+    const zIn = (f) => f * f * f, zOut = (f) => 1 - Math.pow(1 - f, 3);
+    const ZS = { s: performance.now(), userCam: false, told: false };
+    const SHK = new T.Vector3(), grp = new T.Group(); scene.add(grp);
+    const OI = ((C.r + OFF) * N + (C.q + OFF)) * 4;
+    const setOwn = (o) => { if (OWN_D[OI] !== o + 1) { OWN_D[OI] = o + 1; ownTex.needsUpdate = true; } };
+    const tell = () => { if (!ZS.told) { ZS.told = true; done(); } };
+    // 持ち上がるマス（上 = 渦の海・下 = 自チームの色）
+    const zTile = new T.Group(); zTile.visible = false; grp.add(zTile);
+    const zTileM = new T.Mesh(new T.CylinderGeometry(23.4, 23.4, 3.4, 6, 1), [new T.MeshLambertMaterial({ color: '#16305E' }), new T.MeshLambertMaterial({ color: '#0A1530' }), new T.MeshLambertMaterial({ color: ZC[0] })]);
+    zTileM.castShadow = true; zTile.add(zTileM);
+    const zRim = (r0, r1, col, y, down) => { const m = new T.Mesh(new T.RingGeometry(r0, r1, 6, 1, Math.PI / 2).rotateX(down ? Math.PI / 2 : -Math.PI / 2), new T.MeshBasicMaterial({ color: col })); m.position.y = y; zTile.add(m); };
+    zRim(19.6, 22.2, '#00E5FF', 1.75, false); zRim(8, 9.6, '#1E4A7A', 1.75, false);
+    zRim(18.4, 22.6, '#FFFFFF', -1.75, true); zRim(7.4, 12.6, ZC[1], -1.75, true);
+    // 泡（沈むときに上がる）・しぶき・火花
+    const zBox = new T.BoxGeometry(1, 1, 1), zMat = new T.MeshBasicMaterial({ color: '#FFFFFF' });
+    const zInst = (n) => { const m = new T.InstancedMesh(zBox, zMat, n); m.frustumCulled = false; for (let k = 0; k < n; k++) m.setMatrixAt(k, new T.Matrix4().makeScale(0, 0, 0)); grp.add(m); return m; };
+    let zsd = 91; const zr = () => (zsd = (zsd * 16807) % 2147483647) / 2147483647;
+    const BUB = Array.from({ length: 44 }, (_, k) => ({ s: 0.95 + k * 0.03 + zr() * 0.1, L: 0.8 + zr() * 0.5, a: zr() * 6.283, r: 4 + zr() * 20, sz: 1.2 + zr() * 1.6, w: zr() * 6 }));
+    const zBub = zInst(BUB.length); BUB.forEach((b, k) => zBub.setColorAt(k, new T.Color(k % 3 ? '#7FE3F0' : '#EEF2FA')));
+    const SPL = Array.from({ length: 84 }, () => { const a = zr() * 6.283, sp = 26 + zr() * 58; return { s: ZLAND + zr() * 0.12, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 60 + zr() * 90, sz: 1.4 + zr() * 2.2, x: Math.cos(a) * (6 + zr() * 14), z: Math.sin(a) * (6 + zr() * 14) }; });
+    const zSpl = zInst(SPL.length); SPL.forEach((p, k) => zSpl.setColorAt(k, new T.Color(['#FFFFFF', '#EEF2FA', '#7FE3F0', '#00E5FF', '#3FA7C9'][k % 5])));
+    const SPK = Array.from({ length: 30 }, (_, k) => { const a = k / 30 * 6.283 + zr() * 0.2; return { s: ZLAND + 0.04 + zr() * 0.16, L: 0.55 + zr() * 0.35, a, up: 34 + zr() * 40, out: 26 + zr() * 30, col: k % 3 ? '#FFD84A' : (k % 2 ? '#FFFFFF' : ZC[0]) }; });
+    const zSpk = SPK.map((p) => { const m = new T.Sprite(new T.SpriteMaterial({ map: HALO_TEX, color: p.col, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false })); m.renderOrder = 6; m.visible = false; grp.add(m); return m; });
+    // 水柱と頂のしぶき
+    const zCol = new T.Group(); zCol.position.set(ZBX, 0, ZBZ); zCol.visible = false; grp.add(zCol);
+    const zIco = new T.IcosahedronGeometry(1, 0), zWh = new T.MeshBasicMaterial({ color: '#FFFFFF' }), zCy = new T.MeshBasicMaterial({ color: '#7FE3F0' }), zBl = new T.MeshBasicMaterial({ color: '#3FA7C9' });
+    const FROTH = Array.from({ length: 16 }, (_, k) => { const m = new T.Mesh(zIco, k % 4 === 3 ? zBl : k % 2 ? zCy : zWh); zCol.add(m); return { m, h: k / 15, a: zr() * 6.283, o: 1 + zr() * 3, r: 7.5 - k * 0.28 + zr() * 2, ph: zr() * 6 }; });
+    const zCrown = new T.Mesh(zIco, zWh); zCol.add(zCrown);
+    // 波紋（六角の輪が 3 つ）・着地の光・広がる自チームの輪
+    const zRingG = (r, w) => new T.RingGeometry(r, r + w, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2);
+    const zRings = [0, 0.2, 0.42].map((d, k) => { const m = new T.Mesh(zRingG(24, 2), new T.MeshBasicMaterial({ color: k ? '#EEF2FA' : '#7FE3F0' })); m.position.set(ZBX, 0.7, ZBZ); m.visible = false; m.userData.d = d; m.userData.r = -1; grp.add(m); return m; });
+    const zTeamRing = new T.Mesh(zRingG(21, 3.2), new T.MeshBasicMaterial({ color: ZC[0], side: T.DoubleSide })); zTeamRing.position.set(ZBX, 1, ZBZ); zTeamRing.visible = false; grp.add(zTeamRing);
+    const zFlick = (f, fr) => f < fr || Math.floor(f * 30) % 2 === 0;
+    const zGlow = new T.Sprite(new T.SpriteMaterial({ map: HALO_TEX, color: ZC[0], transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false })); zGlow.position.set(ZBX, 6, ZBZ); zGlow.renderOrder = 6; zGlow.visible = false; grp.add(zGlow);
+    // 占領のしるし = 錨（先生 12-14）: 鋼の柄と腕・自チームの色の横木と鎖
+    const zMon = new T.Group(); zMon.position.set(ZBX, 0, ZBZ); zMon.scale.setScalar(1.6); zMon.visible = false; grp.add(zMon);
+    const zMonIn = new T.Group(); zMon.add(zMonIn);
+    { const b = new B(), ST = '#C6CEDF', SD = '#6E7896';
+      b.add(box(2.8, 31, 2.8), ST, M4(0, -5, 0));
+      b.add(box(1, 31, 3), SD, M4(1.4, -5, 0));
+      b.add(new T.TorusGeometry(3.4, 1, 6, 12), ST, M4(0, 29.6, 0));
+      b.add(box(17, 2.6, 2.6), ZC[0], M4(0, 21.4, 0));
+      b.add(box(17, 0.8, 2.7), ZC[1], M4(0, 21.4, 0));
+      [-1, 1].forEach((k) => b.add(new T.IcosahedronGeometry(1.7, 0), ZC[1], M4(k * 9, 22.7, 0)));
+      b.add(new T.TorusGeometry(10.5, 1.6, 6, 16, Math.PI), ST, M4(0, 6, 0, 0, 0, Math.PI));
+      [-1, 1].forEach((k) => { b.add(new T.ConeGeometry(3.2, 6.5, 4).translate(0, 3.25, 0), ST, M4(k * 10.5, 5, 0, Math.PI / 4, 0, -k * 0.55, 1, 1, 0.45)); });
+      b.add(new T.IcosahedronGeometry(2.6, 0), SD, M4(0, -4.4, 0));
+      for (let k = 0; k < 9; k++) { const f = k / 8, x = 3.6 + f * 13 + Math.sin(f * 3) * 1.5, y = 27 - f * 27 - Math.sin(f * Math.PI) * 4;
+        b.add(new T.TorusGeometry(1.5, 0.5, 4, 8).scale(1, 1.5, 1), k % 2 ? ZC[1] : ZC[0], M4(x, y, 0.4, k % 2 ? Math.PI / 2 : 0, 0, -0.9 + f * 0.6)); }
+      zMonIn.add(b.mesh()); zMonIn.rotation.set(0, -0.25, 0.1); }
+    const zM4 = new T.Matrix4(), zQt = new T.Quaternion(), zV = new T.Vector3(), zSc = new T.Vector3();
+    const zSet = (inst, k, x, y, z, sc) => { zSc.set(sc, sc, sc); zV.set(x, y, z); inst.setMatrixAt(k, zM4.compose(zV, zQt, zSc)); };
+    stopFly(); selHex.visible = false;
+    function tick(t, now) {
+      const s = Math.min(ZEND + 1, (now - ZS.s) / 1000);
+      // ボス: 最後の一撃でのたうつ → 渦に沈む → 渦が閉じる
+      if (BC) BC.o = { thrash: 1 - zseg(s, 0.1, 1.1), sink: zIn(zseg(s, 0.9, 2.1)), tilt: zseg(s, 1.0, 2.0) * 0.45, close: zsm(zseg(s, 1.0, 2.2)), hide: s >= 2.25 };
+      // 光と揺れ（最後の一撃・着地）
+      const fl = Math.max(1 - zseg(s, 0, 0.22), 0.55 * (1 - zseg(s, 0.42, 0.62)) * (s > 0.42 ? 1 : 0), 0.35 * (1 - zseg(s, ZLAND, ZLAND + 0.2)) * (s > ZLAND ? 1 : 0));
+      const fe = flash && flash(); if (fe) fe.style.opacity = fl.toFixed(3);
+      const sh = Math.max(1 - zseg(s, 0, 0.7), 0.7 * (1 - zseg(s, ZLAND, ZLAND + 0.35)) * (s > ZLAND ? 1 : 0));
+      SHK.set((Math.sin(now * 0.091) + Math.sin(now * 0.057)) * 2.2 * sh, Math.sin(now * 0.073) * 1.6 * sh, 0);
+      BUB.forEach((b, k) => { const f = (s - b.s) / b.L; if (f <= 0 || f >= 1) { zSet(zBub, k, 0, -99, 0, 0); return; }
+        zSet(zBub, k, ZBX + Math.cos(b.a) * b.r + Math.sin(f * 9 + b.w) * 1.5, f * 34, ZBZ + Math.sin(b.a) * b.r * 0.85, b.sz * (f < 0.15 ? f / 0.15 : 1 - (f - 0.7) / 0.3 * (f > 0.7 ? 1 : 0))); });
+      zBub.instanceMatrix.needsUpdate = true;
+      // マス: 持ち上がる → 裏返る → 落ちて着地（つぶれて戻る）→ 水に沈む
+      const up = zOut(zseg(s, 2.1, 2.6)), fall = zIn(zseg(s, 2.72, ZLAND)), rot = zsm(zseg(s, 2.3, 2.85));
+      zTile.visible = s >= 2.1 && s < 4.3;
+      zTile.position.set(ZBX, -1.8 + up * 34 - fall * 32 - zsm(zseg(s, 3.6, 4.25)) * 6, ZBZ);
+      zTile.rotation.set(rot * Math.PI, 0, Math.sin(rot * Math.PI) * 0.18);
+      const sq = s > ZLAND ? Math.sin(zseg(s, ZLAND, ZLAND + 0.18) * Math.PI) : 0; zTile.scale.set(1 + sq * 0.12, 1 - sq * 0.45, 1 + sq * 0.12);
+      setOwn(s >= ZLAND ? own : -1);
+      const cf = zseg(s, ZLAND, ZLAND + 1.05), ch = cf <= 0 || cf >= 1 ? 0 : (cf < 0.22 ? zOut(cf / 0.22) : 1 - zsm((cf - 0.22) / 0.78)) * 78;
+      zCol.visible = ch > 0.5;
+      FROTH.forEach((q) => { const sp = 1 + cf * 0.9; q.m.position.set(Math.cos(q.a + t * 4) * q.o * sp, q.h * ch, Math.sin(q.a + t * 4) * q.o * sp); q.m.scale.setScalar(Math.max(0.01, q.r * (0.75 + 0.25 * Math.sin(t * 9 + q.ph)) * (1 - q.h * 0.35) * Math.min(1, ch / 20))); q.m.rotation.set(t * 2 + q.ph, t * 3, 0); });
+      zCrown.position.y = ch + 4; zCrown.scale.setScalar(Math.max(0.01, (cf < 0.22 ? cf / 0.22 : 1) * (1 - cf) * 11)); zCrown.rotation.y = t * 3;
+      SPL.forEach((p, k) => { const u = s - p.s; if (u <= 0) { zSet(zSpl, k, 0, -99, 0, 0); return; } const y = p.vy * u - 170 * u * u;
+        if (y < -1) { zSet(zSpl, k, 0, -99, 0, 0); return; } zSet(zSpl, k, ZBX + p.x + p.vx * u, y, ZBZ + p.z + p.vz * u, p.sz); });
+      zSpl.instanceMatrix.needsUpdate = true;
+      zRings.forEach((m) => { const f = zseg(s, ZLAND + m.userData.d, ZLAND + m.userData.d + 1.25); m.visible = f > 0 && f < 1 && zFlick(f, 0.7); if (!m.visible) return;
+        const r = Math.round(24 + zOut(f) * 62); if (r !== m.userData.r) { m.geometry.dispose(); m.geometry = zRingG(r, 2.2 * (1 - f * 0.5)); m.userData.r = r; } });
+      { const f = zseg(s, ZLAND + 0.02, ZLAND + 0.62); zTeamRing.visible = f > 0 && f < 1 && zFlick(f, 0.6); zTeamRing.scale.setScalar(1 + zOut(f) * 0.9); zTeamRing.position.y = 1 + f * 16; }
+      { const f = zseg(s, ZLAND, ZLAND + 0.7); zGlow.visible = f > 0 && f < 1; const g = 30 + zOut(f) * 80; zGlow.scale.set(g, g, 1); zGlow.material.opacity = 0.9 * (1 - f); }
+      SPK.forEach((p, k) => { const f = (s - p.s) / p.L, m = zSpk[k]; m.visible = f > 0 && f < 1; if (!m.visible) return; const e = zOut(f);
+        m.position.set(ZBX + Math.cos(p.a) * (20 + p.out * e), 2 + p.up * e - 30 * f * f, ZBZ + Math.sin(p.a) * (18 + p.out * e)); const z2 = 4.5 * (1 - f) + 1; m.scale.set(z2, z2, 1); m.material.opacity = (Math.floor(f * 8) % 2 ? 0.5 : 1) * (1 - f * 0.6); });
+      // 錨: 着地のあと水から勢いよく上がる
+      { const f = zseg(s, 3.5, 3.95); zMon.visible = f > 0; zMonIn.position.y = 2.5 - 42 * (1 - zOut(f)) + Math.sin(f * Math.PI) * 3; }
+      if (!ZS.userCam && s <= ZEND) { const a1 = zsm(zseg(s, 0, 2.2)), a2 = zsm(zseg(s, 2.2, 3.3)), a3 = zsm(zseg(s, 3.3, ZEND));
+        cam.tx = ZBX + 6 * a3; cam.tz = ZBZ - 14 + 12 * a2 + 14 * a3; cam.az = -6 - 12 * a1 + 4 * a2 - 10 * a3; cam.el = 22 + 10 * a2 + 8 * a3; cam.d = 250 - 25 * a1 + 75 * a2 + 70 * a3; }
+      if (s >= ZDONE) tell();
+    }
+    const go = (at) => { ZS.s = performance.now() - at * 1000; };
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) go(ZEND);
+    const tm = setTimeout(tell, ZDONE * 1000 + 600);   // 止まった WebView でも「結果へ」は出す
+    const grab = () => { ZS.userCam = true; };   // 指で動かしたらカメラは追わない
+    el.addEventListener('pointerdown', grab, { once: true });
+    return {
+      shk: SHK, tick, hide: () => {},
+      skip: () => { if ((performance.now() - ZS.s) / 1000 < ZDONE) { ZS.userCam = false; go(ZEND); } return true; },   // 演出の画面ではマスを選ばせない
+      end: () => { clearTimeout(tm); el.removeEventListener('pointerdown', grab); scene.remove(grp); freeGroup(grp); },
+    };
+  }
   /** いちばん初めに見る所: 自分の本陣（中央を奥に）。チームのない先生は全体 */
   function home() {
     const c = M != null ? list.find((x) => x.kind === 'hq' && x.base === M) : null;
@@ -882,6 +1009,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     me: () => { const k = KOMA.find((x) => x.me); if (k) fly({ tx: k.g.position.x, tz: k.g.position.z, d: Math.min(cam.d, 420) }); },
     rl: () => fly({ az: cam.az - 60 }), rr: () => fly({ az: cam.az + 60 }), tl: () => fly({ el: cam.el > 70 ? 30 : cam.el > 40 ? 82 : 48 }), zi: () => fly({ d: cam.d * 0.78 }), zo: () => fly({ d: cam.d / 0.78 }),
     capture: (i, from, to, done) => { CAP?.end(); CAP = makeCapture(i, from, to, done); },
+    bossDown: (i, own, flash, done) => { CAP?.end(); CAP = makeBossDown(i, own, flash, done); },
     dg: () => { dragMode = dragMode === 'pan' ? 'rotate' : 'pan'; return dragMode; },
     dispose: () => { alive = false; bosses = []; CAP?.end(); cancelAnimationFrame(raf); stopFly(); ro.disconnect(); clearFx(); freeGroup(scene); freeGroup(ov); freeGroup(pScene);
       [ownTex, HALO_TEX, vortexTex, ...TEXC.values()].forEach((t) => t && t.dispose()); [LAMB, chevM, ...SUP_M].forEach((m) => { m.map?.dispose(); m.dispose(); }); [chevGeo, fillGeo, colGeo, ringGeo].forEach((g) => g.dispose()); try { rt && rt.dispose(); renderer.dispose(); } catch (er) { /* もう消えている */ } if (el.parentNode) el.parentNode.removeChild(el); },

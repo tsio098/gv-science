@@ -51,7 +51,7 @@ export function useDecoPaths(on: boolean) {
 export function DecoArt({ item, size, paths }: { item: string; size: number; paths: Paths | null }) {
   // お正月のチームの飾り（'ny' + 枠・132px の絵 = 44 マス × 3）
   const ny = decoArt(item);
-  if (ny) return <img src={ny.src} width={size} height={size} alt="" aria-hidden="true" style={{ display: 'block', imageRendering: 'pixelated', filter: ny.filter }} />;
+  if (ny) return <img src={ny.src} width={size} height={size} alt="" aria-hidden="true" style={{ display: 'block', imageRendering: size < 132 ? 'auto' : 'pixelated', filter: ny.filter }} />;
   const art = paths?.[ART[item] ?? ''];
   if (!art) return null;
   return (

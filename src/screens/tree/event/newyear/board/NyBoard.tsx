@@ -267,7 +267,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
             )}
             {v?.slot != null && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 1, background: 'rgba(0,229,255,.22)', border: '1.5px solid rgba(0,229,255,.5)' }}>
-                {([['一騎打ち', 'duel', null, '#FFD86B'], ['模擬戦', 'spar', null, '#00E5FF'], ['わたしのコマ', 'me', v.me ? `${v.me.moves}/${v.me.got ?? v.me.moves}` : null, '#E8EEFF'], ['パーツ', 'parts', null, '#FFD86B']] as const).map(([t, k, sub, col]) => {
+                {([['一騎打ち', 'duel', v.me?.duelLeft != null ? `残り ${v.me.duelLeft}` : null, '#FFD86B'], ['模擬戦', 'spar', v.me?.sparLeft != null ? `残り ${v.me.sparLeft}` : null, '#00E5FF'], ['わたしのコマ', 'me', v.me ? `${v.me.moves}/${v.me.got ?? v.me.moves}` : null, '#E8EEFF'], ['パーツ', 'parts', null, '#FFD86B']] as const).map(([t, k, sub, col]) => {
                   const on = k === 'me' ? !!v.me : ok(k);
                   return (
                     <button key={k} type="button" disabled={!on} onClick={() => (k === 'me' ? w?.me() : act(k))} style={{ height: 44, border: 0, margin: 0, padding: 0, background: '#0A1328', color: on ? '#E8EEFF' : '#5A6A96', cursor: on ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
@@ -377,7 +377,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
                 <span style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 5 }}><svg viewBox="0 0 7 7" width="12" height="12" aria-hidden="true"><path shapeRendering="crispEdges" fill="#B8F6FF" d={BOSS_EYE} /></svg>ボス {v.boss}</span>
               </>
             )}
-            {/* 航海記（束 H・Claude の仮: 入口はここ）*/}
+            {/* 航海記（束 H・Claude の仮: 入口はここ）。板 M01 のこの段はアイテムだけだが、航海記の入口はほかに無いので残す */}
             <button type="button" disabled={!ok('story')} onClick={() => act('story')} style={{ marginLeft: 'auto', height: 44, boxSizing: 'border-box', padding: '0 12px', border: '1.5px solid rgba(255,80,104,.55)', background: 'transparent', color: '#E8EEFF', fontSize: 12 }}>航海記</button>
             {v.items != null && (
               <button type="button" disabled={!ok('items')} onClick={() => act('items')} style={{ height: 44, boxSizing: 'border-box', padding: '0 12px', border: '1.5px solid rgba(0,229,255,.45)', background: 'transparent', color: '#E8EEFF', display: 'flex', alignItems: 'center', gap: 8 }}>

@@ -113,9 +113,11 @@ export interface NyBoardView {
   top?: number[];
   isolated?: number[];
   marks?: { cell: number; kind: string; slot: number; until: number | null }[];
-  koma?: { cell: number; slot: number; name: string; me: boolean }[];
+  /** hit = 今日もう一騎打ちを挑戦された相手チームの子（コマを灰に・古い Proxy は来ない）*/
+  koma?: { cell: number; slot: number; name: string; me: boolean; hit?: boolean }[];
   /** got = 今日もらった動かせる数（Proxy D1 0032 の前は来ない）*/
-  me?: { cell: number | null; moves: number; got?: number } | null;
+  /** duelLeft / sparLeft = 一騎打ち・模擬戦の今日の残り（古い Proxy は来ない → 出さない）*/
+  me?: { cell: number | null; moves: number; got?: number; duelLeft?: number; sparLeft?: number } | null;
   morning?: { day: number; counts: number[]; scores: number[] } | null;
   /** 今日の挑戦の残り・ボス・アイテム（束 D・F・G で Proxy が返す）*/
   left?: number;
@@ -360,7 +362,8 @@ export type NyBossLog =
   | { k: 'act'; mv: string; ev: NyBossEv[]; hp: number; st?: NyBossSt }
   | { k: 'boss'; ev: NyBossEv[]; strong: boolean; taken: number; end: { dmg: number; heal: number } | null; /** st0 = ラウンドの終わりの前・st = 終わりのあと */ st0?: NyBossSt; st?: NyBossSt };
 export type NyBossSt = Record<'poison' | 'yoshin' | 'narabi' | 'kyomei' | 'jika' | 'kata' | 'kasei' | 'ne' | 'koh' | 'du' | 'frag' | 'seal' | 'suki', unknown>;
-export interface NyBossMark { qid: string; k: 'atk' | 'def'; ok: boolean; again?: boolean }
+/** r = ラウンド・a = 何回目の出題か（M06 の並べ方・古い Proxy・古い戦闘には無い）*/
+export interface NyBossMark { qid: string; k: 'atk' | 'def'; ok: boolean; again?: boolean; r?: number; a?: number }
 export interface NyBossView {
   ok: boolean;
   id: string;
