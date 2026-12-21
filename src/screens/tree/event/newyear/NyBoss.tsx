@@ -1088,7 +1088,8 @@ const Mk = ({ ok, s = 12 }: { ok: boolean; s?: number }) => <svg viewBox="0 0 7 
 /** 問題の表・裏をラウンド → 行動ごとに（2 回チャンスは 2 回目の結果）。古い戦闘（r・a なし）は 1 行にまとめる */
 function markRows(marks: NyBossMark[]) {
   const fin: NyBossMark[] = [];
-  for (const m of marks) { const p = m.again ? [...fin].reverse().find((y) => y.qid === m.qid && y.a === m.a) : null;   // 番号の無い古い記録は、いちばん新しい同じ問題に当てる if (p) p.ok = m.ok; else fin.push({ ...m }); }
+  // 2 回目の答えは、いちばん新しい同じ問題に当てる（番号の無い古い記録でもずれない）
+  for (const m of marks) { const p = m.again ? [...fin].reverse().find((y) => y.qid === m.qid && y.a === m.a) : null; if (p) p.ok = m.ok; else fin.push({ ...m }); }
   const rows = new Map<number | undefined, { acts: Map<number | undefined, boolean[]>; defs: boolean[] }>();
   for (const m of fin) {
     const row = rows.get(m.r) ?? { acts: new Map<number | undefined, boolean[]>(), defs: [] as boolean[] };
