@@ -295,7 +295,7 @@ export const nyDuelGet = (id: string) => nyGet<NyDuelView>(`duel?id=${encodeURIC
 export const nyDuelStart = (h: string, kind: 'duel' | 'spar', cell: number | null = null) => nyPost<NyDuelView>('duel/start', cell == null ? { h, kind } : { h, kind, cell });
 export const nyDuelStep = (id: string, slots: (string | null)[], giveup = false, ver?: number) => nyPost<NyDuelView>('duel/step', giveup ? { id, giveup: true } : { id, slots, ver });
 /** 選ぶ 60 秒が切れた → Proxy がすぐ時間切れの負けにする（板 I04: すぐ TIME OVER → 結果・12-21）*/
-export const nyDuelTimeout = (id: string) => nyPost<NyDuelView>('duel/step', { id, timeout: true });
+export const nyDuelTimeout = (id: string, ver: number) => nyPost<NyDuelView>('duel/step', { id, timeout: true, ver });
 export const nyDuelNews = () => nyGet<{ ok: true; news: NyDuelNews[] }>('duel/news');
 export const nyDuelSeen = (ids: string[]) => nyPost<{ ok: true }>('duel/seen', { ids });
 
@@ -363,6 +363,8 @@ export interface NyBossView {
   done: boolean;
   why: string | null;
   wakeIn: number;
+  /** 手の期限（ms・終わったら null）。画面の 60 秒は until − 15 秒で切る */
+  until?: number | null;
   /** 始めたときのビルド（バスピスに着せるパーツ・12-21）*/
   wear?: NyLook;
   /** 先生の練習の盤面: 問題を出さない（Proxy が 1 問 80% で正解にする）*/

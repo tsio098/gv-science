@@ -130,4 +130,4 @@ export const NY_T = { lift: 288, air: 480, land: 940, impact: 420 } as const;
 
 /** いま使う音をまとめて（画面を開いたときに読む）*/
 export const NY_BATTLE_SFX = ['jump', 'tap', 'charge', 'heavy', 'defeat', 'boom', 'lunge', 'shield', 'clang', 'hurt', 'tide', 'buff', 'debuff', 'heal', 'self', 'skip', 'mahi', 'poison', 'zap1', 'zap2', 'zap3', 'zap4',
-  ...new Set(Object.values(MOVES).map((m) => m.s)), ...Object.values(NY_BOSS_ATK_SFX).map((b) => b.s)];
+  ...new Set(Object.values(MOVES).flatMap((m) => (m.after ? [m.s, m.after] : [m.s]))), ...Object.values(NY_BOSS_ATK_SFX).map((b) => b.s)];

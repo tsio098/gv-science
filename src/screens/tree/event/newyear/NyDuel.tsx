@@ -377,8 +377,11 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   useEffect(() => {
     if (!over || end) return;
     // 時間切れを Proxy に伝えてすぐ終える（前は Proxy の期限＋10 秒まで「確認中…」で何も押せなかった・12-21 先生）。受けられなければ下の GET で待つ
-    nyDuelTimeout(v.id).then((g) => { if (!dead.current && g.done) { setV(g); setEnd(g); } }).catch(() => {});
-    const id = window.setInterval(() => nyDuelGet(v.id).then((g) => { if (dead.current) return; if (g.done) { setV(g); setEnd(g); } else if (g.ver > vRef.current.ver) { setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); } }).catch(() => {}), 5000);   // ほかの端末で進んだら追いつく
+    // 通信が切れた・端末の時計が早くて early のときは 5 秒ごとに送り直す。受けられないあいだは GET でほかの端末の進みに追いつく
+    const got = (g: NyDuelView) => { if (dead.current) return; if (g.done) { setV(g); setEnd(g); } else if (g.ver > vRef.current.ver) { setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); } };
+    const tick = () => nyDuelTimeout(v.id, vRef.current.ver).then(got).catch(() => nyDuelGet(v.id).then(got).catch(() => {}));
+    tick();
+    const id = window.setInterval(tick, 5000);
     return () => clearInterval(id);
   }, [over, end, v.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 

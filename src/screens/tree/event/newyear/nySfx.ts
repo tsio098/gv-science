@@ -38,7 +38,7 @@ if (typeof document !== 'undefined') for (const ev of UNLOCK_EVENTS) document.ad
 /** いま音を鳴らせるか（最初のタップのあと・効果音 ON・動きを減らす設定でない）。初日の出が「タップで今の位置から鳴らす」かを決める */
 export const nySfxReady = () => unlocked && !!ac && soundOn() && !reducedMotion();
 /** 対戦の効果音（nyBattleFx）も同じ AudioContext で鳴らす。鳴らせないときは null */
-export const nyAudio = () => (nySfxReady() ? ac : null);
+export const nyAudio = () => (nySfxReady() && ac!.state === 'running' ? ac : null);   // 裏に回って止まっているあいだは予約しない（戻ったときにまとめて鳴らない）
 /** 譜面を鳴らす（cut = 前に鳴らしていたトーストの音は切る・ボードの play と同じ）*/
 export function nySfx(seq: NyNote[] | undefined, delay = 0.62, cut = true) {
   if (!seq || !unlocked || !ac || !soundOn() || reducedMotion()) return;

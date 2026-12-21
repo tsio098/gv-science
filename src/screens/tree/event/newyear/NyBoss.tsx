@@ -330,6 +330,9 @@ interface Fx { id: number; src: string; l: number; t: number; size: number; d: n
 interface Pop { id: number; t: string; x: number; y: number; c: string; size: number }
 interface Scene { hp: number; left: number; cs: Record<string, Coin[]>; pw: Record<string, number>; act: string; fxs: Fx[]; pops: Pop[]; an: Record<string, string>; total: { id: number; n: number } | null; banner: string | null }
 
+/** 選ぶ 60 秒の締め切り: いまから 60 秒と、Proxy の手の期限 until の 15 秒前の早い方（一騎打ちの dueOf と同じ）*/
+const dueOf = (v: NyBossView) => Math.min(Date.now() + 60_000, v.until ? v.until - 15_000 : Infinity);
+
 export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyBossView) => void }) {
   const [v, setV] = useState<NyBossView>(init);
   const [picks, setPicks] = useState<string[]>(['tackle', 'guard']);
@@ -344,8 +347,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const [replaying, setReplaying] = useState(false);   // 返ってきた記録を動かしている間は出題を隠す
   const usedSlots = useRef(new Set<number>());   // このラウンドで動かした枠（同じわざ 2 つ・防御 2 枠を順に）
   const [scale, setScale] = useState(1);
-  const [planAt, setPlanAt] = useState(() => Date.now());
-  const gotAt = useRef(Date.now());   // いちばん新しい手の返事を受けた時刻
+  const [due, setDue] = useState(() => dueOf(init));
   const [tl, setTl] = useState(60);
   const endCb = useRef(onEnd);
   endCb.current = onEnd;
@@ -396,22 +398,25 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   // 行動を選ぶ時間（60 秒・枠と 3 回目を選ぶとき）。過ぎたら TIME OVER を出し、Proxy が終えたら結果へ
   const need = v.need;
   const choosing = !done && !busy && !!need && (need.k === 'plan' || need.k === 'pick');
-  // 選ぶ 60 秒は記録を動かし終えてから数える。ただし Proxy の期限（手を返した時刻＋75 秒）より先に切れるように、返事から 13 秒より後には始めない（演出が長いとき・12-21）
-  useEffect(() => { setPlanAt(Math.min(Date.now(), gotAt.current + 13_000)); setOver(false); }, [v.ver]);   // 送れなかったときは数え直さない
+  // 選ぶ 60 秒は記録を動かし終えてから数える。ただし Proxy の手の期限 until の 15 秒前には切る（演出が長いとき・開き直したとき・12-21）
+  useEffect(() => { setDue(dueOf(v)); setOver(false); }, [v.ver]);   // eslint-disable-line react-hooks/exhaustive-deps -- 送れなかったときは数え直さない
   useEffect(() => {
     if (!choosing) return;
     const id = window.setInterval(() => {
-      const l = Math.max(0, 60 - Math.floor((Date.now() - planAt) / 1000));
+      const l = Math.max(0, Math.ceil((due - Date.now()) / 1000));
       setTl(l);
       if (l <= 0) { setOver(true); setOpen(0); clearInterval(id); }
     }, 250);
     return () => clearInterval(id);
-  }, [choosing, planAt]);
+  }, [choosing, due]);
   useEffect(() => {
     if (!over || done) return;
     // 時間切れを Proxy に伝えてすぐ終える（前は Proxy の期限まで「確認中…」で何も押せなかった・12-21 先生）。受けられなければ下の GET で待つ
-    nyBossStep(v.id, verRef.current, { op: 'timeout' }).then((r) => { if (!dead.current && r.done) { setV(r); S.current.hp = r.me.hp; S.current.left = r.boss.left; paint(); } }).catch(() => {});
-    const id = window.setInterval(() => nyBossGet(v.id).then((r) => { if (!dead.current && (r.done || r.ver > verRef.current)) { setV(r); S.current.hp = r.me.hp; S.current.left = r.boss.left; paint(); } }).catch(() => {}), 5000);
+    // 通信が切れた・端末の時計が早くて early のときは 5 秒ごとに送り直す。受けられないあいだは GET でほかの端末の進みに追いつく
+    const got = (r: NyBossView) => { if (!dead.current && (r.done || r.ver > verRef.current)) { setV(r); S.current.hp = r.me.hp; S.current.left = r.boss.left; paint(); } };
+    const tick = () => nyBossStep(v.id, verRef.current, { op: 'timeout' }).then(got).catch(() => nyBossGet(v.id).then(got).catch(() => {}));
+    tick();
+    const id = window.setInterval(tick, 5000);
     return () => clearInterval(id);
   }, [over, done, v.id]);
 
@@ -589,7 +594,6 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     }
     if (dead.current) return;
     verRef.current = r.ver;
-    gotAt.current = Date.now();
     setReplaying(true);
     await replay(r.log, mine);
     const sc = S.current;
