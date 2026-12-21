@@ -119,7 +119,7 @@ function NySugata({ series, wear, onFail }: { series: string; wear: string[]; on
       let last = -1;
       const tick = (t: number) => {
         const fk = Math.floor(t / 70) % SUGATA_LOOP, f9 = IDLE[Math.floor(t / 225) % 8], k = fk * 9 + f9;
-        if (k !== last) { last = k; drawSugata(out, wg, sheet, lays, series, f9, fk); }
+        if (k !== last) { last = k; try { drawSugata(out, wg, sheet, lays, series, f9, fk); } catch { dead = true; onFail(); return; } }
         if (!still && !dead) raf = requestAnimationFrame(tick);
       };
       if (still) tick(0); else raf = requestAnimationFrame(tick);
