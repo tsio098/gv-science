@@ -523,7 +523,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         const mine = (e.side === 'bas') === (act === 'me');   // 自分の子の知らせは下・相手は上
         nyNote({ get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later, id: ++pid.current, side: mine ? (e.side === 'bas' ? 'bas' : 'basd') : 'boss', text: e.t, c: e.c });
         if (e.p) { tintOn(mine ? 'p' : 'e', '#FFFFFF'); nyBattleSfx('buff'); }
-        await wait(fastRef.current ? 200 : 520);
+        await wait(520);
       };
       for (const e of tn.ev) {
         if (e.k === 'skipped') { if (!rm.current) nyNote({ get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later, id: ++pid.current, side: side === 'me' ? 'basd' : 'boss', text: 'スキップ', c: '#7DF9FF' }); nyBattleSfx('skip'); await wait(900); continue; }   // 試作の note（▼ スキップ）

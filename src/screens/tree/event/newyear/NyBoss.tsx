@@ -72,7 +72,7 @@ export const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?:
   { k: 'autodef', side: 'm', name: '必ず防ぐ', c: '#C9D6EA' }, { k: 'def2', side: 'm', name: '防御 2 枚', c: '#C9D6EA' }, { k: 'delim', side: 'm', name: '浮力', c: '#5FE0B0', icon: ['buff', 13], src: 'part:浮力', dk: '防御強化' },
   { k: 'yaku', side: 'm', name: '厄払い', c: '#C9D6EA', src: 'part:厄払い' }, { k: 'kaso', side: 'm', name: '仮装', c: '#C9D6EA', src: 'part:仮装' },
   // ボスの強化（ボスの側）と、ボスから受けた弱体（自分の側）。名前と説明はボスのスキル・色と絵は試作
-  ...['maru:丸まる:#B8B0C8:24', 'fukura:膨らむ:#9B7BFF:', 'sumi:墨幕:#8A7AA8:26', 'avoid:上目の一閃:#6CF06C:25', 'fixminus:波打つ体:#DDE6F0:23', 'suction:吸盤:#E05A8A:27', 'bite:噛みつき:#D8A0A8:', 'jaw:顎を構える:#E8323C:28'].map((x) => { const [k, name, c, i] = x.split(':'); return { k, side: 'b' as const, name, c, flip: true, src: 'boss:' + name, ...(i ? { icon: ['buff', Number(i)] as [string, number] } : {}) }; }),
+  ...['maru:丸まる:#B8B0C8:24', 'fukura:膨らむ:#9B7BFF:30', 'sumi:墨幕:#8A7AA8:26', 'avoid:上目の一閃:#6CF06C:25', 'fixminus:波打つ体:#DDE6F0:23', 'suction:吸盤:#E05A8A:27', 'bite:噛みつき:#D8A0A8:29', 'jaw:顎を構える:#E8323C:28'].map((x) => { const [k, name, c, i] = x.split(':'); return { k, side: 'b' as const, name, c, flip: true, src: 'boss:' + name, ...(i ? { icon: ['buff', Number(i)] as [string, number] } : {}) }; }),
   ...['half:のしかかり:#B8B0C8:11', 'noheal:尾の灯:#FF5A9A:17', 'one:惑わしの灯:#FFE14A:12', 'stun:牙の檻:#7DF9FF:8', 'shime:締めつけ:#E05A8A:15', 'm1:誘いの灯:#FFE14A:13', 'mall:地震の予兆:#E8323C:16', 'mcoin:ひと呑み:#C9B8FF:18'].map((x) => { const [k, name, c, i] = x.split(':'); return { k, side: 'm' as const, name, c, flip: true, src: 'boss:' + name, icon: ['debuff', Number(i)] as [string, number] }; }),
 ];
 export const chipVal = (v: unknown): string | null => (typeof v === 'number' ? (v > 0 ? String(Math.round(v * 10) / 10) : null) : v === true ? '' : Array.isArray(v) ? (v.length ? v.map((x) => x + '型').join('・') : null) : null);
@@ -582,10 +582,10 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       if (add == null || rm.current) continue;
       const name = Array.isArray(b) ? b.filter((x) => !(Array.isArray(a) && a.includes(x))).map((x) => x + '型').join('・') : c.name;
       if (chipVal(a) == null) sc.hid[c.k] = true;   // 新しいチップは札が着くまで見せない
-      const up = (c.side === 'm') !== !!c.flip, i = n++;
+      const up = (c.side === 'm') !== !!c.flip, me = c.side === 'm', i = n++;   // up = ▲▼ だけ。出す場所と光る体はチップのある側
       nyStatusTag({
         stage: stageRef.current, get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later,
-        tag: { id: ++pid.current, up, name, add, c: c.c, x: up ? 122 : 256, y: (up ? 548 : 214) + i * 50 }, target: 'st-' + c.k, row: c.side, tint: (col) => tintOn(up ? 'p' : 'b', col),
+        tag: { id: ++pid.current, up, name, add, c: c.c, x: me ? 122 : 256, y: (me ? 548 : 214) + i * 50 }, target: 'st-' + c.k, row: c.side, tint: (col) => tintOn(me ? 'p' : 'b', col),
         land: () => { delete S.current.hid[c.k]; anim('chip-' + c.k, 'nyst-bump .3s steps(2,end)'); },
       });
     }
@@ -612,7 +612,8 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       const side = e.side === 'boss' ? 'boss' : e.side === 'basd' ? 'basd' : 'bas';
       nyNote({ get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later, id: ++pid.current, side, text: e.t, c: String(e.c ?? '#EAF0FF') });
       if (e.p) { tintOn('p', '#FFFFFF'); nyBattleSfx('buff'); }
-      await wait(fastRef.current ? 200 : 520);
+      if (e.t === 'スキップ') nyBattleSfx('skip');
+      await wait(e.t === 'スキップ' ? 900 : 520);
     };
     for (const L of log) {
       if (L.k === 'act') {
@@ -707,7 +708,8 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       // その場の知らせ（試作の note）: スキップでボスの攻撃が来なかった・強い攻撃
       const hasDef = L.ev.some((e) => e.k === 'def');
       const note = (text: string, c: string) => { if (!rm.current) nyNote({ get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later, id: ++pid.current, side: 'boss', text, c }); };
-      if (!hasDef && sc.st.skip === true) { note('スキップ', '#7DF9FF'); nyBattleSfx('skip'); await wait(900); }
+      // 古い Proxy（知らせの記録なし）だけ状態から推す。厄払いで攻撃が来なかったときは スキップ ではない
+      if (!L.ev.length && sc.st.skip === true && sc.st.yaku !== true) { note('スキップ', '#7DF9FF'); nyBattleSfx('skip'); await wait(900); }
       else if (hasDef && L.strong) note('強い攻撃', '#FF5068');
       anim('telAnim', 'nyb-blink .52s steps(4,end)');
       await wait(560);
