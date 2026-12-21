@@ -502,10 +502,14 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           const n = si, id = sid[si] ?? (sid[si] = atkSlot(si)); si++;
           if (k.guard) {
             const gid = guardSlot(n);   // n つ目のスキルを防ぐのは n つ目の防御（battle.js turn3 の i < nd）
-            sc.cs[gid] = [{ st: 'spin' }]; sc.act = gid; paint();
+            const gr = k.gres && k.gres.length ? k.gres : [k.ok];   // 避型・擬態は 2 枚（どれか表で防ぐ）。古い Proxy は 1 枚
+            sc.cs[gid] = gr.map(() => ({ st: 'spin' as const })); sc.act = gid; paint();
             await wait(560);
-            sc.cs[gid] = [{ st: k.ok ? 'h' : 't' }]; paint(); anim('cl' + gid + '_0', 'nyd-cland .3s ease-out');
-            if (k.ok) nyCoinSfx();
+            for (let i = 0; i < gr.length; i++) {
+              sc.cs[gid][i] = { st: gr[i] ? 'h' : 't' }; paint(); anim('cl' + gid + '_' + i, 'nyd-cland .3s ease-out');
+              if (gr[i]) nyCoinSfx();
+              if (i < gr.length - 1) await wait(260);
+            }
             await wait(360);
             sc.act = id; paint();
           }
@@ -683,7 +687,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       <div key={no} style={{ position: 'absolute', left: no === 1 ? 265 : 177, top: no === 1 ? 495 : 647, width: 98, height: 136 }}>
         <div style={{ position: 'absolute', left: -10, top: 0, width: 118, height: 20, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
           {!gk && <span className="rj" style={{ fontSize: 30, fontWeight: 700, lineHeight: '20px', color: live ? '#FFF3C4' : '#8A9AC8', textShadow: live ? '0 0 10px rgba(255,216,107,.6)' : 'none' }}>{live ? sc.pw[id] : sk.coins.reduce((a, b) => a + b, 0) || ''}</span>}
-          <Coins id={id} def={gk ? [0] : sk.coins} big />
+          <Coins id={id} def={gk ? (sc.bf.me.kata.includes('避') ? [0, 0] : [0]) : sk.coins} big />
         </div>
         <button type="button" onClick={() => { if (busy || end) return; setOpen(open === no ? 0 : no); setTip(null); }} aria-label={`枠 ${no}・${sk.name}（押して選ぶ）`} aria-expanded={open === no} style={{ position: 'absolute', left: 10, top: 26, width: 78, height: 78, padding: 0, border: 0, margin: 0, background: 'transparent', cursor: 'pointer' }}>
           <img className="nyd-pix" src={sk.img} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 78, height: 78 }} />

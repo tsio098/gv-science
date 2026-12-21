@@ -249,7 +249,7 @@ export interface NyDuelList {
 }
 export type NyDuelEv =
   | { k: 'act'; mv: string; coins: number[]; res: boolean[]; hits: number; d: number }
-  | { k: 'skill'; mv: string; slot: number; guard: boolean; ok: boolean; dmg?: number; back?: number; hp: [number, number]; nulled?: string; /** [この番の子が相手に付けた毒, 相手がこの番の子に付けた毒]（この行動のあと）*/ psn?: [number, number]; /** [この番の子, 相手] の甲と型（この行動のあと）*/ bf?: [NyDuelBf, NyDuelBf] }
+  | { k: 'skill'; mv: string; slot: number; guard: boolean; ok: boolean; dmg?: number; back?: number; hp: [number, number]; nulled?: string; /** [この番の子が相手に付けた毒, 相手がこの番の子に付けた毒]（この行動のあと）*/ /** 防御のコインごとの表裏（避型・擬態は 2 枚）*/ gres?: boolean[]; psn?: [number, number]; /** [この番の子, 相手] の甲と型（この行動のあと）*/ bf?: [NyDuelBf, NyDuelBf] }
   | { k: 'counter2'; dmg: number; hp: [number, number] }
   | { k: 'skipped' }
   | { k: string; [x: string]: unknown };
