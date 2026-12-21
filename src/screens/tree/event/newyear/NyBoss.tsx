@@ -54,7 +54,7 @@ const mvIcon = (mv: string) => (mv === 'tackle' ? A + 'sk_tackle.png' : mv === '
 const mvEff = (mv: string) => (mv === 'tackle' ? NY_BASIC['体当たり'] : mv === 'guard' ? NY_BASIC['防御（1 回）'] : NY_PART[mv]?.desc ?? '') ?? '';
 
 /* ── 状態のチップ（ボスの側・自分の側）。icon = [絵, 何番目] ── */
-const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?: [string, number] }[] = [
+export const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?: [string, number] }[] = [
   { k: 'poison', side: 'b', name: '毒', c: '#C77DFF', icon: ['debuff', 1] }, { k: 'yoshin', side: 'b', name: '余震', c: '#E6B65C', icon: ['debuff', 2] },
   { k: 'kasei', side: 'b', name: '火勢', c: '#FF7A5C', icon: ['debuff', 3] }, { k: 'ne', side: 'b', name: '根', c: '#3DDC97', icon: ['debuff', 4] },
   { k: 'du', side: 'b', name: '脆弱', c: '#FF5068', icon: ['debuff', 5] }, { k: 'frag', side: 'b', name: '腐蝕', c: '#FF5068' },
@@ -63,7 +63,7 @@ const CHIP: { k: string; side: 'b' | 'm'; name: string; c: string; icon?: [strin
   { k: 'kata', side: 'm', name: '型', c: '#3DDC97', icon: ['buff', 2] }, { k: 'koh', side: 'm', name: '甲', c: '#C9D6EA', icon: ['buff', 3] },
   { k: 'narabi', side: 'm', name: '並び', c: '#FFD86B' },
 ];
-const chipVal = (v: unknown): string | null => (typeof v === 'number' ? (v > 0 ? String(Math.round(v * 10) / 10) : null) : v === true ? '' : Array.isArray(v) ? (v.length ? v.map((x) => x + '型').join('・') : null) : null);
+export const chipVal = (v: unknown): string | null => (typeof v === 'number' ? (v > 0 ? String(Math.round(v * 10) / 10) : null) : v === true ? '' : Array.isArray(v) ? (v.length ? v.map((x) => x + '型').join('・') : null) : null);
 const stateDesc = (name: string, val: string) => NY_STATE[name] ?? NY_STATE[val.split('・')[0]] ?? NY_STATE['形質'] ?? '';
 
 /* ───────── M05 入口 ───────── */
