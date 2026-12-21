@@ -246,6 +246,10 @@ function Prose({ n, flags, fish }: { n: TxtN; flags: string[]; fish: string }) {
 /** 選んだ道の after（フラグでパーツが変わった道は fa）*/
 const afterOf = (c: TxtC, alt?: string) => (alt === 'part' && c.fa ? c.fa : c.a ?? '');
 
+/** 入口で盤面より先に開くか（先生 12-21）: きのうの結果をまだ読んでいない・今日の場面をまだ選んでいない */
+export const nyStoryUnread = (r: NyStoryView) =>
+  !r.pending && !r.over && !r.ending && ((r.day > 0 && r.prev?.k != null && amRead() !== `${r.day}`) || (!!r.choices?.length && !r.picked));
+
 /* ── 画面 ── */
 export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () => void }) {
   const [v, setV] = useState<NyStoryView | null>(null);

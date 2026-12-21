@@ -28,7 +28,7 @@ import type { NyBoardAct } from './board/NyBoard';
 import { PlayScreen } from '../../PlayScreen';
 import { NyBriefScreen, NyResultScreen, subjectJa } from './NyPlay';
 import type { NyDuelFoe, NyDuelList, NyDuelNews, NyDuelView } from './nyApi';
-import { nyDuelGet, nyDuelNews, nyDuelSeen } from './nyApi';
+import { nyDuelGet, nyDuelNews, nyDuelSeen, nyStory } from './nyApi';
 import { NyDuelBattle, NyDuelEntry, NyDuelListScreen, NyDuelResult, newsDate, newsKind } from './NyDuel';
 import type { NyStaffGo } from './NyStaff';
 import { NyStaffHub, NyStaffTeams } from './NyStaff';
@@ -37,7 +37,7 @@ import { NyItems } from './NyItems';
 import type { NyBossView } from './nyApi';
 import { NyBossBattle, NyBossEntry, NyBossResult } from './NyBoss';
 import { NyPartsScreen } from './NyPartsScreen';
-import { NyStory } from './NyStory';
+import { NyStory, nyStoryUnread } from './NyStory';
 import { NyResult } from './NyResult';
 import '../../../../styles/tree-newyear.css';
 
@@ -172,8 +172,24 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   const closed = useRef(new Set<string>());   // この画面で閉じた知らせ（seen の書き込みより先に取り直しが来ても出さない）
   const [newsTry, setNewsTry] = useState(0);   // 取り直しのきっかけ（news が null のままでも effect を回す）
   const closing = useRef<object | null>(null);   // 5 件目の seen を待っている間は閉じるを受けない（待ちごとの札）
+  // 入口の順番（先生 12-21）: 航海記（読むものがあれば）→ きのうの一騎打ちの知らせ → 盤面。航海記を見るまで知らせは取らない
+  const [storyChk, setStoryChk] = useState(false);
+  const member = view?.me?.slot != null;
   useEffect(() => {
-    if (!onBoardNow || news) return;
+    if (!onBoardNow || storyChk) return;
+    let until = 0;
+    try { until = Number(localStorage.getItem('nyStoryAuto')) || 0; } catch { /* 読めなければ毎回見る */ }
+    if (phase !== 'play' || !member || Date.now() < until) { setStoryChk(true); return; }   // 自動で開くのは場面ごとに 1 回（次の場面の時刻まで）
+    let alive = true;
+    nyStory().then((r) => {
+      if (!alive || !nyStoryUnread(r)) return;
+      setStory(true);
+      try { localStorage.setItem('nyStoryAuto', String(r.next ?? Date.now() + 6 * 3600e3)); } catch { /* 保存できなければ次も開く */ }
+    }).catch(() => {}).finally(() => { if (alive) setStoryChk(true); });
+    return () => { alive = false; };
+  }, [onBoardNow, storyChk, phase, member]);
+  useEffect(() => {
+    if (!onBoardNow || news || !storyChk) return;
     let alive = true;   // 取っている間に phase が変わったら古い返事は捨てる
     const p = phase, pend = [...inflight.current];   // 取る前の書き込み待ち（返事の前に書き終わっても数える）
     // 新しく取った分から待ち行列と札を新しくする（phase をまたいで前の seen を持ち越さない）
@@ -193,7 +209,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
     };
     nyDuelNews().then((r) => { if (alive) fresh(r.news); }).catch(() => { if (alive) fresh([]); });
     return () => { alive = false; };
-  }, [onBoardNow, news, phase, newsTry]);
+  }, [onBoardNow, news, phase, newsTry, storyChk]);
   const closeNews = () => {
     if (!news?.length || closing.current) return;
     // 1 件ずつ（途中で閉じても見た分は出ない）。5 件の最後は、それまでの seen を全部書き終えてから取り直す（書けなければ取り直さない）

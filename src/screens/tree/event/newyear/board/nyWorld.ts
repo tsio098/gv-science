@@ -4,7 +4,7 @@
  *   - 色・形・水面・低い解像度の描き方・操作は M01 のまま。見本の 61 マスの代わりに Proxy GET /tree/newyear/board の盤面を描く
  *   - 霧（自軍から 2 マスより先）= 暗い水と枠だけ・建物も岩も出さない／まだ開いていないマスは格子なし
  *   - 盤面を取り直したら update(data) で建物・コマ・印を作り直す（カメラはそのまま）
- * Claude の仮（やること.md に 1 行）: 近くのボス x0〜x5 = §9 の表の順／占領されたボスは渦とボスを消してチームの色のマス（錨はまだ）
+ * Claude の仮（やること.md に 1 行）: 近くのボス x0〜x5 = §9 の表の順／占領されたボスは渦とボスを消してチームの色のマス＋錨（12-21）
  */
 import * as THREE from 'three';
 
@@ -479,6 +479,20 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   let fxObjs = [];
   function clearFx() { fxObjs.forEach((o) => { if (o.parent) o.parent.remove(o); if (o.material && o.material !== chevM) o.material.dispose(); }); fxObjs = []; }
   function spr(tex, x, y, z, w, h) { const m = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false })); m.position.set(x, y, z); m.scale.set(w, h, 1); ov.add(m); fxObjs.push(m); }
+  // 占領のしるし = 錨（先生 12-14）: 鋼の柄と腕・チームの色の横木と鎖。pre = 置く場所（盤面に置くとき）
+  const anchor = (b0, ZC, pre) => { const ST = '#C6CEDF', SD = '#6E7896', b = { add: (g, col, m) => b0.add(g, col, pre ? pre.clone().multiply(m) : m) };
+    b.add(box(2.8, 31, 2.8), ST, M4(0, -5, 0));
+    b.add(box(1, 31, 3), SD, M4(1.4, -5, 0));
+    b.add(new T.TorusGeometry(3.4, 1, 6, 12), ST, M4(0, 29.6, 0));
+    b.add(box(17, 2.6, 2.6), ZC[0], M4(0, 21.4, 0));
+    b.add(box(17, 0.8, 2.7), ZC[1], M4(0, 21.4, 0));
+    [-1, 1].forEach((k) => b.add(new T.IcosahedronGeometry(1.7, 0), ZC[1], M4(k * 9, 22.7, 0)));
+    b.add(new T.TorusGeometry(10.5, 1.6, 6, 16, Math.PI), ST, M4(0, 6, 0, 0, 0, Math.PI));
+    [-1, 1].forEach((k) => { b.add(new T.ConeGeometry(3.2, 6.5, 4).translate(0, 3.25, 0), ST, M4(k * 10.5, 5, 0, Math.PI / 4, 0, -k * 0.55, 1, 1, 0.45)); });
+    b.add(new T.IcosahedronGeometry(2.6, 0), SD, M4(0, -4.4, 0));
+    for (let k = 0; k < 9; k++) { const f = k / 8, x = 3.6 + f * 13 + Math.sin(f * 3) * 1.5, y = 27 - f * 27 - Math.sin(f * Math.PI) * 4;
+      b.add(new T.TorusGeometry(1.5, 0.5, 4, 8).scale(1, 1.5, 1), k % 2 ? ZC[1] : ZC[0], M4(x, y, 0.4, k % 2 ? Math.PI / 2 : 0, 0, -0.9 + f * 0.6)); }
+  };
   function addTo(par, o) { par.add(o); fxObjs.push(o); return o; }
   const isFort = (c) => c.mk === 'fort';
   // 攻撃されるときの守備スコアの上乗せ（Proxy nyCond と同じ・足し算）: 砦 +20%・隣の同じチームの海に砦 +5%（いくつあっても 5%）・守る側のコマ +10%
@@ -628,6 +642,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
       if (c.kind === 'rock') { rocks(b, x, z, 3 + c.i * 7); foam(x, z, 13); }
       else if (c.kind === 'hq' && c.own >= 0) { dock(b, x, z, c.own); baseKeep(b, gb, STYLE[c.own], x, z, c.own); foam(x, z, 22.6); }
       else if (c.kind === 'boss' && c.own < 0) bosses.push(makeBoss(c, HOLES[c.boss]));
+      else if (c.kind === 'boss') { anchor(b, TEAM[c.own] || TEAM[0], new T.Matrix4().compose(new T.Vector3(x, 2.5, z), new T.Quaternion().setFromEuler(new T.Euler(0, -0.25, 0.1)), new T.Vector3(1.6, 1.6, 1.6))); foam(x, z, 16); }   // 占領されたボスのマスに錨（撃破の演出 M09 の最後と同じ姿）
       else if (c.own >= 0 && c.mk === 'fort') { lightFort(b, x, z, c.own); foam(x, z, 18.6); }
       else if (c.own >= 0 && c.mk === 'toride') { lightToride(b, x, z, c.own); for (let i = 0; i < 7; i++) { const a = (i * 60 + 30) * Math.PI / 180, rr = i === 6 ? 0 : 12.5; foam(x + Math.cos(a) * rr, z + Math.sin(a) * rr, 1.6, 1); } }
     }
@@ -932,18 +947,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     // 占領のしるし = 錨（先生 12-14）: 鋼の柄と腕・自チームの色の横木と鎖
     const zMon = new T.Group(); zMon.position.set(ZBX, 0, ZBZ); zMon.scale.setScalar(1.6); zMon.visible = false; grp.add(zMon);
     const zMonIn = new T.Group(); zMon.add(zMonIn);
-    { const b = new B(), ST = '#C6CEDF', SD = '#6E7896';
-      b.add(box(2.8, 31, 2.8), ST, M4(0, -5, 0));
-      b.add(box(1, 31, 3), SD, M4(1.4, -5, 0));
-      b.add(new T.TorusGeometry(3.4, 1, 6, 12), ST, M4(0, 29.6, 0));
-      b.add(box(17, 2.6, 2.6), ZC[0], M4(0, 21.4, 0));
-      b.add(box(17, 0.8, 2.7), ZC[1], M4(0, 21.4, 0));
-      [-1, 1].forEach((k) => b.add(new T.IcosahedronGeometry(1.7, 0), ZC[1], M4(k * 9, 22.7, 0)));
-      b.add(new T.TorusGeometry(10.5, 1.6, 6, 16, Math.PI), ST, M4(0, 6, 0, 0, 0, Math.PI));
-      [-1, 1].forEach((k) => { b.add(new T.ConeGeometry(3.2, 6.5, 4).translate(0, 3.25, 0), ST, M4(k * 10.5, 5, 0, Math.PI / 4, 0, -k * 0.55, 1, 1, 0.45)); });
-      b.add(new T.IcosahedronGeometry(2.6, 0), SD, M4(0, -4.4, 0));
-      for (let k = 0; k < 9; k++) { const f = k / 8, x = 3.6 + f * 13 + Math.sin(f * 3) * 1.5, y = 27 - f * 27 - Math.sin(f * Math.PI) * 4;
-        b.add(new T.TorusGeometry(1.5, 0.5, 4, 8).scale(1, 1.5, 1), k % 2 ? ZC[1] : ZC[0], M4(x, y, 0.4, k % 2 ? Math.PI / 2 : 0, 0, -0.9 + f * 0.6)); }
+    { const b = new B(); anchor(b, ZC);
       zMonIn.add(b.mesh()); zMonIn.rotation.set(0, -0.25, 0.1); }
     const zM4 = new T.Matrix4(), zQt = new T.Quaternion(), zV = new T.Vector3(), zSc = new T.Vector3();
     const zSet = (inst, k, x, y, z, sc) => { zSc.set(sc, sc, sc); zV.set(x, y, z); inst.setMatrixAt(k, zM4.compose(zV, zQt, zSc)); };
