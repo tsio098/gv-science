@@ -16,6 +16,21 @@
   margin: 0 auto;
 }
 .ny-root .px { font-family: 'Press Start 2P', 'DotGothic16', monospace; }
+/* 板の数字・英字の字体（12-21: 入れていなかったので DotGothic16 に落ち、ENGAGE が「ENGAG」で切れていた）。Latin だけの subset・OFL は public/fonts/Rajdhani-OFL.txt */
+@font-face {
+  font-family: 'Rajdhani';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/Rajdhani-SemiBold-subset.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Rajdhani';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/Rajdhani-Bold-subset.woff2') format('woff2');
+}
 .ny-root .rj { font-family: 'Rajdhani', 'DotGothic16', sans-serif; }
 .ny-root button { font-family: inherit; }
 .ny-root input::placeholder { color: #4A5A86; }

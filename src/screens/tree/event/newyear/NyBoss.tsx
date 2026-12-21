@@ -15,6 +15,7 @@ import { NY_BASIC, NY_BOSS_SKILL, NY_PART, NY_STATE } from './nyPartText';
 import { NY_SLOTS, PartRow, SeriesBox } from './NyPartsScreen';
 import { NY_ASSET, hm } from './nyTeams';
 import { nyCoinSfx } from './nySfx';
+import { NY_BATTLE_SFX, NY_BOSS_ATK_SFX, NY_T, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
 import { subjectJa } from './NyPlay';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
@@ -48,7 +49,6 @@ const MV_NAME: Record<string, string> = { tackle: '体当たり', guard: '防御
 const mvName = (mv: string) => MV_NAME[mv] ?? mv;
 const mvShort = (mv: string) => { const n = mvName(mv); return n === 'チェインライトニング' ? 'チェイン' : n.length > 6 ? n.slice(0, 5) + '…' : n; };
 const mvIcon = (mv: string) => (mv === 'tackle' ? A + 'sk_tackle.png' : mv === 'guard' ? A + 'sk_guard.png' : NY_PART[mv]?.icon ? NY_ASSET + 'parts/' + NY_PART[mv].icon + '.png' : A + 'sk_tackle.png');
-const mvFx = (mv: string) => (mv === 'チェインライトニング' ? 'zap' : mv === '毒牙' ? 'fang' : 'tackle');
 const mvEff = (mv: string) => (mv === 'tackle' ? NY_BASIC['体当たり'] : mv === 'guard' ? NY_BASIC['防御（1 回）'] : NY_PART[mv]?.desc ?? '') ?? '';
 
 /* ── 状態のチップ（ボスの側・自分の側）。icon = [絵, 何番目] ── */
@@ -326,10 +326,9 @@ export function TimerChip({ left, label, rm = false }: { left: number; label: st
 
 /* ───────── K03c 戦闘 ───────── */
 type Coin = { st: 'idle' | 'spin' | 'h' | 't' };
-interface Fx { id: number; src: string; l: number; t: number; size: number; d: number }
+interface Fx { id: number; src: string; l: number; t: number; size: number; d: number; f: number }
 interface Pop { id: number; t: string; x: number; y: number; c: string; size: number }
 interface Scene { hp: number; left: number; cs: Record<string, Coin[]>; pw: Record<string, number>; act: string; fxs: Fx[]; pops: Pop[]; an: Record<string, string>; total: { id: number; n: number } | null; banner: string | null }
-const FXD = { tackle: 0.54, fang: 0.6, zap: 0.48, guard: 0.8 } as const;
 
 export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyBossView) => void }) {
   const [v, setV] = useState<NyBossView>(init);
@@ -346,6 +345,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const usedSlots = useRef(new Set<number>());   // このラウンドで動かした枠（同じわざ 2 つ・防御 2 枠を順に）
   const [scale, setScale] = useState(1);
   const [planAt, setPlanAt] = useState(() => Date.now());
+  const gotAt = useRef(Date.now());   // いちばん新しい手の返事を受けた時刻
   const [tl, setTl] = useState(60);
   const endCb = useRef(onEnd);
   endCb.current = onEnd;
@@ -367,12 +367,13 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     window.addEventListener('resize', fit);
     const T = timers.current;
     dead.current = false;
+    nyBattlePreload(NY_BATTLE_SFX);
     return () => { dead.current = true; window.removeEventListener('resize', fit); T.forEach((t) => clearTimeout(t)); };
   }, []);
   const done = v.done;
   useEffect(() => {
     if (!done) return;
-    const t = window.setTimeout(() => endCb.current(v), rm.current ? 200 : 1200);
+    const t = window.setTimeout(() => endCb.current(v), rm.current ? 200 : 900);   // 板 K03c の toResult と同じ 0.9 秒
     return () => clearTimeout(t);
   }, [done, v]);
 
@@ -395,7 +396,8 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   // 行動を選ぶ時間（60 秒・枠と 3 回目を選ぶとき）。過ぎたら TIME OVER を出し、Proxy が終えたら結果へ
   const need = v.need;
   const choosing = !done && !busy && !!need && (need.k === 'plan' || need.k === 'pick');
-  useEffect(() => { setPlanAt(Date.now()); setOver(false); }, [v.ver]);   // 送れなかったときは数え直さない
+  // 選ぶ 60 秒は記録を動かし終えてから数える。ただし Proxy の期限（手を返した時刻＋75 秒）より先に切れるように、返事から 13 秒より後には始めない（演出が長いとき・12-21）
+  useEffect(() => { setPlanAt(Math.min(Date.now(), gotAt.current + 13_000)); setOver(false); }, [v.ver]);   // 送れなかったときは数え直さない
   useEffect(() => {
     if (!choosing) return;
     const id = window.setInterval(() => {
@@ -407,6 +409,8 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   }, [choosing, planAt]);
   useEffect(() => {
     if (!over || done) return;
+    // 時間切れを Proxy に伝えてすぐ終える（前は Proxy の期限まで「確認中…」で何も押せなかった・12-21 先生）。受けられなければ下の GET で待つ
+    nyBossStep(v.id, verRef.current, { op: 'timeout' }).then((r) => { if (!dead.current && r.done) { setV(r); S.current.hp = r.me.hp; S.current.left = r.boss.left; paint(); } }).catch(() => {});
     const id = window.setInterval(() => nyBossGet(v.id).then((r) => { if (!dead.current && (r.done || r.ver > verRef.current)) { setV(r); S.current.hp = r.me.hp; S.current.left = r.boss.left; paint(); } }).catch(() => {}), 5000);
     return () => clearInterval(id);
   }, [over, done, v.id]);
@@ -424,19 +428,26 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const later = (ms: number, f: () => void) => { if (dead.current) return; const t = window.setTimeout(() => { timers.current.delete(t); f(); }, ms); timers.current.add(t); };
   const wait = (ms: number) => (rm.current ? Promise.resolve() : new Promise<void>((r) => later(fastRef.current ? Math.round(ms * 0.2) : ms, r)));
   const anim = (k: string, val: string) => { S.current.an[k] = 'none'; paint(); if (rm.current) return; later(20, () => { S.current.an[k] = val; paint(); }); };
+  /** 1 回 100 以上の数字で画面が揺れる＋音 heavy（決定 12-14 18:34・試作 14 の quake）*/
+  const quake = (n: number) => { if (n < 100) return false; anim('wAnim', n >= 200 ? 'nyb-quakeBig .48s steps(6,end)' : 'nyb-quake .36s steps(6,end)'); nyBattleSfx('heavy'); return true; };
   const pop = (t: string, x: number, y: number, c: string, size: number) => {
     if (rm.current) return;
     const id = ++pid.current;
     S.current.pops = [...S.current.pops, { id, t, x, y, c, size }]; paint();
     later(900, () => { S.current.pops = S.current.pops.filter((p) => p.id !== id); paint(); });
   };
-  const fx = (src: string, cx: number, cy: number, k: number, d: number) => {
+  const fx = (src: string, cx: number, cy: number, k: number, d: number, n = 60, f = 6) => {
     if (rm.current) return;
-    const id = ++pid.current, size = 60 * k;
-    S.current.fxs = [...S.current.fxs, { id, src, l: Math.round(cx - size / 2), t: Math.round(cy - size / 2), size, d }]; paint();
+    const id = ++pid.current, size = n * k;
+    S.current.fxs = [...S.current.fxs, { id, src, l: Math.round(cx - size / 2), t: Math.round(cy - size / 2), size, d, f }]; paint();
     later(d * 1000 + 80, () => { S.current.fxs = S.current.fxs.filter((e) => e.id !== id); paint(); });
   };
 
+  const hop = (mf: ReturnType<typeof nyMoveFx>) => {
+    anim('pMove', 'nyb-bigMove 1.2s ease-in-out'); anim('pPose', 'nyb-bigPose 1.2s step-end'); anim('pSpin', 'nyb-bigSpin 1.2s step-end');
+    nyBattleSfx('jump', NY_T.lift - 10);
+    if (mf.elec) { later(NY_T.air, () => anim('pFlash', 'nyb-elec .45s steps(9,end)')); nyBattleSfx('charge', NY_T.air); }
+  };
   /** 1 手の記録を動かす（K03c の attack / defend / endRound と同じ順）*/
   const replay = async (log: NyBossLog[], mine: string[]) => {
     const sc = S.current, k = v.boss.k;
@@ -457,33 +468,61 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           const hits: number[] = [];
           for (let i = 0; i < coins.length; i++) {
             if (i >= res.length) { sc.cs[id][i] = { st: 't' }; continue; }
-            if (res[i]) { cum += coins[i]; hits.push(cum); }
+            if (res[i]) { cum += coins[i]; hits.push(cum); anim('pw' + id, 'nyb-punch .22s ease-out'); }
             sc.cs[id][i] = { st: res[i] ? 'h' : 't' }; sc.pw[id] = cum; paint();
             if (res[i]) nyCoinSfx();
             anim('cl' + id + '_' + i, 'nyd-cland .3s ease-out');
             await wait(300);
           }
           await wait(180);
+          const mf = nyMoveFx(L.mv);
           if (e.void) { pop('回避', 236, 200, '#B8F6FF', 14); await wait(700); }
+          else if (mf.self && hits.length) {
+            // 自分に効くスキル（号令・かき集め・浮力・粘り腰・アンカー）= 大ジャンプ → 着地でバスピスの上に絵（試作 12 の selfCast）
+            hop(mf);
+            await wait(NY_T.land);
+            fx(A + 'fx_' + mf.fx + '.png', 122, 537, 3, fxSec(mf)); nyBattleSfx(mf.s);
+            if (mf.after) nyBattleSfx(mf.after, mf.d0);
+            await wait(mf.d0 + 300);
+            sc.an.pPose = sc.an.pMove = sc.an.pSpin = sc.an.pFlash = 'none';
+          }
           else if (!hits.length || D <= 0) { pop('0', 246, 200, '#8A9AC8', 14); await wait(600); }
           else {
-            anim('pMove', 'nyb-lungeMe .6s ease-in'); anim('pPose', 'nyd-bigPose .6s step-end');
-            await wait(420);
+            hop(mf);
+            await wait(NY_T.land);
             const sum = hits.reduce((x, y) => x + y, 0);
-            let given = 0;
-            for (let j = 0; j < hits.length; j++) {
+            let given = 0, t = 0;
+            const hit = (j: number) => {
               const last = j === hits.length - 1, n = last ? D - given : Math.round((D * hits[j]) / sum);
               given += n;
-              const f = mvFx(L.mv);
-              fx(A + 'fx_' + f + '.png', 256 + Math.round(Math.random() * 40 - 20), 232 + Math.round(Math.random() * 30 - 15), 4, FXD[f]);
-              anim('bFlash', 'nyd-flashWK .2s step-end'); anim('bShake', 'nyb-shake .3s steps(4,end)');
+              // とどめ（最後の当たり）は大きい当たり（K03c の hitBoss big = fx_hit_big 80 × 12 コマ・強い揺れ）
+              if (last) fx(A + 'fx_big.png', 256, 232, 4, 0.8, 80, 12);
+              anim('bFlash', 'nyd-flashWK .2s step-end'); anim('bShake', last ? 'nyb-bshakeBig .42s steps(4,end)' : 'nyb-shake .3s steps(4,end)');
+              if (!quake(n) && last) anim('wAnim', 'nyb-wshakeBig .4s steps(4,end)');
               sc.left = Math.max(0, sc.left - n); paint();
               pop(String(n), 176 + Math.round(Math.random() * 120), 190 + Math.round(Math.random() * 60), '#FFF3C4', 16);
-              if (!last) await wait(150);
+            };
+            if (mf.zap) {
+              // チェイン: 当たりごとに 4 か所へ稲妻（0.17 秒ずつ）・音 zap1〜4（試作 5）
+              const P = [[-60, -70], [-20, 10], [30, -60], [60, 20]];
+              for (let j = 0; j < hits.length; j++) {
+                const [x, y] = P[j % 4];
+                fx(A + 'fx_zap.png', 256 + x, 232 + y, 4, fxSec(mf));
+                nyBattleSfx('zap' + ((j % 4) + 1), 60);
+                await wait(60); hit(j); await wait(110);
+              }
+              t = 80;
+            } else {
+              // 着地で絵と音 → d0 後から 1 枚ごとに数字（2 枚目からは音 tap）
+              fx(A + 'fx_' + mf.fx + '.png', 256, 232, 4, fxSec(mf)); nyBattleSfx(mf.s);
+              await wait(mf.d0);
+              for (let j = 0; j < hits.length; j++) { if (j) { nyBattleSfx('tap'); } hit(j); if (j < hits.length - 1) await wait(mf.dt); }
+              t = 80;
             }
-            if (hits.length > 1) { await wait(380); sc.total = { id: ++pid.current, n: D }; paint(); later(150, () => anim('wAnim', 'nyd-wshake .4s steps(4,end)')); await wait(1100); sc.total = null; }
+            if (mf.after) nyBattleSfx(mf.after, t + 20);
+            if (hits.length > 1) { await wait(380); sc.total = { id: ++pid.current, n: D }; paint(); later(150, () => { if (!quake(D)) anim('wAnim', 'nyb-wshakeBig .4s steps(4,end)'); }); await wait(1100); sc.total = null; }
             else await wait(760);
-            sc.an.pPose = sc.an.pMove = 'none';
+            sc.an.pPose = sc.an.pMove = sc.an.pSpin = sc.an.pFlash = 'none';
           }
           sc.act = ''; paint();
         }
@@ -513,14 +552,20 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           if (ok) nyCoinSfx();   // 防御の枠が 2 つでも同時に止まるので 1 回
           paint(); await wait(320);
         }
-        anim('bMove', 'nyb-lunge .56s ease-in');
-        await wait(420);
-        fx(B + 'fxb_' + atk.fx + '.png', 122, 537, 3, 0.6);
-        if (ok || taken <= 0) { fx(A + 'fx_guard.png', 208, 537, 3, FXD.guard); pop(ok ? '防いだ' : '0', 90, 470, '#B8F6FF', 12); }
-        else { anim('wAnim', 'nyd-wshake .3s steps(4,end)'); anim('pFlash', 'nyd-flashWK .28s step-end'); anim('pPose', 'nyd-hurtPose .4s step-end'); sc.hp = Math.max(0, sc.hp - taken); pop(String(taken), 98, 454, '#FF5068', 20); }
+        const ba = NY_BOSS_ATK_SFX[atk.fx] ?? { s: 'lunge', lead: 220, fr: 110 }, safe = ok || taken <= 0;
+        anim('bMove', 'nyb-lunge .56s ease-in'); nyBattleSfx('lunge');
+        later(NY_T.impact - ba.lead, () => fx(B + 'fxb_' + atk.fx + '.png', 122, 537, 3, (ba.fr * 6) / 1000)); nyBattleSfx(ba.s, NY_T.impact - ba.lead);
+        if (safe) { later(NY_T.impact - 280, () => fx(A + 'fx_guard.png', 208, 537, 3, 0.8)); nyBattleSfx('shield', NY_T.impact - 280); }
+        await wait(NY_T.impact);
+        if (safe) { anim('pPose', 'nyb-bumpPose .4s step-end'); nyBattleSfx('clang'); }
+        else {
+          anim('pMove', 'nyd-hurtMove .52s ease-out'); anim('pPose', 'nyd-hurtPose .52s step-end'); anim('pFlash', 'nyd-flashWK .28s step-end'); nyBattleSfx('hurt');
+          if (!quake(taken)) anim('wAnim', 'nyd-wshake .3s steps(4,end)');
+          sc.hp = Math.max(0, sc.hp - taken); pop(String(taken), 98, 454, '#FF5068', 20);
+        }
         paint();
         await wait(700);
-        sc.act = ''; sc.an.pPose = sc.an.bMove = 'none'; paint();
+        sc.act = ''; sc.an.pPose = sc.an.pMove = sc.an.pFlash = sc.an.bMove = 'none'; paint();
       }
       if (L.end && L.end.dmg > 0) { anim('bFlash', 'nyd-flashWK .2s step-end'); sc.left = Math.max(0, sc.left - L.end.dmg); pop(String(L.end.dmg), 300, 176, '#C77DFF', 16); paint(); await wait(700); }
       if (L.end && L.end.heal > 0) { pop('+' + L.end.heal, 98, 470, '#3DDC97', 14); await wait(600); }
@@ -544,6 +589,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     }
     if (dead.current) return;
     verRef.current = r.ver;
+    gotAt.current = Date.now();
     setReplaying(true);
     await replay(r.log, mine);
     const sc = S.current;
@@ -584,7 +630,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     return (
       <div key={no} style={{ position: 'absolute', left: no === 1 ? 265 : 177, top: no === 1 ? 495 : 647, width: 98, height: 136 }}>
         <div style={{ position: 'absolute', left: -10, top: 0, width: 118, height: 20, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
-          {!gk && <span className="rj" style={{ fontSize: 30, fontWeight: 700, lineHeight: '20px', color: live ? '#FFF3C4' : '#8A9AC8', textShadow: live ? '0 0 10px rgba(255,216,107,.6)' : 'none' }}>{live ? sc.pw[id] : coins.reduce((x, y) => x + y, 0) || ''}</span>}
+          {!gk && <span className="rj" style={{ fontSize: 30, fontWeight: 700, lineHeight: '20px', color: live ? '#FFF3C4' : '#8A9AC8', textShadow: live ? '0 0 10px rgba(255,216,107,.6)' : 'none', display: 'inline-block', animation: an('pw' + id) }}>{live ? sc.pw[id] : coins.reduce((x, y) => x + y, 0) || ''}</span>}
           <div style={{ display: 'flex', flex: 'none', gap: 3 }}>
             {list.map((c, i) => { const s = coinStyle(c, i, sc.an['cl' + id + '_' + i]); return <div key={i} style={s.box}><img className="nyd-pix" src={A + 'coin.png'} alt={s.alt} style={s.img} /></div>; })}
           </div>
@@ -650,12 +696,14 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           </div>
           {/* 自分のバスピス */}
           <div style={{ position: 'absolute', left: 8, top: 450, width: 228, height: 168, animation: an('pMove') }}>
+            <div style={{ position: 'absolute', inset: 0, transformOrigin: '114px 110px', animation: an('pSpin') }}>
             <NyBas skills={(v.wear ?? init.wear)?.parts ?? []} five={!!(v.wear ?? init.wear)?.five} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} />
+            </div>
           </div>
           {[1, 2].slice(0, nSlots).map(slotEl)}
           {sc.fxs.map((e) => (
             <div key={e.id} aria-hidden="true" style={{ position: 'absolute', left: e.l, top: e.t, width: e.size, height: e.size, overflow: 'hidden', pointerEvents: 'none' }}>
-              <img className="nyd-pix" src={e.src} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: e.size * 6, height: e.size, animation: `nyd-fxrun ${e.d}s steps(6,end) forwards` }} />
+              <img className="nyd-pix" src={e.src} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: e.size * e.f, height: e.size, animation: `nyd-fxrun ${e.d}s steps(${e.f},end) forwards` }} />
             </div>
           ))}
           {sc.pops.map((p) => <span key={p.id} className="nyd-pop" style={{ left: p.x, top: p.y, color: p.c, fontSize: Math.round(p.size * 1.5) }}>{p.t}</span>)}
@@ -700,8 +748,10 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
         <button type="button" className="nyd-btn" onClick={() => setFast((f) => !f)} aria-pressed={fast} style={{ left: 90, background: fast ? '#FFD86B' : 'rgba(2,5,14,.6)', color: fast ? '#2A1A00' : '#C8D2F0' }}>早送り</button>
         <div style={{ position: 'absolute', left: 278, top: 648, width: 100, height: 100, opacity: canPlan ? 1 : 0.3 }}>
           <svg width="100" height="100" viewBox="0 0 100 100" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '50px 50px', animation: rm.current || !canPlan ? 'none' : 'nyd-engPulse 1.8s ease-out infinite' }}><polygon points="30.9,4.0 69.1,4.0 96.0,30.9 96.0,69.1 69.1,96.0 30.9,96.0 4.0,69.1 4.0,30.9" fill="none" stroke="#FFD86B" strokeWidth="2" /></svg>
+          <svg width="100" height="100" viewBox="0 0 100 100" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '50px 50px', animation: rm.current || busy ? 'none' : 'nyd-engSpin 14s linear infinite' }}><polygon points="29.7,1.0 70.3,1.0 99.0,29.7 99.0,70.3 70.3,99.0 29.7,99.0 1.0,70.3 1.0,29.7" fill="none" stroke="rgba(255,216,107,.55)" strokeWidth="1" /><path d="M50 0V7M50 93V100M0 50H7M93 50H100" stroke="#FFD86B" strokeWidth="2" /></svg>
           <button type="button" onClick={engage} disabled={!canPlan} aria-label="ENGAGE" style={{ position: 'absolute', left: 8, top: 8, width: 84, height: 84, border: 0, padding: 0, background: '#FFD86B', clipPath: 'polygon(29.3% 0,70.7% 0,100% 29.3%,100% 70.7%,70.7% 100%,29.3% 100%,0 70.7%,0 29.3%)', overflow: 'hidden', cursor: 'pointer' }}>
             <span aria-hidden="true" style={{ position: 'absolute', left: 3, top: 3, width: 78, height: 78, background: '#0A0A0C', clipPath: 'polygon(29.3% 0,70.7% 0,100% 29.3%,100% 70.7%,70.7% 100%,29.3% 100%,0 70.7%,0 29.3%)' }} />
+            <span aria-hidden="true" style={{ position: 'absolute', left: -40, top: 0, width: 20, height: 84, background: 'rgba(255,216,107,.22)', animation: rm.current || busy ? 'none' : 'nyb-engSheen 2.8s ease-in-out infinite' }} />
             <span className="rj" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 31, width: 84, textAlign: 'center', fontSize: 19, fontWeight: 700, letterSpacing: '.1em', textIndent: '.1em', lineHeight: 1, color: '#FFD86B' }}>ENGAGE</span>
           </button>
         </div>
@@ -780,6 +830,7 @@ export function NyBossResult({ view, onBoard }: { view: NyBossView; onBoard: () 
   const [down, setDown] = useState(view.why === 'kill');
   const e = view.end, bo = bossOf(view.boss.k);
   const rm = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  useEffect(() => { if (view.why === 'kill') { nyBattleSfx('boom'); nyBattleSfx('defeat', 340); } }, [view.why]);
   if (down)
     return (
       <div className="nyp">

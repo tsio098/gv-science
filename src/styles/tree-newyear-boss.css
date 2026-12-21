@@ -1,9 +1,23 @@
 /* お正月のボス戦（束 G・ボード K03c・M05〜M09）。一騎打ちの tree-newyear-duel.css の上に足す */
 /* ボスのもにゅもにゅ = 60×60 の 3 コマを 4 倍（240）。0,1,0,2 を 0.9 秒 */
 @keyframes nyb-idle { 0% { transform: translateX(0) } 25% { transform: translateX(-240px) } 50% { transform: translateX(0) } 75% { transform: translateX(-480px) } }
-@keyframes nyb-lunge { 0% { transform: translate(0, 0) } 45% { transform: translate(-60px, 150px) } 100% { transform: translate(0, 0) } }
-@keyframes nyb-lungeMe { 0% { transform: translate(0, 0) } 45% { transform: translate(70px, -120px) } 100% { transform: translate(0, 0) } }
-@keyframes nyb-shake { 0% { transform: translateX(0) } 25% { transform: translateX(-6px) } 50% { transform: translateX(5px) } 75% { transform: translateX(-3px) } 100% { transform: translateX(0) } }
+/* 動きは板 K03c の keyframes（12-21 合わせ直し: 前は一騎打ちの突進を使っていた）*/
+@keyframes nyb-lunge { 0% { transform: translate(0, 0) scale(1) } 45% { transform: translate(0, -10px) scale(.95) } 75% { transform: translate(-162px, 114px) scale(1.15) } 100% { transform: translate(0, 0) scale(1) } }
+@keyframes nyb-bigMove { 0% { transform: translate(0, 0) } 8% { transform: translate(0, 6px) } 10% { transform: translate(1px, 6px) } 12% { transform: translate(-1px, 6px) } 14% { transform: translate(1px, 6px) } 16% { transform: translate(-1px, 6px) } 18% { transform: translate(1px, 6px) } 20% { transform: translate(0, 6px) } 24% { transform: translate(0, -60px) } 40% { transform: translate(0, -180px) } 62% { transform: translate(0, -190px) } 66% { transform: translate(0, -140px) } 78% { transform: translate(0, 0) } 86% { transform: translate(0, -14px) } 93% { transform: translate(0, 0) } 100% { transform: translate(0, 0) } }
+@keyframes nyb-bigSpin { 0% { transform: rotate(0) } 42% { transform: rotate(90deg) } 46% { transform: rotate(180deg) } 50% { transform: rotate(270deg) } 54% { transform: rotate(360deg) } 100% { transform: rotate(360deg) } }
+@keyframes nyb-bigPose { 0% { transform: translateX(-912px) } 8% { transform: translateX(-1368px) } 24% { transform: translateX(-1140px) } 34% { transform: translateX(-1824px) } 40% { transform: translateX(0) } 62% { transform: translateX(0) } 66% { transform: translateX(-1140px) } 78% { transform: translateX(-1368px) } 86% { transform: translateX(-1824px) } 93% { transform: translateX(-1596px) } 100% { transform: translateX(0) } }
+@keyframes nyb-bumpPose { 0% { transform: translateX(-1596px) } 40% { transform: translateX(-1824px) } 100% { transform: translateX(0) } }
+@keyframes nyb-bshakeBig { 0% { transform: translateX(0) } 25% { transform: translateX(16px) } 50% { transform: translateX(-12px) } 75% { transform: translateX(6px) } 100% { transform: translateX(0) } }
+@keyframes nyb-wshakeBig { 0% { transform: translate(0, 0) } 25% { transform: translate(-9px, 6px) } 50% { transform: translate(8px, -6px) } 75% { transform: translate(-4px, 3px) } 100% { transform: translate(0, 0) } }
+/* ENGAGE の光の筋（K03c の engSheen）*/
+@keyframes nyb-engSheen { 0% { transform: translateX(0) skewX(-17deg) } 30% { transform: translateX(170px) skewX(-17deg) } 100% { transform: translateX(170px) skewX(-17deg) } }
+@keyframes nyb-punch { 0% { transform: scale(1.5) } 100% { transform: scale(1) } }
+/* 1 回 100 以上の数字で画面が揺れる（決定 12-14 18:34・試作 14 の quake: 6 段・100 は 6px 0.36 秒／200 以上は 10px 0.48 秒）*/
+@keyframes nyb-quake { 0%, 100% { transform: translate(0, 0) } 16.6% { transform: translate(6px, -3px) } 33.3% { transform: translate(-6px, 3px) } 50% { transform: translate(4px, 2px) } 66.6% { transform: translate(-2px, -2px) } 83.3% { transform: translate(1px, 0) } }
+@keyframes nyb-quakeBig { 0%, 100% { transform: translate(0, 0) } 16.6% { transform: translate(10px, -5px) } 33.3% { transform: translate(-10px, 5px) } 50% { transform: translate(6px, 3px) } 66.6% { transform: translate(-4px, -3px) } 83.3% { transform: translate(2px, 0) } }
+/* 電気のためる = 体が黄と青白に点滅（試作 5）*/
+@keyframes nyb-elec { 0%, 100% { filter: none } 20%, 60% { filter: sepia(1) saturate(6) hue-rotate(5deg) brightness(1.4) } 40%, 80% { filter: brightness(1.6) saturate(.3) } }
+@keyframes nyb-shake { 0% { transform: translateX(0) } 25% { transform: translateX(8px) } 50% { transform: translateX(-6px) } 75% { transform: translateX(3px) } 100% { transform: translateX(0) } }
 @keyframes nyb-blink { 0%, 50% { opacity: 1 } 25%, 75% { opacity: .25 } 100% { opacity: 1 } }
 @keyframes nyb-total { 0% { transform: translateY(-120px) scale(1.4); opacity: 0 } 30% { transform: translateY(0) scale(1); opacity: 1 } 45% { transform: translateY(-10px) } 60% { transform: translateY(0) } 85% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes nyb-tmBlink { 0%, 100% { opacity: 1 } 50% { opacity: .45 } }

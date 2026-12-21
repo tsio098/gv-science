@@ -9,12 +9,13 @@ import type { ReactNode } from 'react';
 import { TreeApiError } from '../../../../lib/treeApi';
 import { NyBas } from './NyBas';
 import type { NyDuelEv, NyDuelFoe, NyDuelInfo, NyDuelList as NyList, NyDuelNews, NyDuelView, NyNb } from './nyApi';
-import { nyDuelGet, nyDuelList, nyDuelStart, nyDuelStep } from './nyApi';
+import { nyDuelGet, nyDuelList, nyDuelStart, nyDuelStep, nyDuelTimeout } from './nyApi';
 import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
 import { NY_PART } from './nyPartText';
 import { NY_DUEL } from './nyDuelText';
 import { TimerChip } from './NyBoss';
 import { nyCoinSfx } from './nySfx';
+import { NY_BATTLE_SFX, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
 
@@ -281,22 +282,21 @@ export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted, fr
 
 /* ───────── I04 対戦 ───────── */
 type Coin = { st: 'idle' | 'spin' | 'h' | 't' };
-interface SkillDef { name: string; short: string; img: string; coins: number[]; eff: string; fx: 'tackle' | 'fang' | 'zap' }
+interface SkillDef { name: string; short: string; img: string; coins: number[]; eff: string }
 const SKILLS: Record<string, SkillDef> = {
-  tackle: { name: '体当たり', short: '体当たり', img: A + 'sk_tackle.png', coins: [2, 2], eff: '効果なし', fx: 'tackle' },
-  guard: { name: '防御', short: '防御', img: A + 'sk_guard.png', coins: [], eff: '表なら相手のスキル 1 つを防ぐ（防御 1 つなら相手の 1 つ目のスキル、2 つなら 1 つ目と 2 つ目）。2 つとも防御で両方 表なら相手に 2.5 の反撃（特攻のパーツの分は別）', fx: 'tackle' },
-  毒牙: { name: '毒牙', short: '毒牙', img: A + 'sk_fang.png', coins: [2, 2], eff: NY_DUEL['毒牙'], fx: 'fang' },
-  チェインライトニング: { name: 'チェインライトニング', short: 'チェイン', img: A + 'sk_chain.png', coins: [1, 1, 1, 1], eff: NY_DUEL['チェインライトニング'], fx: 'zap' },
+  tackle: { name: '体当たり', short: '体当たり', img: A + 'sk_tackle.png', coins: [2, 2], eff: '効果なし' },
+  guard: { name: '防御', short: '防御', img: A + 'sk_guard.png', coins: [], eff: '表なら相手のスキル 1 つを防ぐ（防御 1 つなら相手の 1 つ目のスキル、2 つなら 1 つ目と 2 つ目）。2 つとも防御で両方 表なら相手に 2.5 の反撃（特攻のパーツの分は別）' },
+  毒牙: { name: '毒牙', short: '毒牙', img: A + 'sk_fang.png', coins: [2, 2], eff: NY_DUEL['毒牙'] },
+  チェインライトニング: { name: 'チェインライトニング', short: 'チェイン', img: A + 'sk_chain.png', coins: [1, 1, 1, 1], eff: NY_DUEL['チェインライトニング'] },
 };
 // パーツのわざ: 絵はボス戦と同じパーツの絵・説明は一騎打ち版（nyDuelText.ts・説明文 §3-2）。演出は体当たりと同じ（Claude の仮）
 const skillOf = (k: string): SkillDef => SKILLS[k] ?? {
   name: k, short: k.length > 6 ? k.slice(0, 5) + '…' : k,
   img: NY_PART[k]?.icon ? NY_ASSET + 'parts/' + NY_PART[k].icon + '.png' : A + 'sk_tackle.png',
-  coins: NY_PART[k]?.coins ?? [], eff: NY_DUEL[k] ?? '', fx: 'tackle',
+  coins: NY_PART[k]?.coins ?? [], eff: NY_DUEL[k] ?? '',
 };
-const FXD = { tackle: { d: 0.54 }, fang: { d: 0.6 }, zap: { d: 0.48 }, guard: { d: 0.8 } } as const;
-type FxKind = keyof typeof FXD;
-interface Fx { id: number; kind: FxKind; l: number; t: number; flip: boolean }
+/** 絵 = duel/fx_<名前>.png（60×60 × 6 コマ・3 倍）・d = 1 回の秒数 */
+interface Fx { id: number; src: string; d: number; l: number; t: number; flip: boolean }
 interface Pop { id: number; t: string; x: number; y: number; c: string; size: number }
 interface Scene {
   hp: { me: number; foe: number };
@@ -353,6 +353,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     window.addEventListener('resize', fit);
     const T = timers.current;
     dead.current = false;
+    nyBattlePreload(NY_BATTLE_SFX);
     return () => { dead.current = true; window.removeEventListener('resize', fit); T.forEach((t) => clearTimeout(t)); };
   }, []);
   useEffect(() => { fastRef.current = fast; }, [fast]);
@@ -375,6 +376,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   }, [choosing, over, due]);
   useEffect(() => {
     if (!over || end) return;
+    // 時間切れを Proxy に伝えてすぐ終える（前は Proxy の期限＋10 秒まで「確認中…」で何も押せなかった・12-21 先生）。受けられなければ下の GET で待つ
+    nyDuelTimeout(v.id).then((g) => { if (!dead.current && g.done) { setV(g); setEnd(g); } }).catch(() => {});
     const id = window.setInterval(() => nyDuelGet(v.id).then((g) => { if (dead.current) return; if (g.done) { setV(g); setEnd(g); } else if (g.ver > vRef.current.ver) { setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; paint(); } }).catch(() => {}), 5000);   // ほかの端末で進んだら追いつく
     return () => clearInterval(id);
   }, [over, end, v.id]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -392,11 +395,11 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     S.current.pops = [...S.current.pops, { id, t, x, y, c, size }]; paint();
     later(900, () => { S.current.pops = S.current.pops.filter((p) => p.id !== id); paint(); });
   };
-  const fx = (kind: FxKind, cx: number, cy: number, flip = false) => {
+  const fx = (name: string, d: number, cx: number, cy: number, flip = false) => {
     if (rm.current) return;
     const id = ++pid.current;
-    S.current.fxs = [...S.current.fxs, { id, kind, l: Math.round(cx - 90), t: Math.round(cy - 90), flip }]; paint();
-    later(FXD[kind].d * 1000 + 80, () => { S.current.fxs = S.current.fxs.filter((e) => e.id !== id); paint(); });
+    S.current.fxs = [...S.current.fxs, { id, src: A + 'fx_' + name + '.png', d, l: Math.round(cx - 90), t: Math.round(cy - 90), flip }]; paint();
+    later(d * 1000 + 80, () => { S.current.fxs = S.current.fxs.filter((e) => e.id !== id); paint(); });
   };
   const H10 = (x: number) => Math.max(0, Math.round(x * 10));
 
@@ -430,7 +433,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         return 'en' + (i + 1);
       };
       for (const e of tn.ev) {
-        if (e.k === 'skipped') { pop('動けない', tx - 60, ty - 30, '#8A9AC8', 12); await wait(700); continue; }
+        if (e.k === 'skipped') { pop('動けない', tx - 60, ty - 30, '#8A9AC8', 12); nyBattleSfx('skip'); await wait(700); continue; }
         if (e.k === 'act') {
           const a = e as Extract<NyDuelEv, { k: 'act' }>;
           const id = sid[si] ?? (sid[si] = atkSlot(si));
@@ -453,7 +456,6 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         if (e.k === 'skill') {
           const k = e as Extract<NyDuelEv, { k: 'skill' }>;
           const n = si, id = sid[si] ?? (sid[si] = atkSlot(si)); si++;
-          const sk = skillOf(k.mv);
           if (k.guard) {
             const gid = guardSlot(n);   // n つ目のスキルを防ぐのは n つ目の防御（battle.js turn3 の i < nd）
             sc.cs[gid] = [{ st: 'spin' }]; sc.act = gid; paint();
@@ -464,19 +466,36 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
             sc.act = id; paint();
           }
           const [ahp, ohp] = k.hp;
+          const mf = nyMoveFx(k.mv);
           if (k.nulled) { pop(k.nulled, tx - 40, ty - 36, '#B8F6FF', 12); await wait(700); }
+          else if (mf.self && !k.guard && !(k.dmg && k.dmg > 0)) {
+            // 自分に効くスキル（号令など）= その場で跳ねて自分の上に絵（試作 12 の selfCast）
+            const [ox, oy] = side === 'me' ? [122, 532] : [254, 212];
+            anim(side === 'me' ? 'pPose' : 'ePose', 'nyd-bigPose .6s step-end');
+            await wait(420);
+            fx(mf.fx, fxSec(mf), ox, oy, side !== 'me'); nyBattleSfx(mf.s);
+            if (mf.after) nyBattleSfx(mf.after, 400);
+            await wait(800);
+          }
           else if (!k.ok && !(k.dmg && k.dmg > 0)) { pop('0', tx - 4, ty - 22, '#8A9AC8', 14); await wait(600); }
           else {
             anim(side === 'me' ? 'pMove' : 'eMove', (side === 'me' ? 'nyd-lungeMe' : 'nyd-lungeEn') + ' .6s ease-in');
             anim(side === 'me' ? 'pPose' : 'ePose', 'nyd-bigPose .6s step-end');
+            nyBattleSfx('jump');
+            if (mf.elec) nyBattleSfx('charge', 200);
             await wait(420);
             if (k.ok) {
-              if (side === 'me') fx('guard', 168, 215, true); else fx('guard', 208, 537);
+              // 防御のコインが表 = 盾（音 shield → clang）。字は板 I04 どおり「防いだ」
+              if (side === 'me') fx('guard', 0.8, 168, 215, true); else fx('guard', 0.8, 208, 537);
+              nyBattleSfx('shield'); nyBattleSfx('clang', 140);
               pop('防いだ', tx - 40, ty - 36, '#B8F6FF', 12);
               await wait(800);
             } else {
               const jx = Math.round(Math.random() * 30 - 15), jy = Math.round(Math.random() * 24 - 12);
-              fx(sk.fx, tx + jx, ty + jy);
+              fx(mf.fx, fxSec(mf), tx + jx, ty + jy);
+              nyBattleSfx(mf.zap ? 'zap1' : mf.s);
+              if (foeSide === 'me') nyBattleSfx('hurt', 60);
+              if (mf.after) nyBattleSfx(mf.after, 300);
               if (foeSide === 'me') { anim('pFlash', 'nyd-flashWK .28s step-end'); anim('pPose', 'nyd-hurtPose .4s step-end'); anim('pMove', 'nyd-hurtMove .4s ease-out'); anim('wAnim', 'nyd-wshake .3s steps(4,end)'); }
               else { anim('eFlash', 'nyd-flashWK .28s step-end'); anim('ePose', 'nyd-hurtPose .4s step-end'); anim('eMove', 'nyd-hurtMoveE .4s ease-out'); }
               pop(String(H10(k.dmg ?? 0)), tx - 40 + Math.round(Math.random() * 60), ty - 40, foeSide === 'me' ? '#FF5068' : '#FFF3C4', 16);
@@ -492,7 +511,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         if (e.k === 'counter2') {
           const c = e as Extract<NyDuelEv, { k: 'counter2' }>;
           const ax = side === 'me' ? 122 : 254, ay = side === 'me' ? 532 : 212;
-          pop('反撃 ' + H10(c.dmg), ax - 52, ay - 40, side === 'me' ? '#FF5068' : '#FFF3C4', 14);
+          pop('反撃 ' + H10(c.dmg), ax - 52, ay - 40, side === 'me' ? '#FF5068' : '#FFF3C4', 14); nyBattleSfx('clang');
           sc.hp = side === 'me' ? { me: c.hp[0], foe: c.hp[1] } : { me: c.hp[1], foe: c.hp[0] }; paint();
           await wait(500);
         }
@@ -501,7 +520,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       const [hA, hB] = tn.hp;
       for (const [s, before, after] of [['en', sc.hp.foe, hB], ['me', sc.hp.me, hA]] as const) {
         const d = H10(before) - H10(after);
-        if (d > 0) { pop(String(d), s === 'en' ? 300 : 120, s === 'en' ? 150 : 470, '#C77DFF', 14); await wait(500); }
+        if (d > 0) { pop(String(d), s === 'en' ? 300 : 120, s === 'en' ? 150 : 470, '#C77DFF', 14); nyBattleSfx('poison'); await wait(500); }
       }
       sc.hp = { me: hA, foe: hB }; paint();
     }
@@ -531,7 +550,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       return;
     }
     if (dead.current) return;
-    if (nextRound >= 9 && !rm.current) { S.current.tide = true; paint(); await wait(2500); S.current.tide = false; paint(); }
+    if (nextRound >= 9 && !rm.current) { S.current.tide = true; paint(); nyBattleSfx('tide'); await wait(2500); S.current.tide = false; paint(); }
     await replay(r.log, mine);
     const sc = S.current;
     sc.hp = { me: r.hp.me, foe: r.hp.foe }; sc.poison = { ...r.poison }; sc.cs = {}; sc.pw = {}; sc.act = ''; sc.ek = [null, null];
@@ -642,7 +661,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           {[1, 2].slice(0, nSlots).map(mySlotEl)}
           {sc.fxs.map((e) => (
             <div key={e.id} aria-hidden="true" style={{ position: 'absolute', left: e.l, top: e.t, width: 180, height: 180, overflow: 'hidden', pointerEvents: 'none', transform: e.flip ? 'scaleX(-1)' : undefined }}>
-              <img className="nyd-pix" src={A + 'fx_' + e.kind + '.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 1080, height: 180, animation: `nyd-fxrun ${FXD[e.kind].d}s steps(6,end) forwards` }} />
+              <img className="nyd-pix" src={e.src} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 1080, height: 180, animation: `nyd-fxrun ${e.d}s steps(6,end) forwards` }} />
             </div>
           ))}
           {sc.pops.map((p) => <span key={p.id} className="nyd-pop" style={{ left: p.x, top: p.y, color: p.c, fontSize: Math.round(p.size * 1.5) }}>{p.t}</span>)}

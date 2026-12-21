@@ -294,6 +294,8 @@ export const nyDuelGet = (id: string) => nyGet<NyDuelView>(`duel?id=${encodeURIC
 /** cell = 選んだときの相手のマス（一騎打ち・動いていれば MOVED）*/
 export const nyDuelStart = (h: string, kind: 'duel' | 'spar', cell: number | null = null) => nyPost<NyDuelView>('duel/start', cell == null ? { h, kind } : { h, kind, cell });
 export const nyDuelStep = (id: string, slots: (string | null)[], giveup = false, ver?: number) => nyPost<NyDuelView>('duel/step', giveup ? { id, giveup: true } : { id, slots, ver });
+/** 選ぶ 60 秒が切れた → Proxy がすぐ時間切れの負けにする（板 I04: すぐ TIME OVER → 結果・12-21）*/
+export const nyDuelTimeout = (id: string) => nyPost<NyDuelView>('duel/step', { id, timeout: true });
 export const nyDuelNews = () => nyGet<{ ok: true; news: NyDuelNews[] }>('duel/news');
 export const nyDuelSeen = (ids: string[]) => nyPost<{ ok: true }>('duel/seen', { ids });
 
@@ -375,7 +377,9 @@ export type NyBossOp =
   | { op: 'plan'; slots: string[] }
   | { op: 'pick'; mv: string }
   | { op: 'answer'; answers: NyBossAnswer[] }
-  | { op: 'retreat' };
+  | { op: 'retreat' }
+  /** 枠・3 回目を選ぶ 60 秒が切れた（Proxy はすぐ「離れた」で終える・12-21）*/
+  | { op: 'timeout' };
 export const nyBossStep = (id: string, ver: number, o: NyBossOp) => nyPost<NyBossView>('boss/step', { id, ver, ...o });
 export const nyBossAway = (id: string, op: 'leave' | 'back', seq: number) => nyPost<NyBossView>('boss/step', { id, op, seq });
 
