@@ -109,11 +109,15 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
       // 閉じて開き直しても、前の画面の分が終わるまで待つ（2 本同時に進めない・Codex 12-20）
       const left = await (ticking ??= (async () => { let k = 60; while (k-- > 0 && (await nyPracticeTick()).more); return k; })().finally(() => { ticking = null; }));
       setMsg(left < 0 ? '途中まで進めました。もう一度日付を押してください' : done);
+      setBusy(false);
+      onReload();
+      return left >= 0;
     } catch {
       setMsg('練習の盤面を進められませんでした');
     }
     setBusy(false);
     onReload();
+    return false;
   };
   useEffect(() => {
     void advance();
@@ -143,7 +147,9 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
   const tryout = async () => {
     if (busy) return;
     const t = evnow ? Date.parse(evnow) : Date.now();
-    if (!(t >= Date.parse('2026-12-25T00:00:00+09:00') && t < Date.parse('2027-01-05T05:00:00+09:00'))) { setSeasonEventNow('2026-12-29T10:00:00+09:00'); await advance(); }
+    const inEv = t >= Date.parse('2026-12-25T00:00:00+09:00') && t < Date.parse('2027-01-05T05:00:00+09:00');
+    setSeasonEventNow(inEv && evnow ? evnow : '2026-12-29T10:00:00+09:00');   // 同じ日付でも入れ直して 30 分を数え直す（Codex 12-21 中③）
+    if (!inEv && !(await advance())) return;   // 進められなかったら準備しない（Codex 12-21 低②）
     await run({ op: 'tryout' }, '試す準備ができました。盤面から一騎打ち・模擬戦・ボス戦・パーツを試せます');
   };
   const sum = (v: NyTeamView | null) =>
