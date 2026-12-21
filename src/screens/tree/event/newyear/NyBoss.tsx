@@ -626,6 +626,10 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const endEn = v.why === 'kill' ? 'BOSS DOWN' : v.why === 'down' ? 'OUT' : v.why === 'retreat' ? 'RETREAT' : v.why === 'left' || over ? 'TIME OVER' : 'TIME UP';
   const qNeed = !replaying && !done && need && (need.k === 'atk' || need.k === 'def') ? need : null;   // 送っている間も出したまま（送れなければ答えを残して送り直す）
   const pickNeed = !busy && !done && !over && need?.k === 'pick' ? need : null;
+  // 先生の練習（mock）: 問題を出さずに送る（Proxy が 1 問 80% で正解にする）・送れなければ下の「送り直す」
+  const mockKey = v.mock && qNeed && !busy ? `${v.ver}-${qNeed.k}-${qNeed.again}` : '';
+  const mockSent = useRef('');
+  useEffect(() => { if (mockKey && mockSent.current !== mockKey) { mockSent.current = mockKey; void step({ op: 'answer', answers: [] }, plan.current); } });
   const canPlan = need?.k === 'plan' && !busy && !done && !over;
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#02050E', overflow: 'hidden' }}>
@@ -760,7 +764,8 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           </div>
         )}
 
-        {qNeed && <QuestionPanel key={`${v.ver}-${qNeed.k}-${qNeed.again}`} need={qNeed} bossName={bo.name} round={round} gauge={sc.left / (v.boss.hp || 1)} retry={qk} onDone={(answers) => void step({ op: 'answer', answers }, plan.current)} />}
+        {qNeed && v.mock && err && !busy && <button type="button" className="nyd-btn" style={{ left: 16, top: 752, width: 150 }} onClick={() => void step({ op: 'answer', answers: [] }, plan.current)}>送り直す</button>}
+        {qNeed && !v.mock && <QuestionPanel key={`${v.ver}-${qNeed.k}-${qNeed.again}`} need={qNeed} bossName={bo.name} round={round} gauge={sc.left / (v.boss.hp || 1)} retry={qk} onDone={(answers) => void step({ op: 'answer', answers }, plan.current)} />}
 
         {(done || over) && (
           <button type="button" onClick={() => done && onEnd(v)} style={{ position: 'absolute', left: 0, top: 384, width: 390, height: 68, boxSizing: 'border-box', background: 'rgba(2,5,14,.9)', border: 0, borderTop: `1px solid ${v.why === 'kill' ? '#FFD86B' : '#A9B6DC'}`, borderBottom: `1px solid ${v.why === 'kill' ? '#FFD86B' : '#A9B6DC'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, cursor: done ? 'pointer' : 'default', zIndex: 6 }}>

@@ -267,7 +267,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
             )}
             {v?.slot != null && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 1, background: 'rgba(0,229,255,.22)', border: '1.5px solid rgba(0,229,255,.5)' }}>
-                {([['一騎打ち', 'duel', null, '#FFD86B'], ['模擬戦', 'spar', null, '#00E5FF'], ['わたしのコマ', 'me', v.me ? `動かせる ${v.me.moves}` : null, '#3DF29A'], ['パーツ', 'parts', '付け替え', '#FFD86B']] as const).map(([t, k, sub, col]) => {
+                {([['一騎打ち', 'duel', null, '#FFD86B'], ['模擬戦', 'spar', null, '#00E5FF'], ['わたしのコマ', 'me', v.me ? `${v.me.moves}/${v.me.got ?? v.me.moves}` : null, '#E8EEFF'], ['パーツ', 'parts', null, '#FFD86B']] as const).map(([t, k, sub, col]) => {
                   const on = k === 'me' ? !!v.me : ok(k);
                   return (
                     <button key={k} type="button" disabled={!on} onClick={() => (k === 'me' ? w?.me() : act(k))} style={{ height: 44, border: 0, margin: 0, padding: 0, background: '#0A1328', color: on ? '#E8EEFF' : '#5A6A96', cursor: on ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>

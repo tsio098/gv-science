@@ -113,7 +113,8 @@ export interface NyBoardView {
   isolated?: number[];
   marks?: { cell: number; kind: string; slot: number; until: number | null }[];
   koma?: { cell: number; slot: number; name: string; me: boolean }[];
-  me?: { cell: number | null; moves: number } | null;
+  /** got = 今日もらった動かせる数（Proxy D1 0032 の前は来ない）*/
+  me?: { cell: number | null; moves: number; got?: number } | null;
   morning?: { day: number; counts: number[]; scores: number[] } | null;
   /** 今日の挑戦の残り・ボス・アイテム（束 D・F・G で Proxy が返す）*/
   left?: number;
@@ -355,6 +356,8 @@ export interface NyBossView {
   done: boolean;
   why: string | null;
   wakeIn: number;
+  /** 先生の練習の盤面: 問題を出さない（Proxy が 1 問 80% で正解にする）*/
+  mock?: boolean;
   end?: { why: string; dealt: number; rounds: number; marks: NyBossMark[]; before: number; took: boolean; wake: number; back: number };
 }
 export type NyBossAnswer = { qid: string; value: unknown; timeMs: number };
