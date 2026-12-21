@@ -516,8 +516,18 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         ek[i] = 'guard'; sc.ek = [...ek]; paint();
         return 'en' + (i + 1);
       };
+      /** その場の知らせ（Proxy の note）。act = 行動している側。bas = その子・basd／boss = 相手の子 */
+      type NyNoteEv = Extract<NyDuelEv, { k: 'note' }> | NonNullable<Extract<NyDuelEv, { k: 'skill' }>['dn']>[number];
+      const showNote = async (e: NyNoteEv, act: 'me' | 'en') => {
+        if (rm.current || typeof e.t !== 'string') return;
+        const mine = (e.side === 'bas') === (act === 'me');   // 自分の子の知らせは下・相手は上
+        nyNote({ get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later, id: ++pid.current, side: mine ? (e.side === 'bas' ? 'bas' : 'basd') : 'boss', text: e.t, c: e.c });
+        if (e.p) { tintOn(mine ? 'p' : 'e', '#FFFFFF'); nyBattleSfx('buff'); }
+        await wait(fastRef.current ? 200 : 520);
+      };
       for (const e of tn.ev) {
         if (e.k === 'skipped') { if (!rm.current) nyNote({ get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later, id: ++pid.current, side: side === 'me' ? 'basd' : 'boss', text: 'スキップ', c: '#7DF9FF' }); nyBattleSfx('skip'); await wait(900); continue; }   // 試作の note（▼ スキップ）
+        if (e.k === 'note') { await showNote(e as NyNoteEv, side); continue; }
         if (e.k === 'act') {
           const a = e as Extract<NyDuelEv, { k: 'act' }>;
           const id = sid[si] ?? (sid[si] = atkSlot(si));
@@ -540,6 +550,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         if (e.k === 'skill') {
           const k = e as Extract<NyDuelEv, { k: 'skill' }>;
           const n = si, id = sid[si] ?? (sid[si] = atkSlot(si)); si++;
+          const dnPre = (x: NyNoteEv) => x.t === '防御できない' || x.t.startsWith('必ず防ぐ');
+          for (const x of k.dn ?? []) if (dnPre(x)) await showNote(x, side);
           if (k.guard) {
             const gid = guardSlot(n);   // n つ目のスキルを防ぐのは n つ目の防御（battle.js turn3 の i < nd）
             const gr = k.gres && k.gres.length ? k.gres : [k.ok];   // 避型・擬態は 2 枚（どれか表で防ぐ）。古い Proxy は 1 枚
@@ -590,6 +602,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
               await wait(760);
             }
           }
+          for (const x of k.dn ?? []) if (!dnPre(x)) await showNote(x, side);
           if (k.back && k.back > 0) pop('−' + H10(k.back), side === 'me' ? 80 : 280, side === 'me' ? 500 : 180, side === 'me' ? '#FF5068' : '#FFF3C4', 12);
           sc.hp = side === 'me' ? { me: ahp, foe: ohp } : { me: ohp, foe: ahp };
           if (k.psn) { const t1 = setPsn(foeSide, k.psn[0]), t2 = setPsn(side, k.psn[1]), t3 = !!k.bf && setBf(side, k.bf[0]), t4 = !!k.bf && setBf(foeSide, k.bf[1]), t5 = setSt(k.st && (side === 'me' ? { me: k.st[0], foe: k.st[1] } : { me: k.st[1], foe: k.st[0] })); if (t1 || t2 || t3 || t4 || t5) await wait(950); }   // 当たった時点の毒（Proxy の記録にあるとき）・札がチップに着くまで待つ

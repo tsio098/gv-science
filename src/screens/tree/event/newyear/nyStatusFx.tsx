@@ -33,7 +33,9 @@ export function nyStatusTag(o: {
 }
 /** その場の知らせ（試作 14c の note()）: ボスの上 / 自分の上に出て 1 秒で消える。例 ▼ スキップ・▼ 強い攻撃。basd = 自分の側に ▼ */
 export function nyNote(o: { get: () => NyStTag[]; set: (l: NyStTag[]) => void; later: (ms: number, f: () => void) => void; id: number; side: 'boss' | 'bas' | 'basd'; text: string; c: string }) {
-  o.set([...o.get(), { id: o.id, up: o.side === 'bas', name: o.text, add: '', c: o.c, x: 195, y: o.side === 'boss' ? 214 : 440, to: null, note: true }]);
+  let y = o.side === 'boss' ? 214 : 440;
+  for (let i = 0; i < 3 && o.get().some((t) => t.note && !t.out && t.y === y); i++) y += 42;   // 続けて出た知らせは下へずらす
+  o.set([...o.get(), { id: o.id, up: o.side === 'bas', name: o.text, add: '', c: o.c, x: 195, y, to: null, note: true }]);
   o.later(1000, () => { o.set(o.get().map((t) => (t.id === o.id ? { ...t, out: true } : t))); o.later(260, () => o.set(o.get().filter((t) => t.id !== o.id))); });
 }
 export function NyStTags({ tags }: { tags: NyStTag[] }) {

@@ -251,9 +251,11 @@ export interface NyDuelList {
 }
 export type NyDuelEv =
   | { k: 'act'; mv: string; coins: number[]; res: boolean[]; hits: number; d: number }
-  | { k: 'skill'; mv: string; slot: number; guard: boolean; ok: boolean; dmg?: number; back?: number; hp: [number, number]; nulled?: string; /** [この番の子が相手に付けた毒, 相手がこの番の子に付けた毒]（この行動のあと）*/ /** 防御のコインごとの表裏（避型・擬態は 2 枚）*/ gres?: boolean[]; /** [この番の子, 相手] の状態 13 個（チップ用・ボス戦と同じ）*/ st?: [NyBossSt, NyBossSt]; psn?: [number, number]; /** [この番の子, 相手] の甲と型（この行動のあと）*/ bf?: [NyDuelBf, NyDuelBf] }
+  | { k: 'skill'; mv: string; slot: number; guard: boolean; ok: boolean; dmg?: number; back?: number; hp: [number, number]; nulled?: string; /** [この番の子が相手に付けた毒, 相手がこの番の子に付けた毒]（この行動のあと）*/ /** 防御のコインごとの表裏（避型・擬態は 2 枚）*/ gres?: boolean[]; /** 守る側の知らせ */ dn?: { side: 'bas' | 'basd' | 'boss'; t: string; c: string; p?: 1 }[]; /** [この番の子, 相手] の状態 13 個（チップ用・ボス戦と同じ）*/ st?: [NyBossSt, NyBossSt]; psn?: [number, number]; /** [この番の子, 相手] の甲と型（この行動のあと）*/ bf?: [NyDuelBf, NyDuelBf] }
   | { k: 'counter2'; dmg: number; hp: [number, number] }
   | { k: 'skipped' }
+  /** その場の知らせ（Proxy battle.js nt）。side: bas = 行動した側・basd = 守る側・boss = 相手。p = パッシブスキルの名前 */
+  | { k: 'note'; side: 'bas' | 'basd' | 'boss'; t: string; c: string; p?: 1 }
   | { k: string; [x: string]: unknown };
 export interface NyDuelInfo {
   cells: { i: number; before: number; after: number }[];
@@ -362,7 +364,7 @@ export type NyBossEv =
   | { k: string; [x: string]: unknown };
 export type NyBossLog =
   | { k: 'act'; mv: string; ev: NyBossEv[]; hp: number; st?: NyBossSt }
-  | { k: 'boss'; ev: NyBossEv[]; strong: boolean; taken: number; end: { dmg: number; heal: number } | null; /** st0 = ラウンドの終わりの前・st = 終わりのあと */ st0?: NyBossSt; st?: NyBossSt };
+  | { k: 'boss'; ev: NyBossEv[]; /** ラウンドの終わりの知らせ */ endEv?: NyBossEv[]; strong: boolean; taken: number; end: { dmg: number; heal: number } | null; /** st0 = ラウンドの終わりの前・st = 終わりのあと */ st0?: NyBossSt; st?: NyBossSt };
 /** チップ用の状態（Proxy battle.js stOf・古い Proxy は初めの 13 個だけ）*/
 export type NyBossSt = Record<string, unknown>;
 /** r = ラウンド・a = 何回目の出題か（M06 の並べ方・古い Proxy・古い戦闘には無い）*/

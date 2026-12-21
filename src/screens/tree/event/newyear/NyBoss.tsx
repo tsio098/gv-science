@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { TreeApiError, choiceText, treeImage } from '../../../../lib/treeApi';
 import type { AbyssPart, PlayQuestion } from '../../../../lib/treeApi';
 import { AbyssAnswer, AbyssKeypad, emptyRaw, toValue, type RawVal } from '../../AbyssAnswer';
-import type { NyBossAnswer, NyBossInfo, NyBossLog, NyBossMark, NyBossMove, NyBossNeed, NyBossQ, NyBossSt, NyBossView, NyPart } from './nyApi';
+import type { NyBossAnswer, NyBossEv, NyBossInfo, NyBossLog, NyBossMark, NyBossMove, NyBossNeed, NyBossQ, NyBossSt, NyBossView, NyPart } from './nyApi';
 import { nyAt, nyBoard, nyBossAway, nyBossGet, nyBossInfo, nyBossStart, nyBossStep, nyParts } from './nyApi';
 import { NY_BASIC, NY_BOSS_SKILL, NY_PART, NY_STATE } from './nyPartText';
 import { NY_SLOTS, PartRow, SeriesBox } from './NyPartsScreen';
@@ -605,6 +605,15 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const replay = async (log: NyBossLog[], mine: string[]) => {
     const sc = S.current, k = v.boss.k;
     const used = usedSlots.current;
+    /** その場の知らせ（Proxy の note・試作 14c の note／pop）。パッシブスキルは体が白く 1 回光る */
+    const showNote = async (ev: NyBossEv) => {
+      const e = ev as { side?: unknown; t?: unknown; c?: unknown; p?: unknown };
+      if (rm.current || typeof e.t !== 'string') return;
+      const side = e.side === 'boss' ? 'boss' : e.side === 'basd' ? 'basd' : 'bas';
+      nyNote({ get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later, id: ++pid.current, side, text: e.t, c: String(e.c ?? '#EAF0FF') });
+      if (e.p) { tintOn('p', '#FFFFFF'); nyBattleSfx('buff'); }
+      await wait(fastRef.current ? 200 : 520);
+    };
     for (const L of log) {
       if (L.k === 'act') {
         let si = mine.findIndex((m, i) => m === L.mv && !used.has(i));
@@ -614,6 +623,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
         const id = 's' + (si + 1);
         for (const e of L.ev) {
           if (e.k === 'wake') { pop('航跡 +' + Math.round(Number(e.n) * 10), 220, 300, '#00E5FF', 12); await wait(500); continue; }
+          if (e.k === 'note') { await showNote(e); continue; }
           if (e.k !== 'act') continue;
           const coins = (e.coins as number[]) ?? [], res = (e.res as boolean[]) ?? [], D = Math.round(Number(e.d) * 10);
           sc.cs[id] = coins.map(() => ({ st: 'spin' })); sc.pw[id] = 0; sc.act = id; paint();
@@ -675,6 +685,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
               t = 80;
             }
             if (mf.after) nyBattleSfx(mf.after, t + 20);
+            void applySt(L.st);   // 札は当たったところで（試作の status）。あとの applySt は差が無いので何も出ない
             if (hits.length > 1) {
               await wait(380);
               // 合計は板 K03c の total(): 早送り中は出さない・1.6 秒で消す（待ちは 1.1 秒＝次の動きに重なって消える）
@@ -701,6 +712,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       anim('telAnim', 'nyb-blink .52s steps(4,end)');
       await wait(560);
       for (const e of L.ev) {
+        if (e.k === 'note') { await showNote(e); continue; }
         if (e.k !== 'def') continue;
         const ok = !!e.ok, taken = Math.round(Number(e.taken) * 10);
         // 1 回の攻撃を防御 2 枠で受けると def は 1 件（n = 2）→ 防御の枠を n 個まとめて動かす（表裏は 1 つしか記録にない）
@@ -734,6 +746,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
         sc.act = ''; sc.an.pPose = sc.an.pMove = sc.an.pFlash = sc.an.bMove = 'none'; paint();
       }
       await applySt(L.st0);   // 防御で付いた分は、ラウンドの終わりに減る前に札を出す
+      for (const e of L.endEv ?? []) if (e.k === 'note') await showNote(e);
       if (L.end && L.end.dmg > 0) { anim('bFlash', 'nyd-flashWK .2s step-end'); sc.left = Math.max(0, sc.left - L.end.dmg); pop(String(L.end.dmg), 300, 176, '#C77DFF', 16); paint(); await wait(700); }
       if (L.end && L.end.heal > 0) { pop('+' + L.end.heal, 98, 470, '#3DDC97', 14); await wait(600); }
       await applySt(L.st);
