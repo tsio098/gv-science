@@ -100,7 +100,7 @@ class Component extends DCLogic {
       tackle: { name: '体当たり', c: [2, 2], src: '/tree/newyear/duel/sk_tackle.png', eff: 'コイン 2 枚（威力 2・2）で攻撃します。ほかの効果はありません。' },
       fang: { name: '毒牙', c: [2, 2], src: '/tree/newyear/duel/sk_fang.png', eff: 'コイン 2 枚（威力 2・2）で攻撃します。当たったコイン 1 枚ごとに、相手に毒を 1 つ付けます。毒は 4 つまで重なり、ラウンドの終わりに 1 つにつき 5 ダメージを与えたあと、1 つ減ります。' },
       chain: { name: 'チェインライトニング', c: [1, 1, 1, 1], src: '/tree/newyear/duel/sk_chain.png', eff: 'コイン 4 枚（威力 1・1・1・1）で攻撃します。コインは 1 枚目から順に見て、裏が出たら、そのあとのコインは表でも当たりません。' },
-      guard: { name: '防御', c: [0], guard: true, src: '/tree/newyear/duel/sk_guard.png', eff: '相手のスキルを 1 つ防ぎます。枠 1 の防御は相手の 1 つ目のスキルを、枠 2 の防御は 2 つ目のスキルを受け持ち、防御のコインが表なら、そのスキルのダメージを受けません。枠を 2 つとも防御にして 2 枚とも表だったときは、相手に 20 の反撃をします。' }
+      guard: { name: '防御', c: [0], guard: true, src: '/tree/newyear/duel/sk_guard.png', eff: '相手のスキルを 1 つ防ぎます。枠 1 の防御は相手の 1 つ目のスキルを、枠 2 の防御は 2 つ目のスキルを受け持ち、防御のコインが表なら、そのスキルのダメージを受けません。枠を 2 つとも防御にして 2 枚とも表だったときは、相手に 2.5 の反撃をします。' }
     };
   }
   keys(side) { const s = this.state || {}; return side === 'me' ? [s.s1 || 'fang', s.s2 || 'guard'] : (this.EK || ['fang', 'guard']); }
