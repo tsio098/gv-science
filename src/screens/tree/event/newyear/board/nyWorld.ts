@@ -11,7 +11,7 @@ import * as THREE from 'three';
 export interface NyWorldData {
   map: string;
   day: number;
-  /** 553 × 6 文字（霧・まだ開いていないマスは ??????）*/
+  /** マスの数 × 6 文字（霧・まだ開いていないマスは ??????）*/
   cells: string;
   slot: number | null;
   isolated: number[];
