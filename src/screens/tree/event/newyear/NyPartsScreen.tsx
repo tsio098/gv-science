@@ -228,7 +228,7 @@ export function NyPartsScreen({ onBack }: { onBack: () => void }) {
         {/* iPad 横（iP07）: 左 = 絵の枠（2 倍）・シリーズ・5 つの枠／右 = 持っているパーツ */}
         {wide && (
           <div className="nyp-l" style={nyWideStage()}>
-            <div className="nyw-pstage"><div className="px box"><div className="px"><div className="nyw-px2">{scene}</div><div className="scan" style={{ opacity: 0.3 }} /></div></div></div>
+            <div className="nyw-pstage"><div className="px box"><div className="px"><div className="nyw-px2 nyp-stage">{scene}</div><div className="scan" style={{ opacity: 0.3 }} /></div></div></div>
             {parts && <><SeriesBox worn={worn.map((p) => p.skill)} />{slotsEl}</>}
           </div>
         )}

@@ -22,7 +22,7 @@
   .nyp.is-dock .nyp-sky { display: none; }
   .ny-page.is-dock { position: absolute; right: 0; top: 0; width: 400px; max-width: none; margin: 0; background: #0A1328; border-left: 2px solid rgba(0, 229, 255, .5); box-shadow: 0 0 24px rgba(0, 229, 255, .12); box-sizing: border-box; z-index: 30; }
   .is-dock .nyp-head, .is-dock .ny-head { left: 20px; right: 20px; top: 16px; }
-  .is-dock .nyp-body { top: 76px; bottom: 102px; padding: 4px 20px 16px; gap: 16px; }
+  .is-dock .nyp-body { top: 76px; bottom: calc(102px + env(safe-area-inset-bottom, 0px)); padding: 4px 20px 16px; gap: 16px; }
   .is-dock .nyp-body [style*="width: 72px"] { width: 100px !important; }
   .is-dock .pxtop > .pxtop { padding: 18px 20px calc(24px + env(safe-area-inset-bottom, 0px)) !important; }
   .is-dock .nyp-cta, .is-dock .ny-bottom > * { height: 60px; }
@@ -59,16 +59,16 @@
   .ny-page.is-wide > .nyb-tools > * { pointer-events: auto; }
   .ny-page.is-cap > .nyb-tools { right: 20px !important; }
   /* パネルが出ているあいだ、盤面は見えるだけ */
-  .nyw-held { pointer-events: none; }
+  .nyw-held, .ny-page.nyw-held > .nyb-tools > * { pointer-events: none !important; }
 
   /* ── 入口と結果（iP04・iP21・iP24・iP34）: .nyp-l = 794×834 の場面（nyWideStage で拡縮）・.nyp-r = 右のパネル ── */
   .nyp.is-split .nyp-in { max-width: none; }
   .nyp.is-split .nyp-sky { display: none; }
   .nyp.is-split .nyp-in::before { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 400px; box-sizing: border-box; border-left: 2px solid #3D74B8; background: #06142C; box-shadow: 0 0 24px rgba(0, 229, 255, .12); }
-  .nyp.is-split .nyp-head { left: auto; right: 20px; top: 16px; width: 354px; }
+  .nyp.is-split .nyp-head { z-index: 1; left: auto; right: 20px; top: 16px; width: 354px; }
   .nyp.is-split .nyp-body { inset: 0; padding: 0; overflow: visible; display: block; }
   .nyp.is-split .nyp-l { position: absolute; left: 0; top: 0; width: 794px; height: 834px; box-sizing: border-box; padding: 0 28px; display: flex; flex-direction: column; justify-content: center; gap: 18px; transform-origin: 0 0; }
-  .nyp.is-split .nyp-r { position: absolute; right: 0; top: 76px; bottom: 102px; width: 398px; box-sizing: border-box; overflow: auto; -webkit-overflow-scrolling: touch; padding: 4px 20px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .nyp.is-split .nyp-r { position: absolute; right: 0; top: 76px; bottom: calc(102px + env(safe-area-inset-bottom, 0px)); width: 398px; box-sizing: border-box; overflow: auto; -webkit-overflow-scrolling: touch; padding: 4px 20px 16px; display: flex; flex-direction: column; gap: 14px; }
   .nyp.is-split .nyp-r > * { flex: none; }
   .nyp.is-split .nyp-foot { left: auto; width: 398px; }
   .nyp.is-split .pxtop > .pxtop { padding: 18px 20px calc(24px + env(safe-area-inset-bottom, 0px)) !important; }
@@ -152,7 +152,7 @@
   .ny-page.nyf > .ny-head { left: auto; right: 20px; top: 16px; width: 358px; }
   .ny-page.nyf > .nyf-r, .ny-page.nyf > .ny-bottom { position: relative !important; inset: auto !important; flex: none; }
   .ny-page.nyf > .ny-bottom, .ny-page.nyf > .is-note { margin-top: auto !important; }
-  .ny-page.nyf > .nyf-l { left: 28px !important; right: 428px !important; top: 24px !important; }
+  .ny-page.nyf > .nyf-l { left: 28px !important; right: 428px !important; top: 24px !important; max-height: calc(100% - 48px); overflow-y: auto; }   /* 7 人以上のチーム・キーボードで低くなったときも下まで届く */
   .ny-page.nyf > .nyf-l.is-full { bottom: 24px !important; gap: 10px !important; }
   .ny-page.nyf > .tr-center { position: absolute; left: 0; right: 400px; top: 0; bottom: 0; }
   .nyf .ny-cta, .nyf .ny-cta2, .nyf .ny-wait, .nyf .ny-bottom button, .nyf > .nyf-r > button { height: 60px !important; font-size: 17px !important; }
@@ -178,14 +178,14 @@
   .nyf-picks [style*="font-size: 12px"] { font-size: 17px !important; }
   /* チームで申請（iP42）*/
   .nyf.is-apply > .nyf-l, .nyf.is-team > .nyf-l > [style*="repeat(2"] { gap: 10px !important; }
-  .nyf.is-apply > .nyf-l > div { height: 78px !important; padding: 0 20px !important; }
+  .nyf.is-apply > .nyf-l > div { flex: none; height: 78px !important; padding: 0 20px !important; }
   .nyf.is-apply > .nyf-l input { height: 52px !important; }
   .nyf.is-apply > .nyf-l .px { width: 22px !important; }
   .nyf.is-apply > .nyf-l [style*="height: 16px"] { height: 22px !important; line-height: 20px !important; }
   .nyf.is-apply #ny-tname { height: 60px !important; font-size: 24px !important; }
   .nyf.is-team > .nyf-l, .nyf.is-invite > div.nyf-l:not([role]) { padding: 28px !important; gap: 22px !important; }
   .nyf.is-team > .nyf-l [style*="height: 40px"] { height: 84px !important; padding: 0 20px !important; }
-  .nyf.is-team > .nyf-l [style*="height: 18px"] { height: 24px !important; line-height: 22px !important; }
+  .nyf.is-team > .nyf-l [style*="height: 18px"] { height: 24px !important; line-height: 22px !important; flex: none; white-space: nowrap; }
   .nyf.is-team > .nyf-l svg { width: 36px; height: 36px; }
   .nyf.is-apply > .nyf-l [style*="font-size: 16px"] { font-size: 22px !important; }
   .nyf.is-team > .nyf-l [style*="font-size: 20px"] { font-size: 36px !important; }
@@ -197,6 +197,7 @@
   .nyf.is-join > .nyf-l [style*="width: 80px"] { width: 120px !important; }
   .nyf.is-join > .nyf-l [style*="width: 4px"] { width: 6px !important; }
   .nyf.is-join > .nyf-l svg { width: 20px; height: 20px; }
+  .nyf.is-join > .nyf-l [style*="min-width: 0"] { overflow: hidden; text-overflow: ellipsis; line-height: 1.3 !important; }
   .nyf.is-join > .nyf-l > [style*="height: 44px"] [style*="font-size: 14px"] { font-size: 24px !important; }
   .nyf.is-join > .nyf-l > [style*="height: 44px"] [style*="font-size: 18px"] { font-size: 32px !important; }
   .nyf.is-join > .nyf-l > [style*="height: 44px"] [style*="font-size: 12px"] { font-size: 18px !important; }
@@ -208,6 +209,8 @@
   .nyf-l.is-buffs svg { width: 14px; height: 14px; }
   .ny-page.nyf > ol.nyf-r { flex: 0 1 auto; min-height: 0; max-height: none !important; gap: 8px !important; }
   .nyf.is-draft > ol > li { height: 56px !important; }
+  .nyf.is-draft > ol > li > [style*="font-size: 13px"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.3 !important; }
+  .nyf.is-draft > ol > li > span:last-child { flex: none; }
   .nyf.is-draft > ol svg { width: 14px; height: 14px; }
   .nyf-l.is-band [style*="font-size: 17px"] { font-size: 28px !important; }
   .nyf-l.is-band [style*="font-size: 24px"] { font-size: 44px !important; }
@@ -316,7 +319,12 @@
   .nyw-ill.is-cut { height: 327px; object-fit: cover; object-position: 0 40%; }   /* 出航の朝（iP14）は本文が長いので上下を切る */
   .nyw-prose { column-count: 2; column-gap: 44px; column-fill: balance; orphans: 1; widows: 1; font-size: 16px; line-height: 30px; background: repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 24px, #D9CCB2 24px 25px, rgba(0,0,0,0) 25px 30px); }
 }
-@media (min-width: 900px) and (max-width: 1179px) { .nyf.is-invite > [role='listbox'] { grid-template-columns: minmax(0, 1fr); } }   /* 狭い iPad は 2 列だと名前が入らない */
+@media (min-width: 900px) and (max-width: 1179px) {
+  .nyf.is-invite > [role='listbox'] { grid-template-columns: minmax(0, 1fr); }
+  .nyf.is-join > .nyf-l > [style*="height: 44px"] [style*="font-size: 14px"] { font-size: 18px !important; }
+  .nyf.is-join > .nyf-l [style*="width: 56px"] { width: 60px !important; }
+  .nyf.is-join > .nyf-l [style*="width: 80px"] { width: 96px !important; }
+}   /* 狭い iPad は 2 列だと名前が入らない */
 @media (min-width: 1180px) { .nyf.is-invite .ny-person > [style*="height: 16px"] { width: 82px; box-sizing: border-box; height: auto !important; padding: 4px 7px !important; line-height: 1.3 !important; white-space: normal; } }   /* 「おまかせで待っている」は 2 行にして名前の幅を残す */
 @media (min-width: 1180px) { .nyw-ill { width: 768px; height: 512px; } .nyw-ill.is-cut { height: 436px; } .nyw-om { width: 264px; height: 504px; } .nyw-omt { font-size: 46px; white-space: nowrap; } }
 
