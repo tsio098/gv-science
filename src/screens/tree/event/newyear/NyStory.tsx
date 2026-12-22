@@ -13,6 +13,7 @@ import { NY_PART } from './nyPartText';
 import { SLOT_JA } from './NyPartsScreen';
 import type { NyItemGot, NyRoute, NyStoryChoice, NyStoryStep, NyStoryView } from './nyApi';
 import { nyParts, nyStory, nyStoryPick } from './nyApi';
+import { useNyWide } from './nyWide';
 
 const S = NY_ASSET + 'story/';
 const RED = '#A8231B';
@@ -75,7 +76,7 @@ const MARK = new Set([4, 6, 7, 8, 10]);
 /* ── 部品 ── */
 function Head({ title, right, onBack }: { title: string; right: [string, string]; onBack: () => void }) {
   return (
-    <div style={{ height: 62, padding: '9px 12px 0', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 12 }}>
+    <div className="nys-head" style={{ height: 62, padding: '9px 12px 0', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 12 }}>
       <button type="button" className="nys-back" aria-label="盤面へ戻る" onClick={onBack}>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="#1F1B16" strokeWidth="1.6" /></svg>
       </button>
@@ -89,7 +90,7 @@ function Head({ title, right, onBack }: { title: string; right: [string, string]
 }
 function Dots({ day }: { day: number }) {
   return (
-    <div role="img" aria-label={`11 日のうち ${day + 1} 日目`} style={{ margin: '8px 16px 0', display: 'grid', gridTemplateColumns: 'repeat(11,minmax(0,1fr))', alignItems: 'start' }}>
+    <div role="img" aria-label={`11 日のうち ${day + 1} 日目`} className="nys-dots" style={{ margin: '8px 16px 0', display: 'grid', gridTemplateColumns: 'repeat(11,minmax(0,1fr))', alignItems: 'start' }}>
       {Array.from({ length: 11 }, (_, i) => {
         const st = i < day ? 'done' : i === day ? 'now' : 'later';
         return (
@@ -112,8 +113,8 @@ function Rule({ t, gap = '.2em', top = 30 }: { t: string; gap?: string; top?: nu
     </div>
   );
 }
-function Ill({ node, alt }: { node: string; alt: string }) {
-  return <img className="nys-ill" src={`${S}ill/${node}.webp`} alt={alt} width={384} height={256} />;
+function Ill({ node, alt, cls = 'nys-ill' }: { node: string; alt: string; cls?: string }) {
+  return <img className={cls} src={`${S}ill/${node}.webp`} alt={alt} width={384} height={256} />;
 }
 function ToolIcon({ name, size = 34 }: { name: string; size?: number }) {
   return (
@@ -233,13 +234,14 @@ function TrialNow({ p, onBoard, plays }: { p: NonNullable<NyStoryView['picked']>
 }
 const paras = (x: string) => x.split('\n').filter(Boolean);
 /** 本文の段落（vary はフラグがあれば 1 段落目の終わりに・Claude の仮）*/
-function Prose({ n, flags, fish }: { n: TxtN; flags: string[]; fish: string }) {
+function Prose({ n, flags, fish, wide, children }: { n: TxtN; flags: string[]; fish: string; /** iPad 横 = 2 段 */ wide?: boolean; children?: ReactNode }) {
   const ps = paras(fill(n.x, fish));
   const add = (n.v ?? []).filter(([req]) => flags.includes(req)).map(([, t]) => fill(t, fish)).join('');
   if (add && ps.length) ps[0] += add;
   return (
-    <div className="mc nys-prose" style={{ margin: '14px 24px 0' }}>
+    <div className={wide ? 'mc nys-prose nyw-prose' : 'mc nys-prose'} style={{ margin: wide ? '12px 0 0' : '14px 24px 0' }}>
       {ps.map((p, i) => <p key={i} style={p.startsWith('「') ? { textIndent: 0 } : undefined}>{p}</p>)}
+      {children}
     </div>
   );
 }
@@ -291,21 +293,41 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
     return () => { dead = true; };
   }, [gotPart]);
 
+  const wide = useNyWide();
+  /** iPad 横（iP11〜iP16）: 左 = 挿絵と本文・右 = 日付の点と選ぶもの。k = 場面が変わったら左右とも上から */
+  const page = (k: string, left: ReactNode, head: ReactNode, body: ReactNode, foot?: ReactNode) => (
+    <div className="nys">
+      <div className="nys-in is-wide" key={k}>
+        <div className="nyw-scene">{left}</div>
+        <div className="nyw-dock">
+          {head}
+          <div className="nyw-sbody">{body}</div>
+          {foot && <div className="nyw-sfoot">{foot}</div>}
+        </div>
+      </div>
+    </div>
+  );
+  const wideTitle = (t: ReactNode, sub: string) => (
+    <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '6px 18px' }}>
+      <h2 className="mc" style={{ margin: 0, fontSize: 34, lineHeight: 1.2, fontWeight: 800 }}>{t}</h2>
+      <p style={{ margin: 0, fontSize: 14, lineHeight: 1, letterSpacing: '.1em', color: RED, fontWeight: 700 }}>{sub}</p>
+    </div>
+  );
   const wrap = (body: ReactNode) => (
     <div className="nys" ref={box}>
       <div className="nys-in">{body}</div>
     </div>
   );
-  if (err)
-    return wrap(
-      <>
-        <Head title="航海記" right={['', '']} onBack={onBack} />
+  if (err) {
+    const head = <Head title="航海記" right={['', '']} onBack={onBack} />;
+    const msg = (
         <div style={{ padding: '80px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           <p style={{ margin: 0, fontSize: 14, color: '#5E564B' }}>{err}</p>
           <button type="button" className="nys-dark" style={{ width: 200 }} onClick={() => load()}>もう一度</button>
         </div>
-      </>,
     );
+    return wide ? page('err', <div className="nyw-smid">{msg}</div>, head, null) : wrap(<>{head}{msg}</>);
+  }
   if (!v || !txt) return wrap(<div className="tr-center"><div className="tr-spinner" /></div>);
 
   const fish = v.fish;
@@ -313,18 +335,17 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
   const right: [string, string] = [md(v.day), v.day < v.last ? '次の場面 あす 5:00' : '最後の場面'];
 
   /* 確かめています（昨日の試練の結果待ち・朝の処理待ち）*/
-  if (v.pending)
-    return wrap(
-      <>
-        <Head title={`${routeT}　${kan(v.day + 1)}日目`} right={right} onBack={onBack} />
-        <Dots day={v.day} />
+  if (v.pending) {
+    const head = <><Head title={`${routeT}　${kan(v.day + 1)}日目`} right={right} onBack={onBack} /><Dots day={v.day} /></>;
+    const msg = (
         <div style={{ margin: '60px 24px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
           <p className="mc" style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>確かめています</p>
           <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: '#5E564B' }}>きのうの試練の結果と、けさの海の様子を<br />確かめています（長くて 40 分ほど）</p>
           <button type="button" className="nys-dark" style={{ width: 200 }} onClick={() => load()}>もう一度見る</button>
         </div>
-      </>,
     );
+    return wide ? page('wait', <div className="nyw-smid">{msg}</div>, head, null) : wrap(<>{head}{msg}</>);
+  }
 
   /* 航海納め（Y06）*/
   if (v.over || v.ending) {
@@ -335,9 +356,51 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
     const ss = e ? e.x.match(/[^。]+。?/g) ?? [e.x] : [];
     const ps: string[] = [];
     for (let i = 0; i < ss.length; i += 3) ps.push(ss.slice(i, i + 3).join(''));
+    const head = <Head title={`${routeT}　航海納め`} right={[md(10), '十一日目']} onBack={onBack} />;
+    const prose = (
+      <div className="mc" style={{ fontSize: 17, lineHeight: '34px', letterSpacing: '.05em', fontWeight: 500, background: 'repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 27px,#D9CCB2 27px 28px,rgba(0,0,0,0) 28px 34px)' }}>
+        {ps.map((p, i) => <p key={i} style={{ margin: 0, textIndent: '1em' }}>{fill(p, fish)}</p>)}
+      </div>
+    );
+    const route = (
+      <ol style={{ margin: '16px 16px 0', padding: 0, listStyle: 'none' }}>
+        {path.map((s, i) => {
+          const end = i === path.length - 1;
+          return (
+            <li key={s.day} style={{ display: 'grid', gridTemplateColumns: '40px 18px minmax(0,1fr)', columnGap: 8, alignItems: 'start', minHeight: 40 }}>
+              <span style={{ fontSize: 12, lineHeight: '20px', color: '#5E564B', textAlign: 'right' }}>{mdShort(s.day)}</span>
+              <span style={{ position: 'relative', height: '100%', display: 'flex', justifyContent: 'center' }}>
+                <span style={{ position: 'absolute', top: 0, bottom: 0, width: 0, borderLeft: `1.5px ${end ? 'none' : 'solid'} #CDBFA4` }} />
+                <span style={{ position: 'relative', width: 12, height: 12, marginTop: 4, boxSizing: 'border-box', borderRadius: '50%', background: end ? RED : '#F3ECDC', border: `1.5px solid ${RED}` }} />
+              </span>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingBottom: 10 }}>
+                <span className="mc" style={{ fontSize: 16, lineHeight: '20px', fontWeight: 700 }}>{txt.n[s.node]?.t}</span>
+                <span style={{ fontSize: 12, lineHeight: 1.4, color: '#5E564B' }}>→ {pick(s)}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    );
+    const memo = <p className="nys-memo" style={{ margin: '16px 16px 0', padding: '12px 14px', border: '1px solid #D8CDB6', background: '#FBF7EE', fontSize: 13, lineHeight: 1.6 }}>称号とおまもりはアイコンの装飾に使えるよ</p>;
+    if (wide)
+      return page('end', (
+        <div style={{ minHeight: '100%', boxSizing: 'border-box', padding: '36px 44px', display: 'flex', flexDirection: 'column', gap: 26 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}><span style={{ flex: 1, height: 1, background: '#CDBFA4' }} /><span className="mc" style={{ fontSize: 22, fontWeight: 800, letterSpacing: '.4em', textIndent: '.4em' }}>結末</span><span style={{ flex: 1, height: 1, background: '#CDBFA4' }} /></div>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 48 }}>
+            <img className="nyw-om" src={`${S}om/${id.slice(2)}.png`} alt={`${e?.t ?? ''}のお守り`} />
+            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p style={{ margin: 0, fontSize: 14, color: '#5E564B' }}>称号</p>
+              <h2 className="mc nyw-omt" style={{ margin: 0, lineHeight: 1.2, fontWeight: 800 }}>{e?.t}</h2>
+              {last && <p style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.5, color: '#5E564B' }}>{txt.n[last.node]?.t} ― {pick(last)}</p>}
+              {prose}
+            </div>
+          </div>
+        </div>
+      ), head, <><Rule t="たどった航路" />{route}</>, <>{memo}<button type="button" className="mc nys-go" onClick={onBack}>盤面へ</button></>);
     return wrap(
       <>
-        <Head title={`${routeT}　航海納め`} right={[md(10), '十一日目']} onBack={onBack} />
+        {head}
         <Rule t="結末" gap=".4em" top={24} />
         {last && <p style={{ margin: '8px 16px 0', fontSize: 12, lineHeight: 1.5, color: '#6A604F', textAlign: 'center' }}>{txt.n[last.node]?.t} ― {pick(last)}</p>}
         <div style={{ margin: '22px 0 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
@@ -346,30 +409,11 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
           <h2 className="mc" style={{ margin: '-4px 0 0', fontSize: 32, lineHeight: 1.2, fontWeight: 800 }}>{e?.t}</h2>
         </div>
         <div style={{ margin: '24px 16px 0', padding: '22px 22px 24px', background: '#FFFDF8', border: '1.5px solid #D8CDB6' }}>
-          <div className="mc" style={{ fontSize: 17, lineHeight: '34px', letterSpacing: '.05em', fontWeight: 500, background: 'repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 27px,#D9CCB2 27px 28px,rgba(0,0,0,0) 28px 34px)' }}>
-            {ps.map((p, i) => <p key={i} style={{ margin: 0, textIndent: '1em' }}>{fill(p, fish)}</p>)}
-          </div>
+          {prose}
         </div>
         <Rule t="たどった航路" />
-        <ol style={{ margin: '16px 16px 0', padding: 0, listStyle: 'none' }}>
-          {path.map((s, i) => {
-            const end = i === path.length - 1;
-            return (
-              <li key={s.day} style={{ display: 'grid', gridTemplateColumns: '40px 18px minmax(0,1fr)', columnGap: 8, alignItems: 'start', minHeight: 40 }}>
-                <span style={{ fontSize: 12, lineHeight: '20px', color: '#5E564B', textAlign: 'right' }}>{mdShort(s.day)}</span>
-                <span style={{ position: 'relative', height: '100%', display: 'flex', justifyContent: 'center' }}>
-                  <span style={{ position: 'absolute', top: 0, bottom: 0, width: 0, borderLeft: `1.5px ${end ? 'none' : 'solid'} #CDBFA4` }} />
-                  <span style={{ position: 'relative', width: 12, height: 12, marginTop: 4, boxSizing: 'border-box', borderRadius: '50%', background: end ? RED : '#F3ECDC', border: `1.5px solid ${RED}` }} />
-                </span>
-                <span style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingBottom: 10 }}>
-                  <span className="mc" style={{ fontSize: 16, lineHeight: '20px', fontWeight: 700 }}>{txt.n[s.node]?.t}</span>
-                  <span style={{ fontSize: 12, lineHeight: 1.4, color: '#5E564B' }}>→ {pick(s)}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-        <p style={{ margin: '16px 16px 0', padding: '12px 14px', border: '1px solid #D8CDB6', background: '#FBF7EE', fontSize: 13, lineHeight: 1.6 }}>称号とおまもりはアイコンの装飾に使えるよ</p>
+        {route}
+        {memo}
         <div style={{ margin: '16px 16px 0' }}>
           <button type="button" className="mc nys-go" onClick={onBack}>盤面へ</button>
         </div>
@@ -390,71 +434,94 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
       setAm(false);
       top();
     };
+    const todayN = v.node ? txt.n[v.node] : null;
+    const head = <Head title={`${routeT}　${kan(v.day + 1)}日目`} right={[md(v.day), '5:00']} onBack={onBack} />;
+    const trialEl = trial && t && (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <p style={{ margin: 0, fontSize: wide ? 16 : 13, lineHeight: 1.5 }}><b style={{ color: RED }}>試練</b>　{trial}</p>
+          <Meter trial={trial} got={n} w={wide ? (t.cells > 2 ? 36 : 96) : t.cells > 2 ? 18 : 60} h={wide ? 20 : 16} gap={wide ? 5 : 3} fill={win ? '#1F1B16' : '#8A7F6C'} />
+          <p style={{ margin: 0, fontSize: wide ? 16 : 13, fontWeight: 700 }}>{t.label(n)}</p>
+        </div>
+        {win ? (
+          <span className="nys-stamp" role="img" aria-label="合格" style={{ flex: 'none', display: 'block' }}>
+            <svg viewBox="0 0 80 80" width={wide ? 120 : 84} height={wide ? 120 : 84} aria-hidden="true" style={{ display: 'block' }}>
+              <path d={STAMP_O} fill="none" stroke={RED} strokeWidth="2.6" strokeLinejoin="round" />
+              <path d={STAMP_I} fill="none" stroke={RED} strokeWidth="2.6" strokeLinecap="round" />
+              <text x="40" y="45.5" textAnchor="middle" fontFamily="Hiragino Mincho ProN, Yu Mincho, serif" fontWeight="800" fontSize="15" fill={RED}>合格</text>
+            </svg>
+          </span>
+        ) : (
+          <span className="mc nys-stamp" role="img" aria-label="届かず" style={{ width: wide ? 106 : 74, height: wide ? 106 : 74, flex: 'none', boxSizing: 'border-box', border: '3px solid #5E564B', borderRadius: '50%', color: '#5E564B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: wide ? 24 : 17, fontWeight: 800 }}>届かず</span>
+        )}
+      </div>
+    );
+    const afterEl = after && <p className="mc" style={{ margin: 0, fontSize: wide ? 17 : 16, lineHeight: '32px', fontWeight: 500, background: 'repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 25px,#D9CCB2 25px 26px,rgba(0,0,0,0) 26px 32px)' }}>{fill(after, fish)}</p>;
+    const gotEl = (
+      <>
+        {tool && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', background: '#F3ECDC', border: '1px solid #CDBFA4' }}>
+            <ToolIcon name={tool} size={48} />
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}><b className="mc" style={{ fontSize: 16 }}>{tool}</b><span style={{ fontSize: 12, color: '#5E564B' }}>明日の朝から使える</span></span>
+          </div>
+        )}
+        {got?.part && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', background: '#E4F0E6', border: '1px solid #1E5631' }}>
+            <Wear skill={got.part} />
+            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <b className="mc" style={{ fontSize: 16, color: '#1E5631' }}>パーツ　{partName(got.part)}</b>
+              {/* 板 Y05・Y15・Y25 は「頭の枠 · ボス戦のスキルが 1 つ増える」と短い効果も出すが、135 個の短い文の元が無いので枠だけ */}
+              {slot && <span style={{ fontSize: 12, color: '#1E5631' }}>{slot}の枠</span>}
+            </span>
+            <button type="button" onClick={onParts} style={{ minHeight: 44, padding: '0 8px', border: 0, background: 'transparent', fontSize: 13, fontWeight: 700, color: '#1E5631', textDecoration: 'underline', cursor: 'pointer' }}>着ける</button>
+          </div>
+        )}
+        {!tool && !got?.part && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: '#5E564B' }}>なし · 航路は先へ続いている</p>}
+      </>
+    );
+    const todayEl = todayN && (
+      <button type="button" onClick={read} className="nys-today" style={{ display: 'block', width: 'calc(100% - 6px)', margin: '14px 3px 0', padding: 0, border: 0, background: 'transparent', color: '#1F1B16', textAlign: 'left', cursor: 'pointer' }}>
+        <Ill node={v.node!} alt="" />
+        <span style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 13px 0' }}>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 12, letterSpacing: '.1em', color: RED, fontWeight: 700 }}>{kdate(v.day)}</span>
+            <span className="mc" style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.2 }}>{todayN.t}</span>
+          </span>
+          <span className="mc nys-read" style={{ marginLeft: 'auto', height: 48, padding: '0 22px', background: RED, color: '#FFF8EC', display: 'flex', alignItems: 'center', fontSize: 17, fontWeight: 800, letterSpacing: '.1em' }}>読む</span>
+        </span>
+      </button>
+    );
+    if (wide)
+      return page(`am${v.day}`, (
+        <>
+          <Ill node={p.node} alt={pn?.t ?? ''} cls="nyw-ill" />
+          <div style={{ padding: '18px 30px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {wideTitle(c?.l, `きのう · ${kdate(p.day)}　${pn?.t ?? ''}`)}
+            {trialEl}
+            {afterEl}
+          </div>
+        </>
+      ), head, <><Rule t="手に入れたもの" /><div className="nyw-got">{gotEl}</div>{todayEl && <><Rule t="今日の場面" />{todayEl}</>}</>);
     return wrap(
       <>
-        <Head title={`${routeT}　${kan(v.day + 1)}日目`} right={[md(v.day), '5:00']} onBack={onBack} />
+        {head}
         <Rule t="きのうの航海" top={24} />
         <div style={{ margin: '14px 16px 0', padding: '18px 16px', background: '#FBF7EE', border: '1.5px solid #D8CDB6', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <p style={{ margin: 0, fontSize: 12, letterSpacing: '.1em', color: RED, fontWeight: 700 }}>{kdate(p.day)}　{pn?.t}</p>
             <h2 className="mc" style={{ margin: 0, fontSize: 24, lineHeight: 1.3, fontWeight: 800 }}>{c?.l}</h2>
           </div>
-          {trial && t && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}><b style={{ color: RED }}>試練</b>　{trial}</p>
-                <Meter trial={trial} got={n} w={t.cells > 2 ? 18 : 60} h={16} gap={3} fill={win ? '#1F1B16' : '#8A7F6C'} />
-                <p style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>{t.label(n)}</p>
-              </div>
-              {win ? (
-                <span className="nys-stamp" role="img" aria-label="合格" style={{ flex: 'none', display: 'block' }}>
-                  <svg viewBox="0 0 80 80" width="84" height="84" aria-hidden="true" style={{ display: 'block' }}>
-                    <path d={STAMP_O} fill="none" stroke={RED} strokeWidth="2.6" strokeLinejoin="round" />
-                    <path d={STAMP_I} fill="none" stroke={RED} strokeWidth="2.6" strokeLinecap="round" />
-                    <text x="40" y="45.5" textAnchor="middle" fontFamily="Hiragino Mincho ProN, Yu Mincho, serif" fontWeight="800" fontSize="15" fill={RED}>合格</text>
-                  </svg>
-                </span>
-              ) : (
-                <span className="mc nys-stamp" role="img" aria-label="届かず" style={{ width: 74, height: 74, flex: 'none', boxSizing: 'border-box', border: '3px solid #5E564B', borderRadius: '50%', color: '#5E564B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, fontWeight: 800 }}>届かず</span>
-              )}
-            </div>
-          )}
-          {after && <p className="mc" style={{ margin: 0, fontSize: 16, lineHeight: '32px', fontWeight: 500, background: 'repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 25px,#D9CCB2 25px 26px,rgba(0,0,0,0) 26px 32px)' }}>{fill(after, fish)}</p>}
+          {trialEl}
+          {afterEl}
           <div style={{ borderTop: '1px solid #DDD2BC', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <p style={{ margin: 0, fontSize: 12, color: '#5E564B' }}>手に入れたもの</p>
-            {tool && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', background: '#F3ECDC', border: '1px solid #CDBFA4' }}>
-                <ToolIcon name={tool} size={48} />
-                <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}><b className="mc" style={{ fontSize: 16 }}>{tool}</b><span style={{ fontSize: 12, color: '#5E564B' }}>明日の朝から使える</span></span>
-              </div>
-            )}
-            {got?.part && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', background: '#E4F0E6', border: '1px solid #1E5631' }}>
-                <Wear skill={got.part} />
-                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                  <b className="mc" style={{ fontSize: 16, color: '#1E5631' }}>パーツ　{partName(got.part)}</b>
-                  {/* 板 Y05・Y15・Y25 は「頭の枠 · ボス戦のスキルが 1 つ増える」と短い効果も出すが、135 個の短い文の元が無いので枠だけ */}
-                  {slot && <span style={{ fontSize: 12, color: '#1E5631' }}>{slot}の枠</span>}
-                </span>
-                <button type="button" onClick={onParts} style={{ minHeight: 44, padding: '0 8px', border: 0, background: 'transparent', fontSize: 13, fontWeight: 700, color: '#1E5631', textDecoration: 'underline', cursor: 'pointer' }}>着ける</button>
-              </div>
-            )}
-            {!tool && !got?.part && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: '#5E564B' }}>なし · 航路は先へ続いている</p>}
+            {gotEl}
           </div>
         </div>
         {v.node && txt.n[v.node] && (
           <>
             <Rule t="今日の場面" />
-            <button type="button" onClick={read} style={{ display: 'block', width: 'calc(100% - 6px)', margin: '14px 3px 0', padding: 0, border: 0, background: 'transparent', color: '#1F1B16', textAlign: 'left', cursor: 'pointer' }}>
-              <Ill node={v.node} alt="" />
-              <span style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 13px 0' }}>
-                <span style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <span style={{ fontSize: 12, letterSpacing: '.1em', color: RED, fontWeight: 700 }}>{kdate(v.day)}</span>
-                  <span className="mc" style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.2 }}>{txt.n[v.node].t}</span>
-                </span>
-                <span className="mc" style={{ marginLeft: 'auto', height: 48, padding: '0 22px', background: RED, color: '#FFF8EC', display: 'flex', alignItems: 'center', fontSize: 17, fontWeight: 800, letterSpacing: '.1em' }}>読む</span>
-              </span>
-            </button>
+            {todayEl}
           </>
         )}
       </>,
@@ -490,10 +557,139 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
   const toolOf = (c: NyStoryChoice) => { const e = effOf(c.eff); return e && 'tool' in e ? e.tool : null; };
   const nextLine = v.day < v.last && <p style={{ margin: 0, fontSize: 13, color: '#5E564B', borderTop: '1px solid #DDD2BC', paddingTop: 10 }}>次の場面　{md(v.day + 1)}5:00</p>;
 
+  const head = <><Head title={first ? '出航の朝' : `${routeT}　${kan(v.day + 1)}日目`} right={right} onBack={onBack} /><Dots day={v.day} /></>;
+  const nameEl = !done && (
+    <div style={{ margin: '20px 16px 0', padding: 14, background: '#FBF7EE', border: '1.5px solid #D8CDB6', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <span className="nys-fish" role="img" aria-label="水桶のサカバンバスピス"><img src={`${S}wear/base.png`} alt="" /></span>
+        <label htmlFor="nys-fishname" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span className="mc" style={{ fontSize: 17, fontWeight: 800 }}>この魚の名前</span>
+          <span style={{ fontSize: 12, lineHeight: 1.5, color: '#5E564B' }}>全角 8 字まで · 必須</span>
+        </label>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <input id="nys-fishname" type="text" value={name} placeholder="名前を入れる" required aria-required="true" aria-invalid={!!nameErr} aria-describedby="nys-fishname-err"
+          onChange={(e) => { setName([...e.target.value].slice(0, 8).join('')); setNameErr(null); }}
+          className="mc" style={{ flex: 1, minWidth: 0, height: 46, boxSizing: 'border-box', padding: '0 12px', border: `1.5px solid ${nameErr ? RED : '#1F1B16'}`, background: '#FFFDF7', color: '#1F1B16', fontSize: 18, fontWeight: 700, borderRadius: 0 }} />
+        <span style={{ width: 44, fontSize: 12, color: '#5E564B', textAlign: 'right' }}>{[...name].length}/8</span>
+      </div>
+      {nameErr && <p id="nys-fishname-err" style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: RED, fontWeight: 700 }}>{nameErr}</p>}
+    </div>
+  );
+  const nmEl = n.nm && (
+    <p>
+      {n.nm.split('{魚}').map((s, i) => (
+        <span key={i}>{i > 0 && <b style={{ color: RED }}>{done ? fish : nm || '［名前］'}</b>}{s}</span>
+      ))}
+    </p>
+  );
+  const matesEl = v.mates && (
+    <div style={{ margin: '12px 16px 0', padding: '10px 12px', border: '1px solid #D8CDB6', background: '#FBF7EE', display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#5E564B' }}>
+      <span>チームメイトの旗</span>
+      <span style={{ display: 'flex', gap: 6, marginLeft: 'auto', alignItems: 'center' }}>
+        <span style={{ padding: '3px 7px', background: RED, color: '#FFF8EC', fontWeight: 700 }}>紅 {v.mates.紅}</span>
+        <span style={{ padding: '3px 7px', background: '#FFFFFF', border: '1px solid #CDBFA4', color: '#1F1B16', fontWeight: 700 }}>白 {v.mates.白}</span>
+        <span style={{ padding: '3px 7px', background: '#C9962E', color: '#1F1B16', fontWeight: 700 }}>金 {v.mates.金}</span>
+        <span style={{ padding: '3px 7px', border: '1px dashed #9C8F78' }}>まだ {v.mates.wait}</span>
+      </span>
+    </div>
+  );
+  const cardsEl = v.choices.map((c0, i) => {
+    const c = picked && picked.k === c0.k ? { ...c0, eff: picked.eff } : c0;   // 選んだあとは選んだときの効果（あとでチームが変わっても）
+    const t = n.c[c.k], on = cur?.k === c.k, tool = toolOf(c);
+    return (
+      <button key={c.k} type="button" className={`nys-card${done && !on ? ' off' : ''}`} aria-pressed={on} disabled={done || busy} onClick={() => { setSel(c.k); setConf(false); }}>
+        {first ? (
+          <svg viewBox="0 0 12 14" width="34" height="40" aria-hidden="true" style={{ flex: 'none' }}>
+            <path shapeRendering="crispEdges" d="M1 0h1v14H1z" fill="#5E564B" />
+            <path shapeRendering="crispEdges" d="M2 1h8v1H2zM2 2h9v4H2zM2 6h8v1H2z" fill={c.route ? FLAG_C[c.route] : '#FFFFFF'} stroke="#1F1B16" strokeWidth=".3" />
+          </svg>
+        ) : (
+          <span className="mc" aria-hidden="true" style={{ width: 34, height: 34, flex: 'none', boxSizing: 'border-box', borderRadius: '50%', border: `1.5px solid ${RED}`, background: on ? RED : 'transparent', color: on ? '#FFF8EC' : RED, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, fontWeight: 800 }}>{NUMS[i]}</span>
+        )}
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 7 }}>
+          <span className="mc" style={{ fontSize: 19, lineHeight: 1.3, fontWeight: 800 }}>{t?.l}</span>
+          {!first && !c.trial && t?.h && <span style={{ fontSize: 13, lineHeight: 1.5, color: '#5E564B' }}>{t.h}</span>}
+          {c.trial && <span style={{ fontSize: 13, lineHeight: 1.5 }}><b style={{ color: RED }}>試練</b>　{c.trial}</span>}
+          {first ? (
+            <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+              {tool ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><ToolIcon name={tool} /><span style={{ fontSize: 12, fontWeight: 700 }}>{tool}</span></span>
+              ) : (
+                effOf(c.eff) && <span style={{ fontSize: 12, lineHeight: 1.3, padding: '5px 8px', border: '1px solid #CDBFA4', background: '#EFE6D2', fontWeight: 700 }}>{(effOf(c.eff) as { k: string; t: string }).k}　{(effOf(c.eff) as { k: string; t: string }).t}</span>
+              )}
+            </span>
+          ) : (
+            <Rewards c={c} />
+          )}
+        </span>
+      </button>
+    );
+  });
+  const noteEl = note && <p role="status" style={{ margin: 0, fontSize: 13, color: RED, fontWeight: 700 }}>{note}</p>;
+  const actEl = (
+    <>
+      {!done && !conf && first && !nm && (
+        <button type="button" onClick={() => document.getElementById('nys-fishname')?.focus()} style={{ height: 52, boxSizing: 'border-box', margin: 0, border: `1.5px dashed ${RED}`, background: 'transparent', color: RED, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>先に魚の名前を付ける</button>
+      )}
+      {!done && !conf && !cur && (!first || !!nm) && <div className="nys-wait">どれを選ぶ？</div>}
+      {!done && !conf && cur && (!first || !!nm) && (
+        <button type="button" className="mc nys-go" style={first ? { letterSpacing: '.1em' } : undefined} onClick={() => setConf(true)}>{first ? `${curT?.l}を揚げる` : 'この道を選ぶ'}</button>
+      )}
+      {!done && conf && cur && (
+        first
+          ? <Confirm q={`${curT?.l}で出航する？`} note="航路は 1/4 まで変わらない · 魚の名前もこのまま" yes="出航する" onNo={() => setConf(false)} onYes={decide} busy={busy} />
+          : <Confirm q={`「${curT?.l}」で決める？`} note="決めたら今日はもう変えられない" yes="決める" onNo={() => setConf(false)} onYes={decide} busy={busy} />
+      )}
+    </>
+  );
+  const doneEl = done && picked && curT && (
+    <div style={{ border: `1.5px solid ${RED}`, background: '#FBF7EE', padding: '18px 16px 16px', display: 'flex', flexDirection: 'column', gap: first ? 10 : 12, position: 'relative' }}>
+      <Stamp t={first ? '発' : '決'} />
+      <p style={{ margin: 0, fontSize: 12, color: '#5E564B' }}>{first ? '揚げた旗' : '今日の道'}</p>
+      <p className="mc" style={{ margin: 0, fontSize: 20, fontWeight: 800, lineHeight: 1.3 }}>{curT.l}</p>
+      {picked.trial ? (
+        <TrialNow p={picked} onBoard={onBack} plays={first} />
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {afterOf(curT, picked.alt) && <p className="mc nys-prose2">{fill(afterOf(curT, picked.alt), fish)}</p>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+            {picked.part && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <Wear skill={picked.part} />
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#1E5631' }}>パーツ　{partName(picked.part)}</span>
+              </span>
+            )}
+            {effT(picked) && <span style={{ fontSize: 12, lineHeight: 1.3, padding: '6px 9px', border: '1px solid #CDBFA4', background: '#EFE6D2', fontWeight: 700 }}>{effT(picked)}</span>}
+            {toolOf(picked) && <span style={{ fontSize: 12, lineHeight: 1.3, padding: '6px 9px', border: '1px solid #1F1B16', background: '#1F1B16', color: '#FBF7EE', fontWeight: 700 }}>{toolOf(picked)}　明日の朝から使える</span>}
+            {picked.lot && <span style={{ fontSize: 12, lineHeight: 1.3, padding: '6px 9px', border: '1px dashed #9C8F78', color: '#5E564B', fontWeight: 700 }}>抽選の中身は明日の朝に分かる</span>}
+          </div>
+        </div>
+      )}
+      {nextLine}
+    </div>
+  );
+  if (wide)
+    return page(`${v.day}`, (
+      <>
+        <Ill node={v.node!} alt={n.t} cls={first ? 'nyw-ill is-cut' : 'nyw-ill'} />
+        <div style={{ padding: '16px 30px 16px' }}>
+          {wideTitle(n.t, kdate(v.day))}
+          <Prose n={n} flags={v.flags} fish={first ? 'サカバンバスピス' : fish} wide>{first && nmEl}</Prose>
+        </div>
+      </>
+    ), head, done ? <div style={{ margin: '22px 16px 0' }}>{doneEl}</div> : (
+      <>
+        {first && nameEl}
+        <Rule t={first ? '旗を揚げる' : 'どうする'} />
+        {first && matesEl}
+        <div style={{ margin: `${first ? 10 : 14}px 16px 0`, display: 'flex', flexDirection: 'column', gap: 10 }}>{cardsEl}</div>
+      </>
+    ), done ? noteEl : <>{noteEl}{actEl}</>);
+
   return wrap(
     <>
-      <Head title={first ? '出航の朝' : `${routeT}　${kan(v.day + 1)}日目`} right={right} onBack={onBack} />
-      <Dots day={v.day} />
+      {head}
       <div style={{ margin: '14px 3px 0' }}><Ill node={v.node!} alt={n.t} /></div>
       <div style={{ padding: '22px 24px 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <p style={{ margin: 0, fontSize: 12, lineHeight: 1, letterSpacing: '.1em', color: RED, fontWeight: 700 }}>{kdate(v.day)}</p>
@@ -503,124 +699,26 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
 
       {first && (
         <>
-          {!done && (
-            <div style={{ margin: '20px 16px 0', padding: 14, background: '#FBF7EE', border: '1.5px solid #D8CDB6', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span className="nys-fish" role="img" aria-label="水桶のサカバンバスピス"><img src={`${S}wear/base.png`} alt="" /></span>
-                <label htmlFor="nys-fishname" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span className="mc" style={{ fontSize: 17, fontWeight: 800 }}>この魚の名前</span>
-                  <span style={{ fontSize: 12, lineHeight: 1.5, color: '#5E564B' }}>全角 8 字まで · 必須</span>
-                </label>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <input id="nys-fishname" type="text" value={name} placeholder="名前を入れる" required aria-required="true" aria-invalid={!!nameErr} aria-describedby="nys-fishname-err"
-                  onChange={(e) => { setName([...e.target.value].slice(0, 8).join('')); setNameErr(null); }}
-                  className="mc" style={{ flex: 1, minWidth: 0, height: 46, boxSizing: 'border-box', padding: '0 12px', border: `1.5px solid ${nameErr ? RED : '#1F1B16'}`, background: '#FFFDF7', color: '#1F1B16', fontSize: 18, fontWeight: 700, borderRadius: 0 }} />
-                <span style={{ width: 44, fontSize: 12, color: '#5E564B', textAlign: 'right' }}>{[...name].length}/8</span>
-              </div>
-              {nameErr && <p id="nys-fishname-err" style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: RED, fontWeight: 700 }}>{nameErr}</p>}
-            </div>
-          )}
-          {n.nm && (
+          {nameEl}
+          {nmEl && (
             <div className="mc nys-prose" style={{ margin: '16px 24px 0' }}>
-              <p>
-                {n.nm.split('{魚}').map((s, i) => (
-                  <span key={i}>{i > 0 && <b style={{ color: RED }}>{done ? fish : nm || '［名前］'}</b>}{s}</span>
-                ))}
-              </p>
+              {nmEl}
             </div>
           )}
           <Rule t="旗を揚げる" />
-          {v.mates && (
-            <div style={{ margin: '12px 16px 0', padding: '10px 12px', border: '1px solid #D8CDB6', background: '#FBF7EE', display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#5E564B' }}>
-              <span>チームメイトの旗</span>
-              <span style={{ display: 'flex', gap: 6, marginLeft: 'auto', alignItems: 'center' }}>
-                <span style={{ padding: '3px 7px', background: RED, color: '#FFF8EC', fontWeight: 700 }}>紅 {v.mates.紅}</span>
-                <span style={{ padding: '3px 7px', background: '#FFFFFF', border: '1px solid #CDBFA4', color: '#1F1B16', fontWeight: 700 }}>白 {v.mates.白}</span>
-                <span style={{ padding: '3px 7px', background: '#C9962E', color: '#1F1B16', fontWeight: 700 }}>金 {v.mates.金}</span>
-                <span style={{ padding: '3px 7px', border: '1px dashed #9C8F78' }}>まだ {v.mates.wait}</span>
-              </span>
-            </div>
-          )}
+          {matesEl}
         </>
       )}
       {!first && <Rule t="どうする" />}
 
       <div style={{ margin: `${first ? 10 : 14}px 16px 0`, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {v.choices.map((c0, i) => {
-          const c = picked && picked.k === c0.k ? { ...c0, eff: picked.eff } : c0;   // 選んだあとは選んだときの効果（あとでチームが変わっても）
-          const t = n.c[c.k], on = cur?.k === c.k, tool = toolOf(c);
-          return (
-            <button key={c.k} type="button" className={`nys-card${done && !on ? ' off' : ''}`} aria-pressed={on} disabled={done || busy} onClick={() => { setSel(c.k); setConf(false); }}>
-              {first ? (
-                <svg viewBox="0 0 12 14" width="34" height="40" aria-hidden="true" style={{ flex: 'none' }}>
-                  <path shapeRendering="crispEdges" d="M1 0h1v14H1z" fill="#5E564B" />
-                  <path shapeRendering="crispEdges" d="M2 1h8v1H2zM2 2h9v4H2zM2 6h8v1H2z" fill={c.route ? FLAG_C[c.route] : '#FFFFFF'} stroke="#1F1B16" strokeWidth=".3" />
-                </svg>
-              ) : (
-                <span className="mc" aria-hidden="true" style={{ width: 34, height: 34, flex: 'none', boxSizing: 'border-box', borderRadius: '50%', border: `1.5px solid ${RED}`, background: on ? RED : 'transparent', color: on ? '#FFF8EC' : RED, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, fontWeight: 800 }}>{NUMS[i]}</span>
-              )}
-              <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                <span className="mc" style={{ fontSize: 19, lineHeight: 1.3, fontWeight: 800 }}>{t?.l}</span>
-                {!first && !c.trial && t?.h && <span style={{ fontSize: 13, lineHeight: 1.5, color: '#5E564B' }}>{t.h}</span>}
-                {c.trial && <span style={{ fontSize: 13, lineHeight: 1.5 }}><b style={{ color: RED }}>試練</b>　{c.trial}</span>}
-                {first ? (
-                  <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                    {tool ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><ToolIcon name={tool} /><span style={{ fontSize: 12, fontWeight: 700 }}>{tool}</span></span>
-                    ) : (
-                      effOf(c.eff) && <span style={{ fontSize: 12, lineHeight: 1.3, padding: '5px 8px', border: '1px solid #CDBFA4', background: '#EFE6D2', fontWeight: 700 }}>{(effOf(c.eff) as { k: string; t: string }).k}　{(effOf(c.eff) as { k: string; t: string }).t}</span>
-                    )}
-                  </span>
-                ) : (
-                  <Rewards c={c} />
-                )}
-              </span>
-            </button>
-          );
-        })}
+        {cardsEl}
       </div>
 
       <div style={{ margin: '18px 16px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {note && <p role="status" style={{ margin: 0, fontSize: 13, color: RED, fontWeight: 700 }}>{note}</p>}
-        {!done && !conf && first && !nm && (
-          <button type="button" onClick={() => document.getElementById('nys-fishname')?.focus()} style={{ height: 52, boxSizing: 'border-box', margin: 0, border: `1.5px dashed ${RED}`, background: 'transparent', color: RED, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>先に魚の名前を付ける</button>
-        )}
-        {!done && !conf && !cur && (!first || !!nm) && <div className="nys-wait">どれを選ぶ？</div>}
-        {!done && !conf && cur && (!first || !!nm) && (
-          <button type="button" className="mc nys-go" style={first ? { letterSpacing: '.1em' } : undefined} onClick={() => setConf(true)}>{first ? `${curT?.l}を揚げる` : 'この道を選ぶ'}</button>
-        )}
-        {!done && conf && cur && (
-          first
-            ? <Confirm q={`${curT?.l}で出航する？`} note="航路は 1/4 まで変わらない · 魚の名前もこのまま" yes="出航する" onNo={() => setConf(false)} onYes={decide} busy={busy} />
-            : <Confirm q={`「${curT?.l}」で決める？`} note="決めたら今日はもう変えられない" yes="決める" onNo={() => setConf(false)} onYes={decide} busy={busy} />
-        )}
-        {done && picked && curT && (
-          <div style={{ border: `1.5px solid ${RED}`, background: '#FBF7EE', padding: '18px 16px 16px', display: 'flex', flexDirection: 'column', gap: first ? 10 : 12, position: 'relative' }}>
-            <Stamp t={first ? '発' : '決'} />
-            <p style={{ margin: 0, fontSize: 12, color: '#5E564B' }}>{first ? '揚げた旗' : '今日の道'}</p>
-            <p className="mc" style={{ margin: 0, fontSize: 20, fontWeight: 800, lineHeight: 1.3 }}>{curT.l}</p>
-            {picked.trial ? (
-              <TrialNow p={picked} onBoard={onBack} plays={first} />
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {afterOf(curT, picked.alt) && <p className="mc nys-prose2">{fill(afterOf(curT, picked.alt), fish)}</p>}
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-                  {picked.part && (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                      <Wear skill={picked.part} />
-                      <span style={{ fontSize: 13, fontWeight: 700, color: '#1E5631' }}>パーツ　{partName(picked.part)}</span>
-                    </span>
-                  )}
-                  {effT(picked) && <span style={{ fontSize: 12, lineHeight: 1.3, padding: '6px 9px', border: '1px solid #CDBFA4', background: '#EFE6D2', fontWeight: 700 }}>{effT(picked)}</span>}
-                  {toolOf(picked) && <span style={{ fontSize: 12, lineHeight: 1.3, padding: '6px 9px', border: '1px solid #1F1B16', background: '#1F1B16', color: '#FBF7EE', fontWeight: 700 }}>{toolOf(picked)}　明日の朝から使える</span>}
-                  {picked.lot && <span style={{ fontSize: 12, lineHeight: 1.3, padding: '6px 9px', border: '1px dashed #9C8F78', color: '#5E564B', fontWeight: 700 }}>抽選の中身は明日の朝に分かる</span>}
-                </div>
-              </div>
-            )}
-            {nextLine}
-          </div>
-        )}
+        {noteEl}
+        {actEl}
+        {doneEl}
       </div>
     </>,
   );

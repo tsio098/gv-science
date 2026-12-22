@@ -158,11 +158,39 @@
   /* ── 航海記 ── */
   .nys-in.is-wide { max-width: none; height: 100%; padding: 0; }
   .nys .nyw-scene { overflow-y: auto; }
+  .nyw-scene > .nyw-smid { min-height: 100%; display: flex; align-items: center; justify-content: center; }
+  .nys .nys-head { flex: none; height: 76px !important; padding: 16px 20px 0 !important; }
+  .nys .nys-head h1 > span:first-child { font-size: 12px !important; }
+  .nys .nys-head h1 > .mc { font-size: 21px !important; }
+  .nys .nys-head { gap: 10px !important; }
+  .nys .nys-head h1 > span { white-space: nowrap; }
+  .nys .nys-head > span { font-size: 12px !important; white-space: nowrap; }
+  .nys .nyw-dock > .nys-dots { flex: none; margin: 10px 18px 0 !important; }
+  .nys .nyw-dock > .nys-dots > div > span:first-child { width: 18px !important; height: 18px !important; }
+  .nys .nyw-dock > .nys-dots > div > span:nth-child(2) { font-size: 12px !important; }
+  .nys .nyw-dock > .nys-dots > div > span:nth-child(3) { font-size: 11px !important; height: 11px !important; }
+  .nyw-sbody { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 2px 16px; }
+  .nyw-sbody > div:first-child { margin-top: 14px !important; }   /* 見出し・名前の枠 */
+  .nyw-sbody > div:has(#nys-fishname) { padding: 10px 14px !important; }   /* 旗 3 つまで 834 の高さに入れる（iP14）*/
+  .nyw-sbody > div:has(#nys-fishname) + div { margin-top: 16px !important; }
+  .nyw-sbody .nys-card { padding: 13px 14px 12px 12px; }
+  .nyw-sbody [style*="font-size: 12px"], .nyw-sfoot [style*="font-size: 12px"] { font-size: 13px !important; }
+  .nyw-sfoot { flex: none; padding: 14px 18px calc(22px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #CDBFA4; display: flex; flex-direction: column; gap: 10px; }
+  .nyw-sfoot .nys-go, .nyw-sfoot .nys-wait, .nyw-sfoot [style*="height: 52px"] { height: 60px !important; }
+  .nyw-sfoot .nys-memo { margin: 0 !important; padding: 9px 12px !important; }
+  .nyw-got { margin: 14px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .nyw-sbody .nys-today { width: 100% !important; margin: 14px 0 0 !important; }
+  .nyw-sbody .nys-today .nys-ill { margin: 0 auto; }
+  .nyw-sbody .nys-today > span { padding: 16px 18px 0 !important; }
+  .nyw-sbody .nys-read { height: 56px !important; padding: 0 30px !important; }
+  .nyw-om { flex: none; display: block; width: 198px; height: 378px; image-rendering: pixelated; }
+  .nyw-omt { font-size: 36px; }
   /* 挿絵 384×256: 画面が 1180 以上なら 2 倍、狭い iPad（1080・1024）は 1.5 倍（2 倍密度の画面ではどちらも整数倍）*/
   .nyw-ill { display: block; width: 576px; height: 384px; margin: 13px auto 0; image-rendering: pixelated; }
+  .nyw-ill.is-cut { height: 327px; object-fit: cover; object-position: 0 40%; }   /* 出航の朝（iP14）は本文が長いので上下を切る */
   .nyw-prose { column-count: 2; column-gap: 44px; column-fill: balance; orphans: 1; widows: 1; font-size: 16px; line-height: 30px; background: repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 24px, #D9CCB2 24px 25px, rgba(0,0,0,0) 25px 30px); }
 }
-@media (min-width: 1180px) { .nyw-ill { width: 768px; height: 512px; } }
+@media (min-width: 1180px) { .nyw-ill { width: 768px; height: 512px; } .nyw-ill.is-cut { height: 436px; } .nyw-om { width: 264px; height: 504px; } .nyw-omt { font-size: 46px; white-space: nowrap; } }
 
 /* 長さが px の動きは iPad 用を別に持つ（.is-wide の中で名前だけ差し替える）*/
 @keyframes nyb-lungeW { 0% { transform: translate(0, 0) scale(1) } 45% { transform: translate(0, -10px) scale(.95) } 75% { transform: translate(-218px, 168px) scale(1.12) } 100% { transform: translate(0, 0) scale(1) } }
