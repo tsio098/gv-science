@@ -9,6 +9,7 @@ import type { NyItemId, NyItemsView } from './nyApi';
 import { nyItems, nyUseItem } from './nyApi';
 import { ITEM_WHY, NY_ITEMS, nyItem, nyItemImg } from './nyItemText';
 import { teamColor } from './nyTeams';
+import { useNyWide } from './nyWide';
 import '../../../../styles/tree-newyear-play.css';
 
 const BACK = 'M4 0h1v1H4zM3 1h1v1H3zM2 2h1v3H2zM1 3h1v1H1zM3 5h1v1H3zM4 6h1v1H4z';
@@ -76,8 +77,9 @@ export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: ()
   };
   const btn = !cur ? '' : done ? '使った' : cur.how === 'member' ? (who ? `${who} を移す` : '人を選ぶ') : cur.how === 'team' ? (team != null ? `${v?.teams?.find((t) => t.slot === Number(team))?.name ?? ''} から奪う` : 'チームを選ぶ') : '使う';
 
+  const wide = useNyWide();   // iPad 横（ボード iP08）: 盤面を残して右のパネルに
   return (
-    <div className="nyp">
+    <div className={wide ? 'nyp is-dock nyw-bump nyw-items' : 'nyp'}>
       <div className="nyp-in">
         <div aria-hidden="true" className="nyp-sky" style={{ background: 'radial-gradient(ellipse 60% 70% at 50% 0%,rgba(159,230,242,.16),rgba(0,0,0,0) 70%)' }} />
         <div className="nyp-head">
@@ -110,7 +112,7 @@ export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: ()
 
         {v && cur && (
           <>
-            <div role="list" aria-label="持っているアイテム" style={{ position: 'absolute', left: 14, right: 16, top: 70, display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8 }}>
+            <div role="list" className="nyw-list" aria-label="持っているアイテム" style={{ position: 'absolute', left: 14, right: 16, top: 70, display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8 }}>
               {held.map((it) => {
                 const on = it.id === cur.id, p = pick(on);
                 return (
@@ -127,7 +129,7 @@ export function NyItems({ myTeam, onBack, onPick }: { myTeam: string; onBack: ()
               })}
             </div>
 
-            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+            <div className="nyw-ifoot" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
               <div className="pxtop" style={{ padding: '2px 2px 0', background: '#3D74B8' }}>
                 <div className="pxtop" style={{ padding: '16px 16px calc(24px + env(safe-area-inset-bottom, 0px))', background: '#06142C', display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {news.length > 0 && (

@@ -39,7 +39,10 @@ import { NyBossBattle, NyBossEntry, NyBossResult } from './NyBoss';
 import { NyPartsScreen } from './NyPartsScreen';
 import { NyStory, nyStoryUnread } from './NyStory';
 import { NyResult } from './NyResult';
+import { useNyWide } from './nyWide';
 import '../../../../styles/tree-newyear.css';
+import '../../../../styles/tree-newyear-play.css';
+import '../../../../styles/tree-newyear-ipad.css';
 
 interface Props {
   me: TreeMe;
@@ -95,6 +98,7 @@ function studentScreen(v: NyTeamView): Screen {
 export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onTickets, invite }: Props) {
   const staff = me.grade === '先生';
   const now = useEvNow();
+  const wide = useNyWide();
   const [view, setView] = useState<NyTeamView | null>(null);
   const [real, setReal] = useState<NyTeamView | null>(null);
   const [err, setErr] = useState(false);
@@ -306,6 +310,8 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
         <NyInvite view={view} now={now} onBack={() => { setInviting(false); reload(); }} />
       </div>
     );
+  // iPad 横: 盤面を残したまま、右のパネルだけ入れ替える画面（BRIEFING・相手の一覧・アイテム。実装手順_お正月_iPad §4）
+  const docked = wide && !boss && !parts && !story && !news?.length && (play?.k === 'brief' || (!play && (duel?.k === 'list' || (!duel && items?.k === 'list'))));
   const go = (g: NyStaffGo) => {
     if (g === 'xmas') onXmas?.();
     else if (g === 'entry') setScreen(studentScreen(view));
@@ -387,11 +393,12 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
       {sc === 'board' && !play && !duel && !boss && !parts && story && (
         <NyStory onBack={() => { setStory(false); setBoardKey((x) => x + 1); }} onParts={() => { setStory(false); setParts(true); }} />
       )}
-      {sc === 'board' && (!play || play.k === 'capture') && !duel && !boss && !parts && !story && !news?.length && items?.k !== 'list' && (
+      {sc === 'board' && (docked || ((!play || play.k === 'capture') && !duel && !boss && !parts && !story && !news?.length && items?.k !== 'list')) && (
         <Suspense fallback={<div className="tr-center"><div className="tr-spinner" /></div>}>
           <NyBoard
             key={`${boardKey}-${items?.k === 'pick' ? items.id : ''}`}
             now={now}
+            held={docked}
             onClose={back}
             onManual={openManual}
             can={(a) => PLAY_ACTS.has(a) || DUEL_ACTS.has(a) || a === 'items' || a === 'boss' || a === 'parts' || a === 'story'}

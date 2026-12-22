@@ -16,6 +16,7 @@ import { NY_DUEL, NY_DUEL_SCALE, NY_DUEL_STATE } from './nyDuelText';
 import { CHIP, chipVal, TimerChip } from './NyBoss';
 import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
+import { useNyWide } from './nyWide';
 import { nyCoinSfx } from './nySfx';
 import { NY_BATTLE_SFX, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
 import '../../../../styles/tree-newyear-play.css';
@@ -68,17 +69,20 @@ export function NyDuelListScreen({ kind, now, teamName, onKind, onBack, onPick, 
   const [err, setErr] = useState<string | null>(null);
   const [team, setTeam] = useState<number | 'all'>('all');
   const [sel, setSel] = useState<string | null>(null);
+  const wide = useNyWide();
   useEffect(() => {
     let dead = false;
     nyDuelList().then((x) => !dead && setL(x)).catch((e) => !dead && setErr(whyOf(e)));
     return () => { dead = true; };
   }, []);
   const duel = kind === 'duel';
+  // iPad 横（ボード iP31）: 盤面を残して右のパネルに
+  const page = wide ? 'ny-page is-dock nyw-bump' : 'ny-page', X = wide ? 20 : 12;
   if (err || !L)
     return (
-      <div className="ny-page">
+      <div className={page}>
         <div className="ny-head"><Back onClick={onBack} aria="盤面へ戻る" /></div>
-        {err ? <div className="ny-msg" style={{ position: 'absolute', left: 12, right: 12, top: 140 }}>{err}</div> : <div className="tr-center"><div className="tr-spinner" /></div>}
+        {err ? <div className="ny-msg" style={{ position: 'absolute', left: X, right: X, top: 140 }}>{err}</div> : <div className="tr-center"><div className="tr-spinner" /></div>}
       </div>
     );
   // チームの順位 = マスの数の多い順（Claude の仮）
@@ -90,13 +94,13 @@ export function NyDuelListScreen({ kind, now, teamName, onKind, onBack, onPick, 
   const pick = src.find((f) => f.h === sel) ?? null;
   const go = pick && pick.can && left > 0 && L.open;
   return (
-    <div className="ny-page">
+    <div className={page}>
       <div className="ny-head">
         <Back onClick={onBack} aria="盤面へ戻る" />
         <h1 className="ny-h1"><span className="px">{duel ? 'DUEL' : 'PRACTICE'}</span><span className="sub">{duel ? '一騎打ちの相手' : '模擬戦の相手（同じチーム）'}</span></h1>
         <span className="ny-head-r">{untilText(L.next, now)}</span>
       </div>
-      <div role="tablist" aria-label="対戦の種類" style={{ position: 'absolute', left: 12, right: 12, top: 64, height: 44, display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 1, ...BOX, background: 'rgba(0,229,255,.22)' }}>
+      <div role="tablist" aria-label="対戦の種類" style={{ position: 'absolute', left: X, right: X, top: wide ? 80 : 64, height: wide ? 52 : 44, display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 1, ...BOX, background: 'rgba(0,229,255,.22)' }}>
         {(['duel', 'spar'] as const).map((k) => {
           const on = kind === k;
           return (
@@ -106,16 +110,16 @@ export function NyDuelListScreen({ kind, now, teamName, onKind, onBack, onPick, 
           );
         })}
       </div>
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 118, height: 40, boxSizing: 'border-box', border: '1px solid #15254D', background: 'rgba(10,19,40,.7)', padding: '0 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ position: 'absolute', left: X, right: X, top: wide ? 144 : 118, height: wide ? 48 : 40, boxSizing: 'border-box', border: '1px solid #15254D', background: 'rgba(10,19,40,.7)', padding: '0 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
         <span style={{ fontSize: 11, color: '#8A9AC8' }}>あなた</span>
         <span className="rj" style={{ marginLeft: 'auto', fontSize: 18, fontWeight: 700, lineHeight: 1 }}>表面確率 {duel ? L.p.duel : L.p.spar}%</span>
       </div>
       {duel && (
-        <div style={{ position: 'absolute', left: 12, right: 12, top: 168, display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 1, background: '#15254D', border: '1.5px solid rgba(0,229,255,.5)' }}>
+        <div style={{ position: 'absolute', left: X, right: X, top: wide ? 204 : 168, display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 1, background: '#15254D', border: '1.5px solid rgba(0,229,255,.5)' }}>
           {(['all', ...slots] as const).map((k) => {
             const on = team === k, all = k === 'all';
             return (
-              <button key={String(k)} type="button" aria-pressed={on} onClick={() => { setTeam(k); setSel(null); }} style={{ height: 30, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', border: 0, margin: 0, background: on ? '#00E5FF' : '#0A1328', color: on ? '#031B24' : '#E8EEFF', cursor: 'pointer' }}>
+              <button key={String(k)} type="button" aria-pressed={on} onClick={() => { setTeam(k); setSel(null); }} style={{ height: wide ? 44 : 30, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', border: 0, margin: 0, background: on ? '#00E5FF' : '#0A1328', color: on ? '#031B24' : '#E8EEFF', cursor: 'pointer' }}>
                 <span className="px" style={{ fontSize: 7, width: 8, flex: 'none', color: on ? '#031B24' : '#8A9AC8' }}>{all ? '' : rank(k) ?? ''}</span>
                 {!all && <Glyph5 slot={k} c={on ? '#031B24' : undefined} />}
                 <span style={{ flex: 1, minWidth: 0, fontSize: 11, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{all ? 'すべて' : teamName(k)}</span>
@@ -125,7 +129,7 @@ export function NyDuelListScreen({ kind, now, teamName, onKind, onBack, onPick, 
           })}
         </div>
       )}
-      <div role="list" style={{ position: 'absolute', left: 12, right: 12, top: duel ? 168 + 32 * Math.ceil((slots.length + 1) / 3) + 14 : 168, bottom: 'calc(72px + env(safe-area-inset-bottom, 0px))', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div role="list" style={{ position: 'absolute', left: X, right: X, top: (wide ? 204 : 168) + (duel ? (wide ? 45 : 32) * Math.ceil((slots.length + 1) / 3) + 14 : 0), bottom: `calc(${wide ? 96 : 72}px + env(safe-area-inset-bottom, 0px))`, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {src.map((f) => {
           const on = sel === f.h, c = teamColor(f.slot), dis = !f.can, top = duel && !!f.top;
           const p = f.p;

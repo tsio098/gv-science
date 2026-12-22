@@ -1,0 +1,94 @@
+/* お正月 iPad 横（≥900px・ボード ⑯ iP01〜iP47）。左に場面・右 400px のパネル。スマホには何も効かない。NewyearFlow が最後に読み込む（vault 実装手順_お正月_iPad）*/
+@media (min-width: 900px) {
+  /* ── 共通: 左に場面・右 400px のパネル ── */
+  .ny-page.is-wide, .nyp-in.is-wide { max-width: none; }
+  .ny-page > .nyw-dock { z-index: 5; }
+  .nyw-scene { position: absolute; left: 0; top: 0; bottom: 0; right: 400px; overflow: hidden; }
+  .nyw-dock { position: absolute; right: 0; top: 0; bottom: 0; width: 400px; box-sizing: border-box; border-left: 1.5px solid rgba(0, 229, 255, .5); background: #0A1328; box-shadow: 0 0 24px rgba(0, 229, 255, .16); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  .nyp .nyw-dock { border-left-color: #3D74B8; background: #06142C; }
+  .nys .nyw-dock { border-left-color: #CDBFA4; background: #EFE6D2; box-shadow: none; }
+  .nyw-dock > .nyw-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .nyw-dock > .nyw-foot { flex: none; padding: 18px 20px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .nyw-dock .nyp-cta { height: 60px; font-size: 17px; }
+  .nyw-dock .ny-cta, .nyw-dock .ny-cta2 { height: 60px; font-size: 18px; }
+
+  /* 盤面の上に出すパネル（BRIEFING・アイテム・相手を選ぶ）: 盤面は残し、右だけ入れ替わる */
+  .nyp.is-dock { left: auto; width: 400px; box-sizing: border-box; border-left: 2px solid #3D74B8; background: #06142C; box-shadow: 0 0 24px rgba(0, 229, 255, .12); }
+  .nyp.is-dock .nyp-in { max-width: none; }
+  .nyp.is-dock .nyp-sky { display: none; }
+  .ny-page.is-dock { position: absolute; right: 0; top: 0; width: 400px; max-width: none; margin: 0; background: #0A1328; border-left: 2px solid rgba(0, 229, 255, .5); box-shadow: 0 0 24px rgba(0, 229, 255, .12); box-sizing: border-box; z-index: 30; }
+  .is-dock .nyp-head, .is-dock .ny-head { left: 20px; right: 20px; top: 16px; }
+  .is-dock .nyp-body { top: 76px; bottom: 102px; padding: 4px 20px 16px; gap: 16px; }
+  .is-dock .nyp-body [style*="width: 72px"] { width: 100px !important; }
+  .is-dock .pxtop > .pxtop { padding: 18px 20px calc(24px + env(safe-area-inset-bottom, 0px)) !important; }
+  .is-dock .nyp-cta, .is-dock .ny-bottom > * { height: 60px; }
+  .is-dock .nyp-cta { font-size: 17px; }
+  .is-dock .ny-bottom { left: 20px; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .is-dock .ny-cta { font-size: 18px; }
+  .is-dock .ny-wait { font-size: 15px; color: #A9B6DC; }
+  .is-dock .nyd-row { height: 48px; }
+  /* アイテム（iP08）: 説明が長い・人を選ぶときも一覧と重ならないよう縦に並べる（一覧だけスクロール）*/
+  .nyw-items .nyp-in { display: flex; flex-direction: column; padding-top: 76px; box-sizing: border-box; }
+  .nyw-items .nyw-list { position: static !important; flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding: 4px 20px 16px; }
+  .nyw-items .nyw-list button { height: 80px !important; }
+  .nyw-items .nyw-ifoot { position: static !important; flex: none; max-height: 62%; overflow-y: auto; }
+
+  /* パネルの字（ボード ⑯ の字の決まり）: スマホの字の大きさ → iPad の大きさ。JSX の数字はスマホのまま */
+  .nyw-bump [style*="font-size: 7px"] { font-size: 9px !important; }
+  .nyw-bump [style*="font-size: 8px"] { font-size: 10px !important; }
+  .nyw-bump [style*="font-size: 9px"] { font-size: 11px !important; }
+  .nyw-bump [style*="font-size: 10px"], .nyw-bump .ny-h1 .px { font-size: 13px !important; }
+  .nyw-bump [style*="font-size: 11px"], .nyw-bump .ny-head-r { font-size: 13px !important; }
+  .nyw-bump [style*="font-size: 12px"], .nyw-bump .ny-h1 .sub { font-size: 14px !important; }
+  .nyw-bump [style*="font-size: 13px"] { font-size: 15px !important; }
+  .nyw-bump [style*="font-size: 14px"] { font-size: 16px !important; }
+  .nyw-bump [style*="font-size: 15px"] { font-size: 17px !important; }
+  .nyw-bump [style*="font-size: 16px"] { font-size: 18px !important; }
+  .nyw-bump [style*="font-size: 18px"] { font-size: 20px !important; }
+
+  /* 盤面（iP01）: 道具は上に横 1 列・説明書は横に並べ、幅が足りない iPad（1024）では下に折り返す */
+  .ny-page.is-wide > .ny-head { left: 20px; top: 16px; right: auto; gap: 14px; }
+  .ny-page.is-wide > .ny-head h1 .px { font-size: 13px !important; }
+  .ny-page.is-wide > .ny-head h1 .px + span { font-size: 12px !important; color: #A9B6DC !important; }
+  .ny-page.is-wide > .nyb-tools { left: 310px; right: 420px !important; top: 16px !important; flex-flow: row-reverse wrap !important; align-items: flex-start !important; justify-content: flex-start; pointer-events: none; }
+  .ny-page.is-wide > .nyb-tools > * { pointer-events: auto; }
+  .ny-page.is-cap > .nyb-tools { right: 20px !important; }
+  /* パネルが出ているあいだ、盤面は見えるだけ */
+  .nyw-held { pointer-events: none; }
+
+  /* ── 対戦の舞台: 794×834 を nySceneFit() で拡縮 ── */
+  .nyd-stage.is-wide { left: 0; width: 794px; height: 834px; transform-origin: 0 0; background: transparent; overflow: visible; }
+  .nyd-wide-bg { position: absolute; left: 0; top: 0; bottom: 0; right: 400px; background: #071838 center / cover no-repeat; image-rendering: pixelated; }
+  .nyw-body0 { position: absolute; width: 0; height: 0; transform-origin: 0 0; }
+  .nyd-stage.is-wide .nyb-total { left: 390px; top: 210px; width: 400px; }
+  .nyd-stage.is-wide .nyb-total b { font-size: 78px; }
+
+  /* ── ボス戦の出題（.nyb-q）: 並べ替えは CSS だけでできる（JSX はそのまま）── */
+  .nyb-q { display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+  .nyb-q::before { content: ''; grid-column: 2; grid-row: 1 / -1; background: #0A1328; border-left: 2px solid var(--line); }
+  .nyb-q > :nth-child(1) { grid-column: 1; grid-row: 1; }
+  .nyb-q > :nth-child(2) { grid-column: 2; grid-row: 1; height: 78px !important; margin-left: 2px; border-top: 0 !important; background: transparent !important; padding: 0 22px !important; }
+  .nyb-q > :nth-child(3) { grid-column: 2; grid-row: 2; margin-left: 2px; }
+  .nyb-q > .nyb-q-paper { grid-column: 1; grid-row: 2 / -1; margin: 6px 28px 24px; padding: 32px 36px; }
+  .nyb-q > .nyb-q-paper p { font-size: 20px !important; line-height: 1.9 !important; }
+  .nyb-q > .nyb-q-foot, .nyb-q > .nyb-q-paper ~ div { grid-column: 2; grid-row: 4; margin-left: 2px !important; }
+  .nyb-q > .nyb-q-paper ~ div { grid-row: 5; } /* 送っています… / 送り直す（答えの下）*/
+  .nyb-q > .nyb-q-foot { align-self: end; max-height: none; border-top: 0 !important; padding: 16px 22px 24px; gap: 16px; }
+  .nyb-q-foot > span, .nyb-q-foot > div > span { font-size: 14px !important; }
+  .nyb-key { height: 64px; font-size: 26px; }
+  .nyb-q .nyb-go { height: 64px; font-size: 19px; }
+
+  /* ── 航海記 ── */
+  .nys-in.is-wide { max-width: none; height: 100%; padding: 0; }
+  .nys .nyw-scene { overflow-y: auto; }
+  /* 挿絵 384×256: 画面が 1180 以上なら 2 倍、狭い iPad（1080・1024）は 1.5 倍（2 倍密度の画面ではどちらも整数倍）*/
+  .nyw-ill { display: block; width: 576px; height: 384px; margin: 13px auto 0; image-rendering: pixelated; }
+  .nyw-prose { column-count: 2; column-gap: 44px; column-fill: balance; orphans: 1; widows: 1; font-size: 16px; line-height: 30px; background: repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 24px, #D9CCB2 24px 25px, rgba(0,0,0,0) 25px 30px); }
+}
+@media (min-width: 1180px) { .nyw-ill { width: 768px; height: 512px; } }
+
+/* 長さが px の動きは iPad 用を別に持つ（.is-wide の中で名前だけ差し替える）*/
+@keyframes nyb-lungeW { 0% { transform: translate(0, 0) scale(1) } 45% { transform: translate(0, -10px) scale(.95) } 75% { transform: translate(-218px, 168px) scale(1.12) } 100% { transform: translate(0, 0) scale(1) } }
+@keyframes nyd-lungeMeW { 0% { transform: translate(0, 0) } 35% { transform: translate(0, 8px) } 70% { transform: translate(200px, -190px) } 100% { transform: translate(0, 0) } }
+@keyframes nyd-lungeEnW { 0% { transform: translate(0, 0) } 35% { transform: translate(0, -8px) } 70% { transform: translate(-200px, 190px) } 100% { transform: translate(0, 0) } }
+@keyframes nyd-bannerInW { 0% { transform: translateX(-794px) } 18% { transform: translateX(0) } 82% { transform: translateX(0) } 100% { transform: translateX(794px) } }

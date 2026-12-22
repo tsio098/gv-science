@@ -11,6 +11,7 @@ import { rootClass } from '../../treeTheme';
 import type { NyBrief } from './nyApi';
 import { nyPlayBrief, nyPlayStart } from './nyApi';
 import { NY_ASSET, teamColor, teamGlyph } from './nyTeams';
+import { useNyWide } from './nyWide';
 import '../../../../styles/tree-newyear-play.css';
 
 export const subjectJa = (s: string) => TREE_SUBJECT_NAME[s as TreeSubject] ?? s;
@@ -145,8 +146,9 @@ export function NyBriefScreen({ cell, support, title, onBack, onStart }: { cell:
     { t: kind === 'sup' ? '重ねがけなし · 使われなければ次の 5:00 に消える · このマスの 1 人 1 回を使う' : kind === 'rei' ? '超えたら守備スコアをそのスコアに書き換え · 低ければそのまま（1 回は使う）' : kind === 'atk' ? `スコア × ${fm(mult)} が守備スコア ${c ? f1(c.def) : ''} を超えれば奪取 · 同点は守る側` : `正答率 ${Math.round((c?.thr ?? 0.6) * 100)}% 以上で占領`, c: '#9FC3DA' },
   ];
   const noLeft = b != null && b.left === 0 && !b.going;
+  const wide = useNyWide();   // iPad 横（ボード iP03）: 盤面を残して右のパネルに
   return (
-    <div className="nyp">
+    <div className={wide ? 'nyp is-dock nyw-bump' : 'nyp'}>
       <div className="nyp-in">
         <div aria-hidden="true" className="nyp-sky" style={{ background: 'radial-gradient(ellipse 60% 70% at 50% 0%,rgba(159,230,242,.16),rgba(0,0,0,0) 70%)' }} />
         <Head label="BRIEFING" sub={b ? title(b) : KIND_JA[kind]} back={onBack} />

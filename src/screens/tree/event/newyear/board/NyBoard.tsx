@@ -6,12 +6,14 @@
  *   - item: アイテムでマスを選ぶ（ボード ⑪ M13・束 F）。使えるマスだけ光る → 選ぶ → 使う（POST /tree/newyear/item/use）。再出撃は使ってから挑戦の前の画面へ
  */
 import { ManualBtn } from '../NyParts';
+import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { NyBoardView, NyDuelFoe, NyDuelList, NyItemId } from '../nyApi';
 import { nyBoard, nyDuelList, nyKomaMove, nyUseItem } from '../nyApi';
 import { TreeApiError } from '../../../../../lib/treeApi';
 import { ITEM_WHY, nyItem, nyItemImg } from '../nyItemText';
 import { mdhm } from '../nyTeams';
+import { NY_DOCK, useNyWide } from '../nyWide';
 import { NY_ASSET } from '../nyTeams';
 import type { NySheet } from './nyWorld';
 import { bootWorld } from './nyWorld';
@@ -39,7 +41,9 @@ const DG_PAN = 'M8 1.5v13M1.5 8h13M8 1.5l-2 2M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1
 const DG_ROT = 'M11.6 5.2A5.4 5.4 0 1 0 13.2 9.6M13.6 2.4v3.6H10';
 const BOSS_EYE = 'M2 1h3v1H2zM1 2h1v1H1zM5 2h1v1H5zM0 3h1v1H0zM6 3h1v1H6zM1 4h1v1H1zM5 4h1v1H5zM2 5h3v1H2zM3 3h1v1H3zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5z';
 
-export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, onItemExit, onResortie, onFoe, onManual }: {
+export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, onItemExit, onResortie, onFoe, onManual, held }: {
+  /** iPad 横: 右のパネルに別の画面（BRIEFING・相手の一覧・アイテム）が出ている間は見えるだけ */
+  held?: boolean;
   /** 説明書（ムービー）を開く・右上の道具の下（12-20 先生）*/
   onManual?: () => void;
   /** 盤面のコマから一騎打ち・模擬戦の入口（I01 → I03）*/
@@ -134,11 +138,14 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
     world.current.capture(capture.cell, capture.from, capture.to, () => setCapDone(true));
   }, [booted, capture]);
   const capOn = !!capture;
+  // iPad 横（ボード iP01・iP02・iP05・iP09）: 右に常設のパネル。占領の演出だけ全面
+  const wide = useNyWide(), dock = wide && !capOn, R = dock ? NY_DOCK : 0;
+  const F = <A, B>(phone: A, pad: B): A | B => (dock ? pad : phone);
   const capReady = capDone || !!err || (!!v && !v.ready);   // 盤面を描けなくても結果へは行ける
 
   const w = world.current;
   const day = v?.day ?? 1;
-  const clock = day >= 12 ? `終了まで ${hmLeft(dayStart(13) - now)}` : `回数の更新まで ${hmLeft(dayStart(day + 1) - now)}`;
+  const clockK = day >= 12 ? '終了まで' : '回数の更新まで', clockV = hmLeft(dayStart(day >= 12 ? 13 : day + 1) - now);
   const act = (a: NyBoardAct, cell: number | null = null) => onAct?.(a, cell);
   const ok = (a: string) => !!onAct && (!can || can(a as NyBoardAct));
   const spent = !!sh && CHALLENGE.has(sh.act) && !!v?.done?.includes(sh.i);
@@ -178,13 +185,197 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
     setIBusy(false);
   };
 
+  /* 下の枠の中身（iPad 横は右のパネルの中身・字と間だけ F() で変える）*/
+  const itemBody = it && item && (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: F(10, 14) }}>
+        <img src={nyItemImg(item.id)} alt="" width={F(36, 72)} height={F(36, 72)} style={{ display: 'block', flex: 'none', imageRendering: 'pixelated' }} />
+        <h2 style={{ margin: 0, fontSize: F(15, 22), lineHeight: 1.25, fontWeight: 400 }}>{it.name}</h2>
+        <span className="px" style={{ fontSize: F(8, 11), color: '#FFD86B' }}>×{Math.max(0, item.n - (iDone ? 1 : 0))}</span>
+      </div>
+      <p style={{ margin: 0, fontSize: F(12, 14), lineHeight: 1.6, color: '#C8D2F0' }}>{it.text}</p>
+      {sh && !iDone && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: F(6, 12), paddingTop: F(9, 18), borderTop: '1px solid #15254D' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><span style={{ width: F(64, 84), flex: 'none', fontSize: F(11, 13), color: F('#8A9AC8', '#A9B6DC') }}>選んだマス</span><span style={{ fontSize: F(13, 15), lineHeight: 1.45 }}>{pickV}</span></div>
+          {prevV && <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><span style={{ width: F(64, 84), flex: 'none', fontSize: F(11, 13), color: F('#8A9AC8', '#A9B6DC') }}>使うと</span><span style={{ fontSize: F(13, 15), lineHeight: 1.45, color: '#FFD86B' }}>{prevV}</span></div>}
+        </div>
+      )}
+      {!sh && !iDone && <div style={{ height: F(30, 'auto'), display: 'flex', alignItems: 'center', gap: 8, paddingTop: F(9, 18), borderTop: '1px solid #15254D', fontSize: F(12, 14), color: '#00E5FF' }}>光る点線のマスをタップして選んでください</div>}
+      {(iDone || err2) && <div role="status" style={{ padding: '10px 12px', background: 'rgba(255,216,107,.12)', border: '1px solid rgba(255,216,107,.4)', fontSize: F(13, 15), lineHeight: 1.5, color: '#FFD86B' }}>{iDone ?? err2}</div>}
+    </>
+  );
+  const itemBtns = it && item && (
+      <div style={{ display: 'grid', gridTemplateColumns: iDone || (item.id === 'resortie' && !sh) ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1fr)', gap: 8 }}>
+        {!iDone && (item.id !== 'resortie' || sh) && (() => {
+          const on = !!sh && !iBusy;
+          return <button type="button" disabled={!on} onClick={() => void useItem()} style={{ height: F(48, 60), border: 0, margin: 0, padding: 0, background: on ? '#00E5FF' : '#16305E', color: on ? '#031B24' : '#8A9AC8', boxShadow: on ? '0 0 12px rgba(0,229,255,.5)' : 'none', font: 'inherit', fontSize: F(15, 18), cursor: on ? 'pointer' : 'default' }}>{item.id === 'resortie' ? 'このマスに挑戦する' : '使う'}</button>;
+        })()}
+        {!iDone && <button type="button" onClick={() => (sh ? w?.select(null) : onItemExit?.('back'))} style={{ height: F(48, 60), boxSizing: 'border-box', border: '1.5px solid rgba(0,229,255,.5)', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', fontSize: F(15, 18), cursor: 'pointer' }}>{sh ? '選び直す' : 'やめる'}</button>}
+        {iDone && <button type="button" onClick={() => onItemExit?.('board')} style={{ height: F(48, 60), boxSizing: 'border-box', border: '1.5px solid #00E5FF', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', fontSize: F(15, 18), cursor: 'pointer' }}>盤面へ</button>}
+      </div>
+  );
+  const num = sh && (
+    <span style={{ marginLeft: F('auto', 0), flex: 'none', display: 'flex', alignItems: 'baseline', gap: F(5, 10) }}>
+      <span style={{ fontSize: F(11, 14), color: F('#8A9AC8', '#A9B6DC') }}>{sh.numK}</span>
+      <span className="rj" style={{ fontSize: F(24, 56), fontWeight: 700, lineHeight: F(0.9, 0.8), color: sh.numC }}>{sh.num}</span>
+      <span style={{ fontSize: F(11, 14), color: F('#8A9AC8', '#A9B6DC') }}>{sh.numSub}</span>
+    </span>
+  );
+  const mainBody = (
+    <>
+    {!sh ? (
+      <>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: F(5, 10) }}>
+          <span style={{ fontSize: F(14, 22), lineHeight: 1.3 }}>どこに挑戦する？</span>
+          <span style={{ fontSize: F(11, 13), lineHeight: F(1.4, 1.6), color: F('#8A9AC8', '#A9B6DC') }}>光る点線のマスに挑戦できる{F(' · ', <br />)}1 マスに 1 人 1 回 · 角の灯 = 守備スコア</span>
+        </div>
+        {/* 途中の挑戦（そのマスが霧の中になっていても入れる）*/}
+        {!!v?.going?.length && ok('attack') && (
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(3, v.going.length)},minmax(0,1fr))`, gap: 6 }}>
+            {v.going.slice(0, 3).map((c, k) => (
+              <button key={c} type="button" className="ny-cta" style={{ fontSize: F(13, 15) }} onClick={() => act('attack', c)}>{v.going!.length > 1 ? `途中の挑戦 ${k + 1}` : '途中の挑戦を続ける'}</button>
+            ))}
+            {v.going.length > 3 && <span style={{ gridColumn: '1 / -1', fontSize: 11, color: '#8A9AC8' }}>ほか {v.going.length - 3} つ（どれかを終えると出る）</span>}
+          </div>
+        )}
+        {rec && (
+          <button type="button" className="ny-wait" style={{ height: 'auto', minHeight: 44, padding: '6px 10px', color: '#E8EEFF', fontSize: F(12, 14), lineHeight: 1.5, background: 'transparent', cursor: 'pointer' }} onClick={() => setRec(null)}>
+            前回の挑戦の結果（{rec.score} 点 · 正解 {rec.correct}/{rec.total} · {REC_JA[rec.effect] ?? '反映済み'}）✕
+          </button>
+        )}
+        {v?.slot != null && (
+          <div style={{ display: 'grid', gridTemplateColumns: F('repeat(4,minmax(0,1fr))', 'repeat(2,minmax(0,1fr))'), gap: 1, background: 'rgba(0,229,255,.22)', border: '1.5px solid rgba(0,229,255,.5)' }}>
+            {([['一騎打ち', 'duel', v.me?.duelLeft != null ? `残り ${v.me.duelLeft}` : null, '#FFD86B'], ['模擬戦', 'spar', v.me?.sparLeft != null ? `残り ${v.me.sparLeft}` : null, '#00E5FF'], ['わたしのコマ', 'me', v.me ? `${v.me.moves}/${v.me.got ?? v.me.moves}` : null, '#E8EEFF'], ['パーツ', 'parts', null, '#FFD86B']] as const).map(([t, k, sub, col]) => {
+              const on = k === 'me' ? !!v.me : ok(k);
+              return (
+                <button key={k} type="button" disabled={!on} onClick={() => (k === 'me' ? w?.me() : act(k))} style={{ height: F(44, 92), border: 0, margin: 0, padding: 0, background: '#0A1328', color: on ? '#E8EEFF' : '#5A6A96', cursor: on ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: F(4, 10) }}>
+                  <span style={{ fontSize: F(12, 17), lineHeight: 1 }}>{t}</span>
+                  {sub && <span style={{ fontSize: F(10, 13), lineHeight: 1, color: col }}>{sub}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </>
+    ) : (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: F(9, 18) }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: F(8, 10), minHeight: F(30, 44) }}>
+          <svg viewBox="0 0 7 7" width={F(12, 16)} height={F(12, 16)} aria-hidden="true" style={{ flex: 'none' }}><path shapeRendering="crispEdges" d={sh.g} fill={sh.c} /></svg>
+          <h2 style={{ margin: 0, fontSize: F(15, 22), lineHeight: 1.25, fontWeight: 400, minWidth: 0 }}>{sh.title}</h2>
+          {!dock && num}
+          <button type="button" aria-label="閉じる" onClick={() => w?.select(null)} style={{ width: F(30, 44), height: F(30, 44), flex: 'none', border: 0, margin: F('0 -4px 0 0', '0 -10px 0 auto'), padding: 0, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="#8A9AC8" strokeWidth="1.6" /></svg>
+          </button>
+        </div>
+        {dock && num}
+        {sh.tags.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', flexDirection: F('row', 'column'), gap: F(4, 6) }}>
+            {sh.tags.map((t) => (
+              <span key={t.t} style={{ height: F(22, 36), boxSizing: 'border-box', padding: F('0 7px', '0 12px'), border: `1px solid ${t.bd}`, background: t.bg, display: 'flex', alignItems: 'center', gap: F(5, 9), fontSize: F(11, 14), color: t.c }}>
+                <svg viewBox="0 0 7 7" width={F(9, 14)} height={F(9, 14)} aria-hidden="true"><path shapeRendering="crispEdges" d={t.i} fill={t.c} /></svg>{t.t}
+              </span>
+            ))}
+          </div>
+        )}
+        {sh.cond && (
+          <div style={{ display: 'flex', flexDirection: F('row', 'column'), alignItems: F('baseline', 'stretch'), gap: F(8, 6), paddingTop: F(7, 16), borderTop: '1px solid #15254D' }}>
+            <span style={{ flex: 'none', fontSize: F(11, 13), color: F('#8A9AC8', '#A9B6DC') }}>{sh.condK}</span>
+            <span style={{ fontSize: F(12, 16), lineHeight: F(1.45, 1.6), color: sh.condC }}>{sh.cond}</span>
+          </div>
+        )}
+        {duelL && others.length > 0 && (
+        // 本陣などに何人もいるときは、この中だけ動かす（閉じる・マスのボタンが外に出ないように）
+        <div style={{ ...F({ maxHeight: '34vh', overflowY: 'auto' as const }, {}), display: 'flex', flexDirection: 'column', gap: F(9, 16) }}>
+        {others.map((k, n) => {
+          const mate = k.slot === duelL.slot, pool = mate ? duelL.mates : duelL.foes;
+          // 同じマス・チーム・名前で相手を引く（同じ名前が同じマスに 2 人いれば順に）。一覧の見える範囲は盤面と同じ（Proxy nyVisionOf）
+          const nth = others.slice(0, n).filter((o) => o.slot === k.slot && o.name === k.name).length;
+          const f = pool.filter((x) => x.cell === k.cell && x.slot === k.slot && x.name === k.name)[nth];
+          if (!f) return null;
+          const tn = names.current.get(k.slot) ?? '';
+          const left = mate ? duelL.sparLeft : duelL.duelLeft;
+          const no = !duelL.open ? 'いまは挑戦できません' : duelL.current ? '終わっていない対戦があります' : !mate && f.hit ? (duelL.day >= 12 ? '挑戦済み' : '挑戦済み · あす 5:00 から挑戦できる') : !mate && f.home ? '本陣にいる子には挑戦できません' : left <= 0 || !f.can ? '今日の回数は使い切りました' : null;
+          // 取れるマスはボード I01・I03 と同じ決まりの言い方（霧の中の隣も候補になるので、ここでは言い分けない）
+          const info2 = no ?? (mate ? `表面確率 あなた ${duelL.p.spar}% 対 ${f.p}%` : `表面確率 あなた ${duelL.p.duel}% 対 ${f.p}%${f.top ? '（トップ −10%）' : ''} · 勝てばこのマス＋隣の${tn}のマス 1 つ`);
+          return (
+            <div key={`${k.slot}-${k.name}-${n}`} style={{ display: 'flex', flexDirection: 'column', gap: F(8, 12), paddingTop: F(7, 16), borderTop: '1px solid #15254D' }}>
+              <div style={{ minHeight: 36, display: 'flex', flexDirection: 'column', gap: F(5, 8) }}>
+                <span style={{ fontSize: F(14, 17), lineHeight: 1.3 }}>{f.name} · {tn}{!mate && f.top ? ' · いま 1 位' : ''}</span>
+                <span style={{ fontSize: F(11, 13), lineHeight: F(1.4, 1.6), color: F('#8A9AC8', '#A9B6DC') }}>{info2}</span>
+              </div>
+              {!no && (
+                <button type="button" onClick={() => onFoe?.(mate ? 'spar' : 'duel', f, duelL)}
+                  style={mate
+                    ? { height: F(48, 60), boxSizing: 'border-box', border: '1.5px solid #00E5FF', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }
+                    : { height: F(48, 60), border: 0, margin: 0, padding: 0, background: '#FFD86B', color: '#2A1A00', boxShadow: '0 0 12px rgba(255,216,107,.5)', font: 'inherit', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+                  <span style={{ fontSize: F(15, 18), lineHeight: 1 }}>{mate ? '模擬戦をする' : '一騎打ちを申し込む'}</span>
+                  <span style={{ fontSize: F(11, 12), lineHeight: 1, color: mate ? '#8A9AC8' : '#6A4A10' }}>{mate ? `模擬戦 残り ${left}` : '今日の 1 回を使う'}</span>
+                </button>
+              )}
+            </div>
+          );
+        })}
+        </div>
+        )}
+        {/* I01: 緑の点線のマス = 自分のコマを動かせる（動かしたら盤面を取り直す・動かせなくても取り直す）*/}
+        {sh.mv && !item && (v?.me?.moves ?? 0) > 0 && (
+          <button type="button" className="ny-cta2" disabled={mvBusy} onClick={() => { setMvBusy(true); nyKomaMove(sh.i).catch(() => {}).finally(() => { setMvBusy(false); w?.select(null); setN((x) => x + 1); }); }} style={{ borderColor: '#3DF29A', fontSize: F(15, 18) }}>
+            コマを動かす（あと {v?.me?.moves}）
+          </button>
+        )}
+        {going ? (
+          <button type="button" className="ny-cta" disabled={!ok('attack')} onClick={() => act('attack', sh.i)}>続きから</button>
+        ) : sh.act && !spent ? (
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${sh.sup ? 2 : 1},minmax(0,1fr))`, gap: 8 }}>
+            <button type="button" className="ny-cta" disabled={!ok(sh.act)} onClick={() => act(sh.act as NyBoardAct, sh.i)} style={ok(sh.act) ? undefined : { background: '#050B1C', color: '#5A6A96', boxShadow: 'none' }}>{sh.btn}</button>
+            {sh.sup && <button type="button" className="ny-cta2" disabled={!ok('support')} onClick={() => act('support', sh.i)} style={{ borderColor: ok('support') ? '#00E5FF' : '#2A3A66', color: ok('support') ? '#E8EEFF' : '#5A6A96', fontSize: F(15, 18) }}>支援</button>}
+          </div>
+        ) : (
+          (spent || sh.why) && <div className="ny-wait" style={{ height: F(44, 56), borderStyle: 'dashed', color: F('#8A9AC8', '#A9B6DC'), fontSize: F(12, 14) }}>{spent ? 'このマスは挑戦済み' : sh.why}</div>
+        )}
+      </div>
+    )}
+    </>
+  );
+  const mainFoot = (
+    <>
+    {v?.slot != null && (pips || v.boss != null || v.items != null) && (
+      <div style={{ display: 'flex', alignItems: 'center', ...F<CSSProperties, CSSProperties>({ gap: 9, paddingTop: 10, borderTop: '1px solid #15254D' }, { gap: 10, flexWrap: 'wrap' }) }}>
+        {pips && (
+          <>
+            <span style={{ fontSize: F(11, 13), color: F('#8A9AC8', '#A9B6DC') }}>{F('今日', '今日の挑戦')}</span>
+            <span role="img" aria-label={`今日の挑戦 6 回のうち残り ${v.left} 回`} style={{ display: 'flex', gap: F(3, pips.length > 8 ? 2 : 4) }}>
+              {pips.map((on, i) => <span key={i} style={{ display: 'block', width: F(8, pips.length > 8 ? 8 : 12), height: F(14, 20), boxSizing: 'border-box', background: on ? '#00E5FF' : 'transparent', border: `1px solid ${on ? '#00E5FF' : '#2A3A66'}`, boxShadow: on ? '0 0 8px rgba(0,229,255,.6)' : 'none' }} />)}
+            </span>
+            <span style={{ fontSize: F(12, 15) }}>残り {v.left}</span>
+          </>
+        )}
+        {v.boss != null && (
+          <>
+            {!dock && <span aria-hidden="true" style={{ width: 1, height: 16, background: '#1A2D60' }} />}
+            <span style={{ marginLeft: F(0, 'auto'), fontSize: F(12, 15), display: 'flex', alignItems: 'center', gap: F(5, 7) }}><svg viewBox="0 0 7 7" width={F(12, 14)} height={F(12, 14)} aria-hidden="true"><path shapeRendering="crispEdges" fill="#B8F6FF" d={BOSS_EYE} /></svg>ボス {v.boss}</span>
+          </>
+        )}
+        {dock && <span aria-hidden="true" style={{ flexBasis: '100%', height: 6 }} />}
+        {/* 航海記（束 H・Claude の仮: 入口はここ）。板 M01 のこの段はアイテムだけだが、航海記の入口はほかに無いので残す */}
+        <button type="button" disabled={!ok('story')} onClick={() => act('story')} style={{ ...F<CSSProperties, CSSProperties>({ marginLeft: 'auto', height: 44 }, { flex: '1 1 0', height: 52 }), boxSizing: 'border-box', padding: '0 12px', border: `1.5px solid rgba(255,80,104,${F('.55', '.7')})`, background: 'transparent', color: '#E8EEFF', fontSize: F(12, 15) }}>航海記</button>
+        {v.items != null && (
+          <button type="button" disabled={!ok('items')} onClick={() => act('items')} style={{ ...F<CSSProperties, CSSProperties>({ height: 44 }, { flex: '1 1 0', height: 52, justifyContent: 'center' }), boxSizing: 'border-box', padding: '0 12px', border: '1.5px solid rgba(0,229,255,.45)', background: 'transparent', color: '#E8EEFF', display: 'flex', alignItems: 'center', gap: F(8, 10) }}>
+            <span style={{ fontSize: F(12, 15) }}>アイテム</span><span className="px" style={{ fontSize: F(8, 11), color: '#00E5FF' }}>{v.items}</span>
+          </button>
+        )}
+      </div>
+    )}
+    </>
+  );
+
   return (
-    <div className="ny-page" style={{ background: '#050B1E', overflow: 'hidden' }}>
-      <div ref={stageRef} role="region" aria-label="立体の盤面（ドラッグで動かす・2 本指で回す・マスをタップ）" style={{ position: 'absolute', inset: 0, touchAction: 'none' }} />
-      {(!v || (v.ready && !booted && !err)) && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#8A9AC8', pointerEvents: 'none' }}>海を描いています…</div>}
-      {v && !v.ready && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#8A9AC8', pointerEvents: 'none' }}>12/25 0:00 に開戦</div>}
-      {err && <div style={{ position: 'absolute', left: 24, right: 24, top: '40%', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}><span style={{ fontSize: 13, color: '#B8C4E8' }}>{err}</span><button type="button" className="ny-cta2" style={{ width: 200 }} onClick={() => setN((x) => x + 1)}>もう一度</button></div>}
-      <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 120, background: 'linear-gradient(180deg,rgba(2,5,14,.85),rgba(2,5,14,0))', pointerEvents: 'none' }} />
+    <div className={`ny-page${wide ? (capOn ? ' is-wide is-cap' : ' is-wide') : ''}${held ? ' nyw-held' : ''}`} {...(held ? { inert: '' } : {})} style={{ background: '#050B1E', overflow: 'hidden' }}>
+      <div ref={stageRef} role="region" aria-label="立体の盤面（ドラッグで動かす・2 本指で回す・マスをタップ）" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, touchAction: 'none' }} />
+      {(!v || (v.ready && !booted && !err)) && <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#8A9AC8', pointerEvents: 'none' }}>海を描いています…</div>}
+      {v && !v.ready && <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#8A9AC8', pointerEvents: 'none' }}>12/25 0:00 に開戦</div>}
+      {err && <div style={{ position: 'absolute', left: 24, right: 24 + R, top: '40%', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}><span style={{ fontSize: 13, color: '#B8C4E8' }}>{err}</span><button type="button" className="ny-cta2" style={{ width: 200 }} onClick={() => setN((x) => x + 1)}>もう一度</button></div>}
+      <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: R, top: 0, height: 120, background: 'linear-gradient(180deg,rgba(2,5,14,.85),rgba(2,5,14,0))', pointerEvents: 'none' }} />
 
       <div className="ny-head">
         <button type="button" className="ny-x" aria-label={item ? 'アイテムへ戻る' : 'ツリーへ戻る'} onClick={capOn ? onCaptured : item ? () => onItemExit?.(iDone ? 'board' : 'back') : onClose}><I16 d={['M10 3L5 8l5 5']} w={1.6} /></button>
@@ -194,14 +385,14 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
             <span aria-hidden="true" style={{ display: 'flex' }}><span style={{ display: 'block', width: 6, height: 6, background: '#FF5068' }} /><span style={{ display: 'block', width: 6, height: 6, background: '#E8EEFF' }} /></span>紅白お年玉チャレンジ
           </span>
         </h1>
-        <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 7 }}>
+        {!dock && <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 7 }}>
           <span className="px" style={{ fontSize: 8, lineHeight: 1, letterSpacing: '.08em', color: '#8A9AC8' }}>DAY <span style={{ color: '#E8EEFF' }}>{String(Math.min(day, 12)).padStart(2, '0')}</span>/12</span>
-          <span style={{ fontSize: 11, lineHeight: 1, color: '#8A9AC8' }}>{clock}</span>
-        </div>
+          <span style={{ fontSize: 11, lineHeight: 1, color: '#8A9AC8' }}>{clockK} {clockV}</span>
+        </div>}
       </div>
 
-      <div style={{ position: 'absolute', right: 12, top: 66, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 1, background: 'rgba(0,229,255,.22)', ...BOX }}>
+      <div className="nyb-tools" style={{ position: 'absolute', right: 12, top: 66, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+      <div style={{ display: 'flex', flexDirection: dock ? 'row' : 'column', gap: 1, background: 'rgba(0,229,255,.22)', ...BOX }}>
         <button type="button" aria-pressed={rot} aria-label={rot ? 'ドラッグで回す（いま）' : 'ドラッグで動かす（いま）'} onClick={() => w && setRot(w.dg() === 'rotate')} style={{ ...BTN, background: rot ? '#00E5FF' : '#0A1328' }}><I16 d={[rot ? DG_ROT : DG_PAN]} ink={rot ? '#031B24' : '#E8EEFF'} /></button>
         <button type="button" aria-label="左に回す" onClick={() => w?.rl()} style={BTN}><I16 d={['M4.4 5.2A5.4 5.4 0 1 1 2.8 9.6', 'M2.4 2.4v3.6H6']} /></button>
         <button type="button" aria-label="右に回す" onClick={() => w?.rr()} style={BTN}><I16 d={['M11.6 5.2A5.4 5.4 0 1 0 13.2 9.6', 'M13.6 2.4v3.6H10']} /></button>
@@ -213,180 +404,23 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
       </div>
 
       {capOn && (
-        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
-          {!capReady && <span style={{ fontSize: 11, color: '#8A9AC8' }}>タップで飛ばす</span>}
-          {capReady && <button type="button" className="ny-cta" onClick={onCaptured}>結果へ ▶</button>}
+        <div style={{ position: 'absolute', ...(wide ? { right: 20, width: 400, boxSizing: 'border-box', bottom: 'calc(20px + env(safe-area-inset-bottom, 0px))', ...(capReady ? { ...BOX, background: 'rgba(10,19,40,.94)', padding: 18 } : {}) } : { left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }), display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+          {!capReady && <span style={{ fontSize: wide ? 13 : 11, color: '#8A9AC8' }}>タップで飛ばす</span>}
+          {capReady && <button type="button" className="ny-cta" style={wide ? { height: 60, fontSize: 18 } : undefined} onClick={onCaptured}>結果へ ▶</button>}
         </div>
       )}
-      {item && it && !capOn && (
-        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', background: 'rgba(10,19,40,.94)', ...BOX, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <img src={nyItemImg(item.id)} alt="" width={36} height={36} style={{ display: 'block', flex: 'none', imageRendering: 'pixelated' }} />
-            <h2 style={{ margin: 0, fontSize: 15, lineHeight: 1.25, fontWeight: 400 }}>{it.name}</h2>
-            <span className="px" style={{ fontSize: 8, color: '#FFD86B' }}>×{Math.max(0, item.n - (iDone ? 1 : 0))}</span>
+      {!dock && item && it && !capOn && <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', background: 'rgba(10,19,40,.94)', ...BOX, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>{itemBody}{itemBtns}</div>}
+      {!dock && !capOn && !item && <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', background: 'rgba(10,19,40,.94)', ...BOX, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>{mainBody}{mainFoot}</div>}
+      {dock && (
+        <div className="nyw-dock">
+          <div style={{ flex: 'none', height: 76, boxSizing: 'border-box', padding: '0 24px', borderBottom: '1px solid #15254D', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="px" style={{ fontSize: 12, lineHeight: 1, letterSpacing: '.08em', color: '#A9B6DC' }}>DAY <span style={{ color: '#E8EEFF' }}>{String(Math.min(day, 12)).padStart(2, '0')}</span>/12</span>
+            <span style={{ fontSize: 14, lineHeight: 1, color: '#A9B6DC' }}>{clockK} <span className="rj" style={{ fontSize: 20, fontWeight: 700, color: '#E8EEFF' }}>{clockV}</span></span>
           </div>
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: '#C8D2F0' }}>{it.text}</p>
-          {sh && !iDone && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 9, borderTop: '1px solid #15254D' }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><span style={{ width: 64, flex: 'none', fontSize: 11, color: '#8A9AC8' }}>選んだマス</span><span style={{ fontSize: 13, lineHeight: 1.45 }}>{pickV}</span></div>
-              {prevV && <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><span style={{ width: 64, flex: 'none', fontSize: 11, color: '#8A9AC8' }}>使うと</span><span style={{ fontSize: 13, lineHeight: 1.45, color: '#FFD86B' }}>{prevV}</span></div>}
-            </div>
-          )}
-          {!sh && !iDone && <div style={{ height: 30, display: 'flex', alignItems: 'center', gap: 8, paddingTop: 9, borderTop: '1px solid #15254D', fontSize: 12, color: '#00E5FF' }}>光る点線のマスをタップして選んでください</div>}
-          {(iDone || err2) && <div role="status" style={{ padding: '10px 12px', background: 'rgba(255,216,107,.12)', border: '1px solid rgba(255,216,107,.4)', fontSize: 13, lineHeight: 1.5, color: '#FFD86B' }}>{iDone ?? err2}</div>}
-          <div style={{ display: 'grid', gridTemplateColumns: iDone || (item.id === 'resortie' && !sh) ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1fr)', gap: 8 }}>
-            {!iDone && (item.id !== 'resortie' || sh) && (() => {
-              const on = !!sh && !iBusy;
-              return <button type="button" disabled={!on} onClick={() => void useItem()} style={{ height: 48, border: 0, margin: 0, padding: 0, background: on ? '#00E5FF' : '#16305E', color: on ? '#031B24' : '#8A9AC8', boxShadow: on ? '0 0 12px rgba(0,229,255,.5)' : 'none', font: 'inherit', fontSize: 15, cursor: on ? 'pointer' : 'default' }}>{item.id === 'resortie' ? 'このマスに挑戦する' : '使う'}</button>;
-            })()}
-            {!iDone && <button type="button" onClick={() => (sh ? w?.select(null) : onItemExit?.('back'))} style={{ height: 48, boxSizing: 'border-box', border: '1.5px solid rgba(0,229,255,.5)', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', fontSize: 15, cursor: 'pointer' }}>{sh ? '選び直す' : 'やめる'}</button>}
-            {iDone && <button type="button" onClick={() => onItemExit?.('board')} style={{ height: 48, boxSizing: 'border-box', border: '1.5px solid #00E5FF', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', fontSize: 15, cursor: 'pointer' }}>盤面へ</button>}
-          </div>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>{item ? itemBody : mainBody}</div>
+          {(item || v?.slot != null) && <div style={{ flex: 'none', padding: '18px 24px calc(24px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #15254D' }}>{item ? itemBtns : mainFoot}</div>}
         </div>
       )}
-      <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', background: 'rgba(10,19,40,.94)', ...BOX, padding: 12, display: capOn || item ? 'none' : 'flex', flexDirection: 'column', gap: 10 }}>
-        {!sh ? (
-          <>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              <span style={{ fontSize: 14, lineHeight: 1.3 }}>どこに挑戦する？</span>
-              <span style={{ fontSize: 11, lineHeight: 1.4, color: '#8A9AC8' }}>光る点線のマスに挑戦できる · 1 マスに 1 人 1 回 · 角の灯 = 守備スコア</span>
-            </div>
-            {/* 途中の挑戦（そのマスが霧の中になっていても入れる）*/}
-            {!!v?.going?.length && ok('attack') && (
-              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(3, v.going.length)},minmax(0,1fr))`, gap: 6 }}>
-                {v.going.slice(0, 3).map((c, k) => (
-                  <button key={c} type="button" className="ny-cta" style={{ fontSize: 13 }} onClick={() => act('attack', c)}>{v.going!.length > 1 ? `途中の挑戦 ${k + 1}` : '途中の挑戦を続ける'}</button>
-                ))}
-                {v.going.length > 3 && <span style={{ gridColumn: '1 / -1', fontSize: 11, color: '#8A9AC8' }}>ほか {v.going.length - 3} つ（どれかを終えると出る）</span>}
-              </div>
-            )}
-            {rec && (
-              <button type="button" className="ny-wait" style={{ height: 'auto', minHeight: 44, padding: '6px 10px', color: '#E8EEFF', fontSize: 12, lineHeight: 1.5, background: 'transparent', cursor: 'pointer' }} onClick={() => setRec(null)}>
-                前回の挑戦の結果（{rec.score} 点 · 正解 {rec.correct}/{rec.total} · {REC_JA[rec.effect] ?? '反映済み'}）✕
-              </button>
-            )}
-            {v?.slot != null && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 1, background: 'rgba(0,229,255,.22)', border: '1.5px solid rgba(0,229,255,.5)' }}>
-                {([['一騎打ち', 'duel', v.me?.duelLeft != null ? `残り ${v.me.duelLeft}` : null, '#FFD86B'], ['模擬戦', 'spar', v.me?.sparLeft != null ? `残り ${v.me.sparLeft}` : null, '#00E5FF'], ['わたしのコマ', 'me', v.me ? `${v.me.moves}/${v.me.got ?? v.me.moves}` : null, '#E8EEFF'], ['パーツ', 'parts', null, '#FFD86B']] as const).map(([t, k, sub, col]) => {
-                  const on = k === 'me' ? !!v.me : ok(k);
-                  return (
-                    <button key={k} type="button" disabled={!on} onClick={() => (k === 'me' ? w?.me() : act(k))} style={{ height: 44, border: 0, margin: 0, padding: 0, background: '#0A1328', color: on ? '#E8EEFF' : '#5A6A96', cursor: on ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                      <span style={{ fontSize: 12, lineHeight: 1 }}>{t}</span>
-                      {sub && <span style={{ fontSize: 10, lineHeight: 1, color: col }}>{sub}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 30 }}>
-              <svg viewBox="0 0 7 7" width="12" height="12" aria-hidden="true" style={{ flex: 'none' }}><path shapeRendering="crispEdges" d={sh.g} fill={sh.c} /></svg>
-              <h2 style={{ margin: 0, fontSize: 15, lineHeight: 1.25, fontWeight: 400, minWidth: 0 }}>{sh.title}</h2>
-              <span style={{ marginLeft: 'auto', flex: 'none', display: 'flex', alignItems: 'baseline', gap: 5 }}>
-                <span style={{ fontSize: 11, color: '#8A9AC8' }}>{sh.numK}</span>
-                <span className="rj" style={{ fontSize: 24, fontWeight: 700, lineHeight: 0.9, color: sh.numC }}>{sh.num}</span>
-                <span style={{ fontSize: 11, color: '#8A9AC8' }}>{sh.numSub}</span>
-              </span>
-              <button type="button" aria-label="閉じる" onClick={() => w?.select(null)} style={{ width: 30, height: 30, flex: 'none', border: 0, margin: '0 -4px 0 0', padding: 0, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="#8A9AC8" strokeWidth="1.6" /></svg>
-              </button>
-            </div>
-            {sh.tags.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                {sh.tags.map((t) => (
-                  <span key={t.t} style={{ height: 22, boxSizing: 'border-box', padding: '0 7px', border: `1px solid ${t.bd}`, background: t.bg, display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: t.c }}>
-                    <svg viewBox="0 0 7 7" width="9" height="9" aria-hidden="true"><path shapeRendering="crispEdges" d={t.i} fill={t.c} /></svg>{t.t}
-                  </span>
-                ))}
-              </div>
-            )}
-            {sh.cond && (
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, paddingTop: 7, borderTop: '1px solid #15254D' }}>
-                <span style={{ flex: 'none', fontSize: 11, color: '#8A9AC8' }}>{sh.condK}</span>
-                <span style={{ fontSize: 12, lineHeight: 1.45, color: sh.condC }}>{sh.cond}</span>
-              </div>
-            )}
-            {duelL && others.length > 0 && (
-            // 本陣などに何人もいるときは、この中だけ動かす（閉じる・マスのボタンが外に出ないように）
-            <div style={{ maxHeight: '34vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 9 }}>
-            {others.map((k, n) => {
-              const mate = k.slot === duelL.slot, pool = mate ? duelL.mates : duelL.foes;
-              // 同じマス・チーム・名前で相手を引く（同じ名前が同じマスに 2 人いれば順に）。一覧の見える範囲は盤面と同じ（Proxy nyVisionOf）
-              const nth = others.slice(0, n).filter((o) => o.slot === k.slot && o.name === k.name).length;
-              const f = pool.filter((x) => x.cell === k.cell && x.slot === k.slot && x.name === k.name)[nth];
-              if (!f) return null;
-              const tn = names.current.get(k.slot) ?? '';
-              const left = mate ? duelL.sparLeft : duelL.duelLeft;
-              const no = !duelL.open ? 'いまは挑戦できません' : duelL.current ? '終わっていない対戦があります' : !mate && f.hit ? (duelL.day >= 12 ? '挑戦済み' : '挑戦済み · あす 5:00 から挑戦できる') : !mate && f.home ? '本陣にいる子には挑戦できません' : left <= 0 || !f.can ? '今日の回数は使い切りました' : null;
-              // 取れるマスはボード I01・I03 と同じ決まりの言い方（霧の中の隣も候補になるので、ここでは言い分けない）
-              const info2 = no ?? (mate ? `表面確率 あなた ${duelL.p.spar}% 対 ${f.p}%` : `表面確率 あなた ${duelL.p.duel}% 対 ${f.p}%${f.top ? '（トップ −10%）' : ''} · 勝てばこのマス＋隣の${tn}のマス 1 つ`);
-              return (
-                <div key={`${k.slot}-${k.name}-${n}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 7, borderTop: '1px solid #15254D' }}>
-                  <div style={{ minHeight: 36, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                    <span style={{ fontSize: 14, lineHeight: 1.3 }}>{f.name} · {tn}{!mate && f.top ? ' · いま 1 位' : ''}</span>
-                    <span style={{ fontSize: 11, lineHeight: 1.4, color: '#8A9AC8' }}>{info2}</span>
-                  </div>
-                  {!no && (
-                    <button type="button" onClick={() => onFoe?.(mate ? 'spar' : 'duel', f, duelL)}
-                      style={mate
-                        ? { height: 48, boxSizing: 'border-box', border: '1.5px solid #00E5FF', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }
-                        : { height: 48, border: 0, margin: 0, padding: 0, background: '#FFD86B', color: '#2A1A00', boxShadow: '0 0 12px rgba(255,216,107,.5)', font: 'inherit', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
-                      <span style={{ fontSize: 15, lineHeight: 1 }}>{mate ? '模擬戦をする' : '一騎打ちを申し込む'}</span>
-                      <span style={{ fontSize: 11, lineHeight: 1, color: mate ? '#8A9AC8' : '#6A4A10' }}>{mate ? `模擬戦 残り ${left}` : '今日の 1 回を使う'}</span>
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            </div>
-            )}
-            {/* I01: 緑の点線のマス = 自分のコマを動かせる（動かしたら盤面を取り直す・動かせなくても取り直す）*/}
-            {sh.mv && !item && (v?.me?.moves ?? 0) > 0 && (
-              <button type="button" className="ny-cta2" disabled={mvBusy} onClick={() => { setMvBusy(true); nyKomaMove(sh.i).catch(() => {}).finally(() => { setMvBusy(false); w?.select(null); setN((x) => x + 1); }); }} style={{ borderColor: '#3DF29A', fontSize: 15 }}>
-                コマを動かす（あと {v?.me?.moves}）
-              </button>
-            )}
-            {going ? (
-              <button type="button" className="ny-cta" disabled={!ok('attack')} onClick={() => act('attack', sh.i)}>続きから</button>
-            ) : sh.act && !spent ? (
-              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${sh.sup ? 2 : 1},minmax(0,1fr))`, gap: 8 }}>
-                <button type="button" className="ny-cta" disabled={!ok(sh.act)} onClick={() => act(sh.act as NyBoardAct, sh.i)} style={ok(sh.act) ? undefined : { background: '#050B1C', color: '#5A6A96', boxShadow: 'none' }}>{sh.btn}</button>
-                {sh.sup && <button type="button" className="ny-cta2" disabled={!ok('support')} onClick={() => act('support', sh.i)} style={{ borderColor: ok('support') ? '#00E5FF' : '#2A3A66', color: ok('support') ? '#E8EEFF' : '#5A6A96', fontSize: 15 }}>支援</button>}
-              </div>
-            ) : (
-              (spent || sh.why) && <div className="ny-wait" style={{ height: 44, borderStyle: 'dashed', color: '#8A9AC8', fontSize: 12 }}>{spent ? 'このマスは挑戦済み' : sh.why}</div>
-            )}
-          </div>
-        )}
-        {v?.slot != null && (pips || v.boss != null || v.items != null) && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, paddingTop: 10, borderTop: '1px solid #15254D' }}>
-            {pips && (
-              <>
-                <span style={{ fontSize: 11, color: '#8A9AC8' }}>今日</span>
-                <span role="img" aria-label={`今日の挑戦 6 回のうち残り ${v.left} 回`} style={{ display: 'flex', gap: 3 }}>
-                  {pips.map((on, i) => <span key={i} style={{ display: 'block', width: 8, height: 14, boxSizing: 'border-box', background: on ? '#00E5FF' : 'transparent', border: `1px solid ${on ? '#00E5FF' : '#2A3A66'}`, boxShadow: on ? '0 0 8px rgba(0,229,255,.6)' : 'none' }} />)}
-                </span>
-                <span style={{ fontSize: 12 }}>残り {v.left}</span>
-              </>
-            )}
-            {v.boss != null && (
-              <>
-                <span aria-hidden="true" style={{ width: 1, height: 16, background: '#1A2D60' }} />
-                <span style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 5 }}><svg viewBox="0 0 7 7" width="12" height="12" aria-hidden="true"><path shapeRendering="crispEdges" fill="#B8F6FF" d={BOSS_EYE} /></svg>ボス {v.boss}</span>
-              </>
-            )}
-            {/* 航海記（束 H・Claude の仮: 入口はここ）。板 M01 のこの段はアイテムだけだが、航海記の入口はほかに無いので残す */}
-            <button type="button" disabled={!ok('story')} onClick={() => act('story')} style={{ marginLeft: 'auto', height: 44, boxSizing: 'border-box', padding: '0 12px', border: '1.5px solid rgba(255,80,104,.55)', background: 'transparent', color: '#E8EEFF', fontSize: 12 }}>航海記</button>
-            {v.items != null && (
-              <button type="button" disabled={!ok('items')} onClick={() => act('items')} style={{ height: 44, boxSizing: 'border-box', padding: '0 12px', border: '1.5px solid rgba(0,229,255,.45)', background: 'transparent', color: '#E8EEFF', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 12 }}>アイテム</span><span className="px" style={{ fontSize: 8, color: '#00E5FF' }}>{v.items}</span>
-              </button>
-            )}
-          </div>
-        )}
-      </div>
     </div>
   );
 }
