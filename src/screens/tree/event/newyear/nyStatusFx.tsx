@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import { NY_BONUS, NY_PART } from './nyPartText';
-import { NY_DUEL_TOKKO } from './nyDuelText';
+import { NY_DUEL_PASSIVE, NY_DUEL_TOKKO } from './nyDuelText';
 
 export interface NyStTag { id: number; up: boolean; name: string; add: string; c: string; x: number; y: number; to: [number, number] | null; /** その場の知らせ（試作の note）: 小さめ・チップへ飛ばず 1 秒で消える */ note?: boolean; out?: boolean }
 
@@ -31,7 +31,7 @@ export function nyStatusTag(o: {
     o.later(250, () => { o.set(o.get().filter((t) => t.id !== tag.id)); o.land(); });
   });
 }
-/** その場の知らせ（試作 14c の note()）: ボスの上 / 自分の上に出て 1 秒で消える。例 ▼ スキップ・▼ 強い攻撃。basd = 自分の側に ▼ */
+/** その場の知らせ（試作 14c の note()）: ボスの上 / 自分の上に出て 1 秒で消える。例 ▼ スキップ・▼ 強力なスキル。basd = 自分の側に ▼ */
 export function nyNote(o: { get: () => NyStTag[]; set: (l: NyStTag[]) => void; later: (ms: number, f: () => void) => void; id: number; side: 'boss' | 'bas' | 'basd'; text: string; c: string }) {
   let y = o.side === 'boss' ? 214 : 440;
   for (let i = 0; i < 3 && o.get().some((t) => t.note && !t.out && t.y === y); i++) y += 42;   // 続けて出た知らせは下へずらす
@@ -96,11 +96,11 @@ export function nyPassives(skills: string[], duel = false): { name: string; desc
     const t = NY_PART[k];
     if (!t) continue;
     if (t.series) n[t.series] = (n[t.series] ?? 0) + 1;
-    if (!t.sk) out.push({ name: `${k}（${t.part}）`, desc: t.desc, sub: duel ? NY_DUEL_TOKKO[k] : undefined });
+    if (!t.sk) out.push({ name: `${k}（${t.part}）`, desc: (duel && NY_DUEL_PASSIVE[k]) || t.desc, sub: duel ? NY_DUEL_TOKKO[k] : undefined });
   }
   for (const b of NY_BONUS) {
     const c = n[b.series] ?? 0, m = /^(.+)（.+ 3 つ以上）$/.exec(b.name);
-    if ((c >= 3 && b.name.endsWith('（3 つ）')) || (c >= 5 && b.name.endsWith('（5 つ）')) || (m && c >= 3 && skills.includes(m[1]))) out.push({ name: `${b.series} ${b.name}`, desc: b.desc });
+    if ((c >= 3 && b.name.endsWith('（3 つ）')) || (c >= 5 && b.name.endsWith('（5 つ）')) || (m && c >= 3 && skills.includes(m[1]))) out.push({ name: `${b.series} ${b.name}`, desc: (duel && NY_DUEL_PASSIVE[b.name]) || b.desc });
   }
   return out;
 }

@@ -377,7 +377,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   }, [end]);
   // 選ぶ時間: 新しいラウンドの画面が来たら 60 秒から（Claude の仮: 端末の時計のずれを避けて until ではなく受け取った時刻から数える）
   const choosing = !end && !busy;
-  useEffect(() => { setDue(dueOf(v)); setOver(false); }, [v.ver]);   // eslint-disable-line react-hooks/exhaustive-deps -- 送れなかったときは数え直さない
+  useEffect(() => { const d = dueOf(v); setDue(d); setTl(Math.max(0, Math.ceil((d - Date.now()) / 1000))); setOver(false); }, [v.ver]);   // eslint-disable-line react-hooks/exhaustive-deps -- 送れなかったときは数え直さない
   useEffect(() => {
     if (!choosing || over) return;
     const id = window.setInterval(() => {
@@ -738,8 +738,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   );
   const bfChips = (sd: 'en' | 'me') => {
     const b = sc.bf[sd === 'me' ? 'me' : 'foe'];
-    return [b.koh > 0 && one('koh-' + sd, '甲 ' + b.koh, '#C9D6EA', 3, String(b.koh)), b.kata.length > 0 && one('kata-' + sd, b.kata.map((x) => x + '型').join('・'), '#3DF29A', 2, b.kata.join('')),
-      ...trOf(sd).map((x) => one(`tr${x.t}-${sd}`, `${x.name} ${x.n}`, x.c, x.ib, x.ib != null ? String(x.n) : `${x.t} ${x.n}`)),
+    return [b.koh > 0 && one('koh-' + sd, '甲 ' + b.koh, '#C9D6EA', 3, String(b.koh)), b.kata.length > 0 && one('kata-' + sd, b.kata.map((x) => x + '型').join('・'), '#3DF29A', 2, b.kata.join('・')),
+      ...trOf(sd).map((x) => one(`tr${x.t}-${sd}`, `${x.name} ${x.n}`, x.c, x.ib, x.ib != null ? String(x.n) : `${x.name} ${x.n}`)),
       ...EX.map((c) => { const val = chipVal(exVal(sc.st, c, sd)); return val != null && one(`x-${c.k}-${sd}`, c.name + (val ? ' ' + val : ''), c.c, c.icon, c.icon ? val || c.name : c.name + (val ? ' ' + val : '')); })];
   };
   const mySlotEl = (no: number) => {

@@ -512,7 +512,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const need = v.need;
   const choosing = !done && !busy && !!need && (need.k === 'plan' || need.k === 'pick');
   // 選ぶ 60 秒は記録を動かし終えてから数える。ただし Proxy の手の期限 until の 15 秒前には切る（演出が長いとき・開き直したとき・12-21）
-  useEffect(() => { setDue(dueOf(v)); setOver(false); }, [v.ver]);   // eslint-disable-line react-hooks/exhaustive-deps -- 送れなかったときは数え直さない
+  useEffect(() => { const d = dueOf(v); setDue(d); setTl(Math.max(0, Math.ceil((d - Date.now()) / 1000))); setOver(false); }, [v.ver]);   // eslint-disable-line react-hooks/exhaustive-deps -- 送れなかったときは数え直さない
   useEffect(() => {
     if (!choosing) return;
     const id = window.setInterval(() => {
@@ -710,7 +710,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
       const note = (text: string, c: string) => { if (!rm.current) nyNote({ get: () => S.current.tags, set: (l) => { S.current.tags = l; paint(); }, later, id: ++pid.current, side: 'boss', text, c }); };
       // 古い Proxy（知らせの記録なし）だけ状態から推す。厄払いで攻撃が来なかったときは スキップ ではない
       if (!L.ev.length && sc.st.skip === true && sc.st.yaku !== true) { note('スキップ', '#7DF9FF'); nyBattleSfx('skip'); await wait(900); }
-      else if (hasDef && L.strong) note('強い攻撃', '#FF5068');
+      else if (hasDef && L.strong) note('強力なスキル', '#FF5068');
       anim('telAnim', 'nyb-blink .52s steps(4,end)');
       await wait(560);
       for (const e of L.ev) {
@@ -851,7 +851,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
     // ボス・自分を押すとパッシブスキル（ボスは攻撃のほかのスキルと得意・苦手）
     if (tip === 'pv-boss') return { top: 356, ink: '#FF5068', name: bo.name + ' のスキル', eff: '', list: (NY_BOSS_SKILL[bo.name] ?? []).filter((x) => !bo.atk.some((a) => a.name === x.name)) };
     if (tip === 'pv-me') { const l = nyPassives(wear?.all ?? wear?.parts ?? []); return { top: 250, ink: '#00E5FF', name: 'あなたのパッシブスキル', eff: l.length ? '' : 'パッシブスキルはありません', list: l }; }
-    if (tip === 'tel') return tel ? { top: 214, ink: '#FF5068', name: `${tel.name} ${tel.dmg}${strong ? '（強い）' : ''}`, eff: skillDesc(v.boss.k, tel.name) } : { top: 214, ink: '#FF5068', name: 'ボスの次の攻撃', eff: 'ふつうか強いかは見えない（オクテット・光周性などで見える）。' + (NY_BASIC['ボスの攻撃'] ?? '') };
+    if (tip === 'tel') return tel ? { top: 214, ink: '#FF5068', name: `${tel.name} ${tel.dmg}${strong ? '（強力なスキル）' : ''}`, eff: skillDesc(v.boss.k, tel.name) } : { top: 214, ink: '#FF5068', name: 'ボスの次の攻撃', eff: 'ふつうの攻撃か強力なスキルかは見えない（オクテット・光周性などで見える）。' + (NY_BASIC['ボスの攻撃'] ?? '') };
     if (tip.startsWith('st-tr')) { const x = nyTraits(sc.st).find((y) => 'st-tr' + y.t === tip); return x ? { top: 572, ink: x.c, ...nyTraitTip(x, NY_STATE) } : null; }
     const c = CHIP.find((x) => 'st-' + x.k === tip);
     if (!c) return null;
@@ -864,7 +864,7 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
   const otherGuard = need?.k === 'plan' && need.guard && picks.slice(0, nSlots).some((x, i) => i !== open - 1 && x === 'guard');
   const menuKeys = need?.k === 'plan' ? [...(need.atk ? need.moves.map((m) => m.mv).filter((m) => !(otherGuard && m === 'メガツナミ')) : []), ...(need.guard ? ['guard'] : [])] : [];
   const cur = picks[(open || 1) - 1] ?? 'tackle';
-  const endEn = v.why === 'kill' ? 'BOSS DOWN' : v.why === 'down' ? 'OUT' : v.why === 'retreat' ? 'RETREAT' : v.why === 'left' || over ? 'TIME OVER' : 'TIME UP';
+  const endEn = v.why === 'kill' ? 'BOSS DOWN' : v.why === 'down' ? 'OUT' : v.why === 'retreat' ? 'RETREAT' : v.why === 'left' || over ? 'TIME OVER' : v.why === 'tide' ? 'TIDE OUT' : 'TIME UP';
   const qNeed = !replaying && !done && need && (need.k === 'atk' || need.k === 'def') ? need : null;   // 送っている間も出したまま（送れなければ答えを残して送り直す）
   const pickNeed = !busy && !done && !over && need?.k === 'pick' ? need : null;
   // 先生の練習（mock）: 問題を出さずに送る（Proxy が 1 問 80% で正解にする）・送れなければ下の「送り直す」
@@ -1252,7 +1252,7 @@ export function NyBossResult({ view, team, onBoard }: { view: NyBossView; team?:
                   <span className={b.scene === 'flag' ? 'r-walk' : undefined} aria-hidden="true" style={{ position: 'absolute', right: -4, bottom: 6, width: 114, height: 84 }}>
                     <span className="r-bob" style={{ position: 'absolute', inset: 0 }}>
                       <span style={{ position: 'absolute', inset: 0, overflow: 'hidden', transform: 'scaleX(-1)' }}>
-                        <img className="pix" src={NY_ASSET + 'result/saca_sheet.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 1026, height: 84 }} />
+                        <NyBas skills={view.wear?.parts ?? []} five={false} s={1.5} alt="" />
                       </span>
                     </span>
                   </span>

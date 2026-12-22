@@ -626,7 +626,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     const myK = !PICK && (data.moves || 0) > 0 ? data.koma.find((k) => k.me) : null, kc = myK ? list[myK.cell] : null;
     MV = new Set(kc ? nbrs(kc, (n) => n.vis === 2 && own0(n)).map((n) => n.i) : []);
     OWN_D.fill(0);
-    for (const c of list) { const o = ((c.r + OFF) * N + (c.q + OFF)) * 4; OWN_D[o] = c.vis === 2 ? c.own + 1 : 0; OWN_D[o + 1] = c.ch; OWN_D[o + 2] = c.kind === 'rock' ? 1 : MV.has(c.i) ? 2 : 0; OWN_D[o + 3] = c.vis === 2 ? 255 : c.vis === 1 ? 128 : 0; }
+    for (const c of list) { const o = ((c.r + OFF) * N + (c.q + OFF)) * 4; OWN_D[o] = c.vis === 2 ? c.own + 1 : 0; OWN_D[o + 1] = c.ch && (PICK || !RESORT.has(c.i)) ? 1 : 0;   /* 挑戦済みは光らせない（アイテムで選ぶ間は PICK の条件どおり）*/ OWN_D[o + 2] = c.kind === 'rock' ? 1 : MV.has(c.i) ? 2 : 0; OWN_D[o + 3] = c.vis === 2 ? 255 : c.vis === 1 ? 128 : 0; }
     ownTex.needsUpdate = true;
     // 作り直す
     clearFx(); freeGroup(dyn); scene.remove(dyn); dyn = new T.Group(); scene.add(dyn);

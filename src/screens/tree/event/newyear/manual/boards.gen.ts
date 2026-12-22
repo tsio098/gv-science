@@ -796,7 +796,7 @@ class Component extends DCLogic {
     const setTip = (k) => this.setState({ tip: tipKey === k ? null : k });
     const TIPS = {
       doku: { top: '398px', ink: '#C77DFF', name: '毒 ' + bp, eff: 'ラウンドの終わりに 毒 1 つにつき 10 ダメージ（いま ' + bp * 10 + '）' },
-      tel: strong ? { top: '214px', ink: '#FF5068', name: '牙の檻 60（強い）', eff: '防げないと、次の行動を 1 回とばされる' } : { top: '214px', ink: '#FF5068', name: '誘いの灯 30', eff: '当たると、次のスキルの 1 枚目のコインの威力 −1' },
+      tel: strong ? { top: '214px', ink: '#FF5068', name: '牙の檻 60（強力なスキル）', eff: '防げないと、次の行動を 1 回とばされる' } : { top: '214px', ink: '#FF5068', name: '誘いの灯 30', eff: '当たると、次のスキルの 1 枚目のコインの威力 −1' },
       ko: { top: '572px', ink: '#C9D6EA', name: '甲 ' + armor, eff: '防御が裏でも、ボスの攻撃を 1 回防ぐ（防ぐと 1 つ減る）' }
     };
     const chipV = (k, n, name, cls, ic, pos) => ({ n: String(n), cls, ic, pos, aria: name + ' ' + n + '（押すと効果）', open: tipKey === k ? 'true' : 'false', tap: () => setTip(k) });
@@ -819,7 +819,7 @@ class Component extends DCLogic {
       bIdle: this.rm ? 'none' : 'bossIdle .9s step-end infinite', bMove: s.bMove || 'none', bShake: s.bShake || 'none', bFlash: s.bFlash || 'none',
       wAnim: s.wAnim || 'none', telAnim: s.telAnim || 'none',
       snow: this.rm ? [] : SNOW,
-      endOpen: !!s.done, endRef: this.endRefFn || (this.endRefFn = (el) => { this.endA = el; }), endEn: s.done === 'down' ? 'BOSS DOWN' : s.done === 'out' ? 'OUT' : s.done === 'left' ? 'TIME OVER' : 'TIME UP', endInk: s.done === 'down' ? '#FFD86B' : '#A9B6DC',
+      endOpen: !!s.done, endRef: this.endRefFn || (this.endRefFn = (el) => { this.endA = el; }), endEn: s.done === 'down' ? 'BOSS DOWN' : s.done === 'out' ? 'OUT' : s.done === 'left' ? 'TIME OVER' : 'TIDE OUT', endInk: s.done === 'down' ? '#FFD86B' : '#A9B6DC',
       endHref: s.done === 'down' ? 'M09_boss_down.dc.html' : 'M06_boss_result.dc.html',
       telCls: strong ? 'tkKiba' : 'tkSasoi', tapTel: () => setTip('tel'), telOpen: tipKey === 'tel' ? 'true' : 'false', telBtnAria: 'ボスの次のスキル ' + (strong ? '牙の檻 60' : '誘いの灯 30') + '（押すと効果）',
       hasTip: !!tip, tip: tip || { top: '0px', ink: '#C77DFF', name: '', eff: '' }, closeTip: () => this.setState({ tip: null }),
