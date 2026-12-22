@@ -88,6 +88,7 @@ export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack:
   const [parts, setParts] = useState<NyPart[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const wide = useNyWide();
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
     let dead = false;
@@ -110,7 +111,20 @@ export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack:
   const left = info?.boss.left ?? 0, hpB = info?.boss.hp || 1;
   const why = info && !info.can && !info.id ? (WHY[info.why ?? ''] ?? 'いまは挑戦できません') + (info.why === 'busy' && info.until ? `（${hm(info.until)} ごろまで）` : '') : null;
   return (
-    <div className="nyp">
+    <div className={wide ? 'nyp is-split is-headl nyw-bump' : 'nyp'}>
+      {wide && <WideBg shade="linear-gradient(180deg,rgba(2,5,14,.85),rgba(2,5,14,0) 130px,rgba(2,5,14,0) calc(100% - 280px),rgba(2,5,14,.94)),rgba(4,8,22,.34)" />}
+      {wide && info && (
+        <div className="nyd-stage is-wide" style={{ ...nyWideStage(), pointerEvents: 'none' }}>
+          <div style={{ position: 'absolute', left: 187, top: 150, width: 420, height: 420 }}>
+            <div aria-hidden="true" style={{ position: 'absolute', inset: -60, background: 'radial-gradient(circle at 50% 56%,rgba(255,80,104,.34) 0,rgba(0,0,0,0) 62%)' }} />
+            <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}><div className="nyw-mochi" style={{ position: 'absolute', left: 0, top: 0, width: 1260, height: 420 }}><img className="nyd-pix" src={`${B}b${k}.png`} alt={bo.name} style={{ maxWidth: 'none', width: 1260, height: 420 }} /></div></div>
+          </div>
+          <div style={{ position: 'absolute', left: 40, right: 40, bottom: 40, display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-end' }}><h1 style={{ margin: 0, fontSize: 46, lineHeight: 1.1, fontWeight: 400, color: '#FFFFFF', textShadow: '3px 3px 0 #02101E' }}>{bo.name}</h1><span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'baseline', gap: 10, whiteSpace: 'nowrap' }}><span className="arc" style={{ fontSize: 30, color: '#FFFFFF' }}>{f3(left)}</span><span className="arc" style={{ fontSize: 14, color: '#C4DDEC' }}>/{f3(hpB)}</span></span></div>
+            <span role="img" aria-label={`チームのゲージ 残り ${left} / ${hpB}`} style={{ position: 'relative', height: 18, background: 'rgba(234,246,255,.14)', overflow: 'hidden' }}><span style={{ position: 'absolute', inset: 0, background: 'repeating-linear-gradient(90deg,#FF5068 0 10px,rgba(255,80,104,.55) 10px 13px)', transformOrigin: 'left', transform: `scaleX(${Math.max(0, left / hpB).toFixed(4)})` }} /></span>
+          </div>
+        </div>
+      )}
       <div className="nyp-in">
         <div className="nyp-head">
           <span style={{ flex: 1, minWidth: 0, height: 16, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
@@ -122,10 +136,11 @@ export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack:
           </button>
         </div>
         <div className="nyp-body" style={{ padding: '4px 16px 16px' }}>
+          <div className="nyp-r">
           {!info && !err && <div className="tr-center"><div className="tr-spinner" /></div>}
           {info && (
             <>
-              <div className="px box" style={{ background: '#A0142C' }}>
+              {!wide && <div className="px box" style={{ background: '#A0142C' }}>
                 <div className="px" style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div style={{ width: 132, height: 132, flex: 'none', overflow: 'hidden', position: 'relative', filter: 'drop-shadow(0 0 12px rgba(255,80,104,.45))' }}>
                     <div style={{ position: 'absolute', left: -14, top: -18, width: 160, height: 160, overflow: 'hidden', transform: 'scale(.825)', transformOrigin: '0 0' }}>
@@ -140,7 +155,7 @@ export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack:
                     <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}><span style={{ fontSize: 11, color: '#9FC3DA' }}>残り</span><span className="arc" style={{ fontSize: 14 }}>{left}</span><span className="arc" style={{ fontSize: 8, color: '#9FC3DA' }}>/{hpB}</span></span>
                   </div>
                 </div>
-              </div>
+              </div>}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {[['自分の HP', String(info.hpMax), ''], ['航跡', info.wake > 0 ? '+' + info.wake : 'なし', info.wake > 0 ? '最初の攻撃' : '']].map(([kk, vv, ss]) => (
                   <div key={kk} className="px2 box"><div className="px2" style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -165,6 +180,7 @@ export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack:
             </>
           )}
           {err && <span className="ny-msg">{err}</span>}
+          </div>
         </div>
         <div className="nyp-foot">
           <div className="pxtop" style={{ padding: '2px 2px 0', background: '#3D74B8' }}>
@@ -1105,6 +1121,7 @@ const BUFF_CHIP = ['挑戦数 +1', '解答時間 −2 秒', '毎朝アイテム'
 const PXF = "'Press Start 2P', monospace";
 function BossDown({ view, team, onNext }: { view: NyBossView; team: { slot: number; name: string }; onNext: () => void }) {
   const stage = useRef<HTMLDivElement>(null), flash = useRef<HTMLDivElement>(null);
+  const wide = useNyWide();
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(true);
   const bo = bossOf(view.boss.k), tCol = teamColor(team.slot), [tMid, tDark] = TEAM_MD[team.slot] ?? TEAM_MD[0];
@@ -1132,26 +1149,26 @@ function BossDown({ view, team, onNext }: { view: NyBossView; team: { slot: numb
       <div ref={flash} aria-hidden="true" style={{ position: 'absolute', inset: 0, background: '#FFFFFF', opacity: 0, pointerEvents: 'none' }} />
       <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 120, background: 'linear-gradient(180deg,rgba(2,5,14,.85),rgba(2,5,14,0))', pointerEvents: 'none' }} />
       {/* 板の右上の「もう一度」は見本だけなので出さない */}
-      <h1 aria-label="RULE THE WAVES 紅白お年玉チャレンジ" style={{ position: 'absolute', left: 16, top: 10, height: 44, margin: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 7, fontWeight: 400, pointerEvents: 'none' }}>
-        <span style={{ fontFamily: PXF, fontSize: 10, lineHeight: 1, letterSpacing: '.14em' }}>RULE THE WAVES</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, lineHeight: 1, color: '#8A9AC8' }}><span aria-hidden="true" style={{ display: 'flex' }}><span style={{ display: 'block', width: 6, height: 6, background: '#FF5068' }} /><span style={{ display: 'block', width: 6, height: 6, background: '#E8EEFF' }} /></span>紅白お年玉チャレンジ</span>
+      <h1 aria-label="RULE THE WAVES 紅白お年玉チャレンジ" style={{ position: 'absolute', left: wide ? 20 : 16, top: wide ? 16 : 10, height: 44, margin: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 7, fontWeight: 400, pointerEvents: 'none' }}>
+        <span style={{ fontFamily: PXF, fontSize: wide ? 13 : 10, lineHeight: 1, letterSpacing: '.14em' }}>RULE THE WAVES</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: wide ? 12 : 10, lineHeight: 1, color: wide ? '#A9B6DC' : '#8A9AC8' }}><span aria-hidden="true" style={{ display: 'flex' }}><span style={{ display: 'block', width: 6, height: 6, background: '#FF5068' }} /><span style={{ display: 'block', width: 6, height: 6, background: '#E8EEFF' }} /></span>紅白お年玉チャレンジ</span>
       </h1>
       {done && (
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 118, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, pointerEvents: 'none' }}>
-          <span className="nyb-st" style={{ fontFamily: PXF, fontSize: 27, lineHeight: 1, color: '#FFFFFF', textShadow: `3px 3px 0 ${tDark},0 0 18px ${tCol}` }}>BOSS DOWN!</span>
-          <span className="nyb-sb" style={{ fontSize: 16, lineHeight: 1, color: '#FFFFFF', textShadow: '2px 2px 0 #02050F' }}>{bo.name}を撃破</span>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: wide ? 82 : 118, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: wide ? 16 : 12, pointerEvents: 'none' }}>
+          <span className="nyb-st" style={{ fontFamily: PXF, fontSize: wide ? 52 : 27, lineHeight: 1, color: '#FFFFFF', textShadow: `${wide ? '5px 5px' : '3px 3px'} 0 ${tDark},0 0 18px ${tCol}` }}>BOSS DOWN!</span>
+          <span className="nyb-sb" style={{ fontSize: wide ? 24 : 16, lineHeight: 1, color: '#FFFFFF', textShadow: '2px 2px 0 #02050F' }}>{bo.name}を撃破</span>
         </div>
       )}
       {done && (
-        <div className="nyb-sb2" style={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', border: '1.5px solid rgba(0,229,255,.5)', background: 'rgba(10,19,40,.94)', boxShadow: '0 0 20px rgba(0,229,255,.14)', padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="nyb-sb2" style={{ position: 'absolute', ...(wide ? { right: 20, width: 400, boxSizing: 'border-box' as const, bottom: 'calc(20px + env(safe-area-inset-bottom, 0px))' } : { left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }), border: '1.5px solid rgba(0,229,255,.5)', background: 'rgba(10,19,40,.94)', boxShadow: '0 0 20px rgba(0,229,255,.14)', padding: wide ? 18 : 12, display: 'flex', flexDirection: 'column', gap: wide ? 16 : 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 30 }}>
             <svg viewBox="0 0 7 7" width="12" height="12" aria-hidden="true" style={{ flex: 'none' }}><path shapeRendering="crispEdges" d="M1 0h5v1H1zM0 1h7v4H0zM1 5h5v1H1zM2 6h1v1H2zM4 6h1v1H4z" fill={tCol} /></svg>
-            <h2 style={{ margin: 0, fontSize: 15, lineHeight: 1.25, fontWeight: 400 }}>{team.name} が占領</h2>
-            <span style={{ marginLeft: 'auto', height: 24, boxSizing: 'border-box', padding: '0 8px', border: `1px solid ${tMid}`, background: '#1E0E22', display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: tCol, whiteSpace: 'nowrap' }}>
+            <h2 style={{ margin: 0, fontSize: wide ? 20 : 15, lineHeight: 1.25, fontWeight: 400 }}>{team.name} が占領</h2>
+            <span style={{ marginLeft: 'auto', height: wide ? 30 : 24, boxSizing: 'border-box', padding: '0 8px', border: `1px solid ${tMid}`, background: '#1E0E22', display: 'flex', alignItems: 'center', gap: 5, fontSize: wide ? 13 : 11, color: tCol, whiteSpace: 'nowrap' }}>
               <svg viewBox="0 0 7 7" width="9" height="9" aria-hidden="true"><path shapeRendering="crispEdges" d="M3 0h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2zM3 5h1v2H3z" fill={tCol} /></svg>{BUFF_CHIP[view.boss.k] ?? ''}
             </span>
           </div>
-          <button type="button" onClick={onNext} style={{ height: 48, border: 0, margin: 0, background: '#00E5FF', color: '#031B24', boxShadow: '0 0 12px rgba(0,229,255,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontFamily: 'inherit', cursor: 'pointer' }}>結果へ</button>
+          <button type="button" onClick={onNext} style={{ height: wide ? 60 : 48, border: 0, margin: 0, background: '#00E5FF', color: '#031B24', boxShadow: '0 0 12px rgba(0,229,255,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: wide ? 18 : 15, fontFamily: 'inherit', cursor: 'pointer' }}>結果へ</button>
         </div>
       )}
     </div>
@@ -1239,6 +1256,7 @@ const REDC = 'linear-gradient(180deg,#FFFFFF 0%,#FFE0E4 30%,#FF8A98 52%,#A0142C 
 export function NyBossResult({ view, team, onBoard }: { view: NyBossView; team?: { slot: number; name: string } | null; onBoard: () => void }) {
   // 占領できた撃破だけ M09（包囲が解けていて占領しなかった撃破は、そのまま M06 の BOSS DOWN! の帯へ）
   const [down, setDown] = useState(view.why === 'kill' && !!view.end?.took && !!team);
+  const wide = useNyWide();
   const e = view.end, bo = bossOf(view.boss.k);
   const rm = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (down && team) return <BossDown view={view} team={team} onNext={() => setDown(false)} />;
@@ -1266,7 +1284,8 @@ export function NyBossResult({ view, team, onBoard }: { view: NyBossView; team?:
   const sparks = [{ x: -20, y: -6, d: 1.3 }, { x: 34, y: -8, d: 1.42 }, { x: 10, y: -26, d: 1.36 }, { x: 12, y: 40, d: 1.5 }];
   const bubs = [{ x: 196, y: 140, s: 6, d: 1.3 }, { x: 214, y: 132, s: 4, d: 1.5 }, { x: 232, y: 146, s: 6, d: 1.7 }, { x: 300, y: 150, s: 5, d: 2.0 }, { x: 320, y: 138, s: 4, d: 2.3 }];
   return (
-    <div className="nyp">
+    <div className={wide ? 'nyp is-split nyw-bump' : 'nyp'}>
+      {wide && <WideBg shade="rgba(4,11,26,.62)" />}
       <div className="nyp-in">
         <div aria-hidden="true" className="nyp-sky" style={{ background: `radial-gradient(ellipse 60% 70% at 50% 0%,${L.sky},rgba(0,0,0,0) 70%)` }} />
         <div className="nyp-head">
@@ -1279,6 +1298,7 @@ export function NyBossResult({ view, team, onBoard }: { view: NyBossView; team?:
           </button>
         </div>
         <div className="nyp-body">
+          <div className="nyp-l" style={wide ? nyWideStage() : undefined}>
           <div className="r-in" style={{ filter: `drop-shadow(4px 4px 0 #02101E) drop-shadow(0 0 14px ${L.glow})` }}>
             <div className="px box" style={{ background: L.frame }}>
               <div className="px" style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1299,7 +1319,7 @@ export function NyBossResult({ view, team, onBoard }: { view: NyBossView; team?:
 
           <div className="r-in2" style={{ filter: 'drop-shadow(4px 4px 0 #02101E)' }}>
             <div className="px box" style={{ background: L.frame }}>
-              <div className="px" style={{ height: 176, boxSizing: 'border-box', padding: '14px 16px' }}>
+              <div className="px" style={{ height: 176, boxSizing: 'border-box', padding: '14px 16px' }}><div className="nyp-band">
                 <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 200 }}>
                   <span className="arc chrome r-txt" style={{ fontSize: 10, lineHeight: 1.4, backgroundImage: L.chrome }}>{b.head}</span>
                   <span className="dot r-txt" style={{ fontSize: 16, lineHeight: 1.4, color: '#FFFFFF', textShadow: '2px 2px 0 #02101E' }}>{b.msg.map((w) => <span key={w} style={{ display: 'block' }}>{w}</span>)}</span>
@@ -1344,7 +1364,7 @@ export function NyBossResult({ view, team, onBoard }: { view: NyBossView; team?:
                 )}
                 {bubs.map((u) => <span key={u.d} className="r-bub" aria-hidden="true" style={{ position: 'absolute', left: u.x, top: u.y, width: u.s, height: u.s, boxSizing: 'border-box', border: '1px solid #D8FAFF', background: 'rgba(159,230,242,.25)', animationDelay: `${u.d}s` }} />)}
                 <div className="scan" style={{ opacity: 0.35 }} />
-              </div>
+              </div></div>
             </div>
           </div>
 
@@ -1361,6 +1381,8 @@ export function NyBossResult({ view, team, onBoard }: { view: NyBossView; team?:
             {kill && <div className="dot" style={{ marginTop: 8, fontSize: 11, color: '#9FC3DA' }}>全チームのゲージは満タンに戻る</div>}
           </div></div>
 
+          </div>
+          <div className="nyp-r">
           <div className="r-in3 px2 box"><div className="px2" style={{ padding: '11px 14px 6px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span className="dot" style={{ fontSize: 12, color: '#9FC3DA' }}>MVP スコア</span><span className="arc" style={{ marginLeft: 'auto', fontSize: 13, color: '#FFFFFF' }}>+{mvpRows.reduce((t, m) => t + m.p, 0)}</span></div>
             <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column' }}>
@@ -1388,6 +1410,7 @@ export function NyBossResult({ view, team, onBoard }: { view: NyBossView; team?:
               </div>
             </div></div>
           )}
+          </div>
         </div>
         <div className="nyp-foot">
           <div className="pxtop" style={{ padding: '2px 2px 0', background: '#3D74B8' }}>

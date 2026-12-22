@@ -12,6 +12,7 @@ import type { NyBrief } from './nyApi';
 import { nyPlayBrief, nyPlayStart } from './nyApi';
 import { NY_ASSET, teamColor, teamGlyph } from './nyTeams';
 import { useNyWide } from './nyWide';
+import { WideBg, nyWideStage } from './NyWideBattle';
 import '../../../../styles/tree-newyear-play.css';
 
 export const subjectJa = (s: string) => TREE_SUBJECT_NAME[s as TreeSubject] ?? s;
@@ -308,6 +309,7 @@ export function NyResultScreen({ result, session, marked, teamName, onBoard, onR
   reported?: Record<string, 'sent' | 'already'>;
 }) {
   const shotLayer = useRef<HTMLDivElement>(null);
+  const wide = useNyWide();   // iPad 横: 左に大きな結果・右のパネルに内訳（並びの入れ物 .nyp-l／.nyp-r はスマホでは素通し）
   const { summary: sm, outcome: o, cond: c, judge: j } = result;
   const mySlot = result.slot, myC = teamColor(mySlot);
   const ownName = c.own >= 0 ? teamName(c.own) : '中立';
@@ -341,11 +343,13 @@ export function NyResultScreen({ result, session, marked, teamName, onBoard, onR
   const sparks = [{ x: -20, y: -6, d: 1.3 }, { x: 34, y: -8, d: 1.42 }, { x: 10, y: -26, d: 1.36 }, { x: 12, y: 40, d: 1.5 }];
   const bubs = [{ x: 196, y: 140, s: 6, d: 1.3 }, { x: 214, y: 132, s: 4, d: 1.5 }, { x: 232, y: 146, s: 6, d: 1.7 }, { x: 300, y: 150, s: 5, d: 2.0 }, { x: 320, y: 138, s: 4, d: 2.3 }];
   return (
-    <div className="nyp">
+    <div className={wide ? 'nyp is-split nyw-bump' : 'nyp'}>
+      {wide && <WideBg shade="rgba(4,11,26,.72)" />}
       <div className="nyp-in">
         <div aria-hidden="true" className="nyp-sky" style={{ background: `radial-gradient(ellipse 60% 70% at 50% 0%,${look.sky},rgba(0,0,0,0) 70%)` }} />
         <Head label="RULE THE WAVES" sub={`${subjectJa(result.subject)} · 結果`} close={onBoard} />
         <div className="nyp-body">
+          <div className="nyp-l" style={wide ? nyWideStage() : undefined}>
           <div className="r-in" style={{ filter: `drop-shadow(4px 4px 0 #02101E) drop-shadow(0 0 14px ${look.glow})` }}>
             <div className="px box" style={{ background: look.frame }}>
               <div className="px" style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -365,7 +369,7 @@ export function NyResultScreen({ result, session, marked, teamName, onBoard, onR
 
           <div className="r-in2" style={{ filter: 'drop-shadow(4px 4px 0 #02101E)' }}>
             <div className="px box" style={{ background: look.frame }}>
-              <div className="px" style={{ height: 176, boxSizing: 'border-box', padding: '14px 16px' }}>
+              <div className="px" style={{ height: 176, boxSizing: 'border-box', padding: '14px 16px' }}><div className="nyp-band">
                 <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 200 }}>
                   <span className="arc chrome r-txt" style={{ fontSize: 10, lineHeight: 1.4, backgroundImage: look.chrome }}>{band.head}</span>
                   <span className="r-txt" style={{ fontSize: 16, lineHeight: 1.4, color: '#FFFFFF', textShadow: '2px 2px 0 #02101E' }}>{band.msg.map((w) => <span key={w} className="ph">{w}</span>)}</span>
@@ -397,7 +401,7 @@ export function NyResultScreen({ result, session, marked, teamName, onBoard, onR
                 )}
                 {bubs.map((u) => <span key={u.d} className="r-bub" aria-hidden="true" style={{ position: 'absolute', left: u.x, top: u.y, width: u.s, height: u.s, boxSizing: 'border-box', border: '1px solid #D8FAFF', background: 'rgba(159,230,242,.25)', animationDelay: `${u.d}s` }} />)}
                 <div className="scan" style={{ opacity: 0.35 }} />
-              </div>
+              </div></div>
             </div>
           </div>
 
@@ -426,10 +430,13 @@ export function NyResultScreen({ result, session, marked, teamName, onBoard, onR
             </div>
           )}
 
+          </div>
+          <div className="nyp-r">
           <div className={`r-in3 ${rootClass()}`} style={{ position: 'relative', inset: 'auto', background: 'transparent', minHeight: 0, overflow: 'visible' }}>
             <WrongList results={result.results ?? []} session={session} marked={marked} layer={shotLayer} onReport={onReport} reported={reported} />
           </div>
           <span style={{ fontSize: 11, color: '#9FC3DA', textAlign: 'center' }}>今日の挑戦 残り {result.left} 回</span>
+          </div>
         </div>
         <Foot>
           <span style={{ flex: 1, filter: `drop-shadow(3px 3px 0 ${look.btnSh}) drop-shadow(0 0 10px ${look.glow})` }}>

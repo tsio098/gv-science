@@ -216,6 +216,7 @@ export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted, fr
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const wide = useNyWide();
   const duel = kind === 'duel', fc = teamColor(foe.slot), left = duel ? L.duelLeft : L.sparLeft;
   const start = () => {
     if (busy) return;
@@ -235,14 +236,41 @@ export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted, fr
       {top && <span style={{ alignSelf: 'flex-start', height: 18, padding: '0 6px', background: '#3A0C16', border: '1px solid #FF5068', fontSize: 10, lineHeight: '18px', color: '#FFB4C0', whiteSpace: 'nowrap' }}>トップ −10%</span>}
     </div>
   );
+  // iPad 横（iP32）: 左に 2 人・右のパネルに取れるマスとボタン
+  const bigBas = (look: NyLook | undefined, alt: string, flip: boolean) => <div style={{ position: 'absolute', ...(flip ? { left: 374, top: 92 } : { left: 40, top: 480 }), width: 380, height: 280, transform: flip ? 'scaleX(-1)' : undefined }}><NyBas skills={look?.parts ?? []} five={!!look?.five} s={5} alt={alt} /></div>;
+  const bigSide = (name: ReactNode, slot: number, p: number, top: boolean, at: { left: number; top: number }) => (
+    <div style={{ position: 'absolute', ...at, display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><Glyph5 slot={slot} s={16} /><span style={{ fontSize: 16, color: '#C8D2F0' }}>{teamName(slot)}</span></div>
+      <span style={{ fontSize: 32, lineHeight: 1.1 }}>{name}</span>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><span style={{ fontSize: 16, color: '#C8D2F0' }}>表面確率</span><span className="rj" style={{ fontSize: 72, fontWeight: 700, lineHeight: 0.8, color: '#FFFFFF' }}>{p}</span><span className="rj" style={{ fontSize: 28, fontWeight: 700, color: '#C8D2F0' }}>%</span></div>
+      {top && <span style={{ height: 28, boxSizing: 'border-box', padding: '0 11px', background: '#3A0C16', border: '1px solid #FF5068', fontSize: 14, lineHeight: '26px', color: '#FFB4C0', whiteSpace: 'nowrap' }}>トップ −10%</span>}
+    </div>
+  );
+  const LR = wide ? 20 : 12;
   return (
-    <div className="ny-page">
+    <div className={wide ? 'ny-page is-wide' : 'ny-page'}>
+      {wide && (
+        <>
+          <WideBg shade="rgba(4,8,22,.5)" />
+          <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 400, top: 0, height: 4, background: fc }} />
+          <div className="nyd-stage is-wide" style={nyWideStage()}>
+            {bigBas(foe.look, foe.name, true)}
+            {bigSide(foe.name, foe.slot, foe.p, duel && !!foe.top, { left: 56, top: 130 })}
+            <div aria-hidden="true" style={{ position: 'absolute', left: 56, right: 56, top: 404, height: 36, display: 'flex', alignItems: 'center', gap: 24 }}>
+              <span style={{ flex: 1, height: 2, background: 'rgba(255,216,107,.45)' }} /><span className="px" style={{ fontSize: 32, color: '#FFD86B', letterSpacing: '.1em' }}>VS</span><span style={{ flex: 1, height: 2, background: 'rgba(255,216,107,.45)' }} />
+            </div>
+            {bigBas(L.look, 'あなたのバスピス', false)}
+            {bigSide('あなた', L.slot, duel ? L.p.duel : L.p.spar, false, { left: 480, top: 530 })}
+          </div>
+        </>
+      )}
+      <div className={wide ? 'ny-page is-dock nyw-bump' : 'nyw-pass'}>
       <div className="ny-head">
         <Back onClick={onBack} aria={fromBoard ? '盤面へ戻る' : '相手の一覧へ戻る'} />
         <h1 className="ny-h1"><span className="px">{duel ? 'DUEL' : 'PRACTICE'}</span><span className="sub">{duel ? '一騎打ち' : '模擬戦'}</span></h1>
         <span className="ny-head-r" style={{ whiteSpace: 'pre-line', lineHeight: 1.4 }}>{duel ? `一騎打ち 残り ${left}\n${untilText(L.next, now)}` : `模擬戦 残り ${left}`}</span>
       </div>
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 66, height: 292, boxSizing: 'border-box', overflow: 'hidden', ...BOX }}>
+      {!wide && <div style={{ position: 'absolute', left: 12, right: 12, top: 66, height: 292, boxSizing: 'border-box', overflow: 'hidden', ...BOX }}>
         <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 3, background: fc }} />
         <div style={{ position: 'absolute', left: 14, top: 14, right: 14, height: 118, display: 'flex', alignItems: 'center', gap: 10 }}>
           {side(foe.name, foe.slot, foe.p, duel && !!foe.top)}
@@ -255,33 +283,34 @@ export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted, fr
           <Bas look={L.look} alt="あなたのバスピス" />
           {side('あなた', L.slot, duel ? L.p.duel : L.p.spar, false)}
         </div>
-      </div>
+      </div>}
       {duel ? (
-        <div style={{ position: 'absolute', left: 12, right: 12, top: 370, height: 176, boxSizing: 'border-box', padding: 12, display: 'flex', gap: 12, ...BOX }}>
+        <div style={{ position: 'absolute', left: LR, right: LR, ...(wide ? { top: 92, height: 400, padding: '22px 20px', flexDirection: 'column' as const, alignItems: 'center', gap: 18 } : { top: 370, height: 176, padding: 12, gap: 12 }), boxSizing: 'border-box', display: 'flex', ...BOX }}>
           {foe.map ? <TakeHex map={foe.map} foeSlot={foe.slot} mySlot={L.slot} /> : <div style={{ width: 150, flex: 'none' }} />}
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
+          <div style={{ ...(wide ? { alignSelf: 'stretch' } : { flex: 1, minWidth: 0, justifyContent: 'center' }), display: 'flex', flexDirection: 'column', gap: 8 }}>
             <span style={{ fontSize: 13, lineHeight: 1.3 }}>勝てば取れるマス</span>
             <span style={{ fontSize: 12, lineHeight: 1.5, color: '#C8D2F0' }}>旗のマス ＋ <span style={{ color: '#00E5FF' }}>？</span> のどちらか 1 つ</span>
             <span style={{ fontSize: 12, lineHeight: 1.5, color: '#C8D2F0' }}>取ったマスの守備スコア −100</span>
           </div>
         </div>
       ) : (
-        <div style={{ position: 'absolute', left: 12, right: 12, top: 370, height: 176, boxSizing: 'border-box', padding: 14, display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'center', ...BOX }}>
+        <div style={{ position: 'absolute', left: LR, right: LR, ...(wide ? { top: 92, height: 200 } : { top: 370, height: 176 }), boxSizing: 'border-box', padding: 14, display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'center', ...BOX }}>
           <span style={{ fontSize: 15, lineHeight: 1.3 }}>盤面は変わらない</span>
           <span style={{ fontSize: 12, lineHeight: 1.6, color: '#00E5FF' }}>模擬戦 1 日 {SPAR_MAX} 回 · 残り {left}</span>
         </div>
       )}
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 558, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ position: 'absolute', left: LR, right: LR, top: wide ? (duel ? 520 : 320) : 558, display: 'flex', flexDirection: 'column', gap: wide ? 14 : 6 }}>
         {['問題は出ない。枠 2 つにスキルか防御を選んで ENGAGE', 'どちらかの HP が 0 になるまで'].map((t) => (
           <div key={t} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}><span aria-hidden="true" style={{ flex: 'none', width: 6, height: 6, marginTop: 6, background: '#00E5FF' }} /><span style={{ fontSize: 12, lineHeight: 1.5, color: '#C8D2F0' }}>{t}</span></div>
         ))}
         {err && <span className="ny-msg">{err}</span>}
       </div>
       <div className="ny-bottom">
-        <button type="button" className="ny-cta" disabled={busy || left <= 0} onClick={start} style={{ height: 56, flexDirection: 'column', gap: 6, opacity: busy || left <= 0 ? 0.6 : 1 }}>
+        <button type="button" className="ny-cta" disabled={busy || left <= 0} onClick={start} style={{ height: wide ? 72 : 56, flexDirection: 'column', gap: 6, opacity: busy || left <= 0 ? 0.6 : 1 }}>
           <span style={{ fontSize: 16, lineHeight: 1 }}>{duel ? '一騎打ちを始める' : '模擬戦を始める'}</span>
           <span style={{ fontSize: 11, lineHeight: 1, color: '#0B4652' }}>{duel ? '今日の 1 回を使う' : `模擬戦 残り ${left} → ${Math.max(0, left - 1)}`}</span>
         </button>
+      </div>
       </div>
     </div>
   );
@@ -1038,6 +1067,7 @@ export function NyDuelResult({ kind, who, mySlot, foeSlot, foeName, info, next, 
   /** 模擬戦（I02 の模擬戦のタブ）へ */
   onMore?: () => void;
 }) {
+  const wide = useNyWide();   // iPad 横: 左に大きな結果・右のパネルに内訳（並びの入れ物 .nyp-l／.nyp-r はスマホでは素通し）
   const lit = { frame: '#55BDCE', btnBg: '#55BDCE' }, tin = { frame: '#A9B09A', btnBg: '#A9B09A' }, sea = { frame: '#3D74B8', btnBg: '#55BDCE' };
   const B = {
     win: { ...lit, crumb: '· 一騎打ち', big: 'WIN', bigC: REDC, msg: '一騎打ちで勝った', sec: '' },
@@ -1069,7 +1099,8 @@ export function NyDuelResult({ kind, who, mySlot, foeSlot, foeName, info, next, 
     }
   })();
   return (
-    <div className="nyp">
+    <div className={wide ? 'nyp is-split is-duel nyw-bump' : 'nyp'}>
+      {wide && <WideBg shade="rgba(4,11,26,.62)" />}
       <div className="nyp-in">
         <div className="nyp-head">
           <span style={{ flex: 1, minWidth: 0, height: 16, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
@@ -1081,6 +1112,7 @@ export function NyDuelResult({ kind, who, mySlot, foeSlot, foeName, info, next, 
           </button>
         </div>
         <div className="nyp-body" style={{ padding: '4px 16px 16px' }}>
+          <div className="nyp-l" style={wide ? nyWideStage() : undefined}>
           <div className="px box" style={{ background: B.frame }}>
             <div className="px" style={{ padding: '18px 16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
               <span className="dot" style={{ fontSize: 13, lineHeight: 1, color: '#9FC3DA' }}>{who}</span>
@@ -1091,6 +1123,8 @@ export function NyDuelResult({ kind, who, mySlot, foeSlot, foeName, info, next, 
           {kind === 'win' && info?.map && (
             <div className="px2 box"><div className="px2" style={{ padding: '12px 14px', display: 'flex', justifyContent: 'center' }}><ResultHex map={info.map} mySlot={mySlot} /></div></div>
           )}
+          </div>
+          <div className="nyp-r">
           <div className="px2 box">
             <div className="px2" style={{ padding: '2px 14px', display: 'flex', flexDirection: 'column' }}>
               {rows.map((r, i) => (
@@ -1104,6 +1138,7 @@ export function NyDuelResult({ kind, who, mySlot, foeSlot, foeName, info, next, 
                 </div>
               ))}
             </div>
+          </div>
           </div>
         </div>
         <div className="nyp-foot">

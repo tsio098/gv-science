@@ -1,5 +1,7 @@
 /* 3 回目・出題をのせる層（スマホ）: 舞台と同じ大きさ・背景なし */
 .nyd-stage.nyb-over { background: transparent; z-index: 7; }
+/* 入口と結果の左右の入れ物（.nyp-l 場面・.nyp-r パネル・.nyp-band 帯の絵）: スマホでは素通し */
+.nyp-l, .nyp-r, .nyp-band, .nyw-pass { display: contents; }
 /* お正月 iPad 横（≥900px・ボード ⑯ iP01〜iP47）。左に場面・右 400px のパネル。スマホには何も効かない。NewyearFlow が最後に読み込む（vault 実装手順_お正月_iPad）*/
 @media (min-width: 900px) {
   /* ── 共通: 左に場面・右 400px のパネル ── */
@@ -29,6 +31,7 @@
   .is-dock .ny-cta { font-size: 18px; }
   .is-dock .ny-wait { font-size: 15px; color: #A9B6DC; }
   .is-dock .nyd-row { height: 48px; }
+  .is-dock svg[viewBox='0 0 150 150'] { width: 236px; height: 236px; }   /* 一騎打ちの入口のマス（iP32）*/
   /* アイテム（iP08）: 説明が長い・人を選ぶときも一覧と重ならないよう縦に並べる（一覧だけスクロール）*/
   .nyw-items .nyp-in { display: flex; flex-direction: column; padding-top: 76px; box-sizing: border-box; }
   .nyw-items .nyw-list { position: static !important; flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding: 4px 20px 16px; }
@@ -57,6 +60,58 @@
   .ny-page.is-cap > .nyb-tools { right: 20px !important; }
   /* パネルが出ているあいだ、盤面は見えるだけ */
   .nyw-held { pointer-events: none; }
+
+  /* ── 入口と結果（iP04・iP21・iP24・iP34）: .nyp-l = 794×834 の場面（nyWideStage で拡縮）・.nyp-r = 右のパネル ── */
+  .nyp.is-split .nyp-in { max-width: none; }
+  .nyp.is-split .nyp-sky { display: none; }
+  .nyp.is-split .nyp-in::before { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 400px; box-sizing: border-box; border-left: 2px solid #3D74B8; background: #06142C; box-shadow: 0 0 24px rgba(0, 229, 255, .12); }
+  .nyp.is-split .nyp-head { left: auto; right: 20px; top: 16px; width: 354px; }
+  .nyp.is-split .nyp-body { inset: 0; padding: 0; overflow: visible; display: block; }
+  .nyp.is-split .nyp-l { position: absolute; left: 0; top: 0; width: 794px; height: 834px; box-sizing: border-box; padding: 0 28px; display: flex; flex-direction: column; justify-content: center; gap: 18px; transform-origin: 0 0; }
+  .nyp.is-split .nyp-r { position: absolute; right: 0; top: 76px; bottom: 102px; width: 398px; box-sizing: border-box; overflow: auto; -webkit-overflow-scrolling: touch; padding: 4px 20px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .nyp.is-split .nyp-r > * { flex: none; }
+  .nyp.is-split .nyp-foot { left: auto; width: 398px; }
+  .nyp.is-split .pxtop > .pxtop { padding: 18px 20px calc(24px + env(safe-area-inset-bottom, 0px)) !important; }
+  .nyp.is-split .nyp-cta { height: 60px; font-size: 17px; }
+  .nyp.is-split .nyp-foot button:not(.nyp-cta) { height: 60px !important; }
+  /* 左の大きな結果（点・帯の絵は 2 倍・ゲージ）*/
+  .nyp.is-split .nyp-l > .r-in .box > .px { padding: 22px 28px 26px !important; gap: 16px !important; }
+  .nyp.is-split .nyp-l > .r-in [style*="gap: 16px"] { gap: 28px !important; }
+  .nyp.is-split .nyp-l > .r-in [style*="font-size: 40px"] { font-size: 80px !important; }
+  .nyp.is-split .nyp-l > .r-in [style*="font-size: 12px"] { font-size: 17px !important; }
+  .nyp.is-split .nyp-l > .r-in [style*="font-size: 9px"] { font-size: 14px !important; }
+  .nyp.is-split .nyp-l > .r-in [style*="font-size: 7px"] { font-size: 12px !important; }
+  .nyp.is-split .nyp-l > .r-in2 .box > .px { height: 352px !important; padding: 0 !important; }
+  .nyp.is-split .nyp-band { display: block; position: absolute; right: 0; bottom: 0; width: 369px; height: 172px; box-sizing: border-box; padding: 14px 16px; transform: scale(2); transform-origin: 100% 100%; }
+  .nyp.is-split .nyp-band [style*="font-size: 16px"] { font-size: 14px !important; }
+  .nyp.is-split .nyp-band [style*="font-size: 12px"], .nyp.is-split .nyp-band [style*="font-size: 10px"] { font-size: 9px !important; }
+  .nyp.is-split .nyp-l > .r-in3 > .px2 { padding: 16px 24px 20px !important; }
+  .nyp.is-split .nyp-l > .r-in3 [style*="height: 8px"] { height: 16px !important; margin-top: 12px !important; }
+  .nyp.is-split .nyp-l > .r-in3 [style*="font-size: 13px"] { font-size: 22px !important; }
+  .nyp.is-split .nyp-l > .r-in3 [style*="font-size: 12px"] { font-size: 16px !important; }
+  .nyp.is-split .nyp-l > .r-in3 [style*="font-size: 11px"] { font-size: 14px !important; }
+  .nyp.is-split .nyp-l > .r-in3 [style*="font-size: 9px"], .nyp.is-split .nyp-l > .r-in3 [style*="font-size: 8px"] { font-size: 13px !important; }
+  .nyp.is-split .nyp-r [style*="min-height: 26px"] { min-height: 34px !important; }
+  .nyp.is-split .nyp-r [style*="height: 26px"] { height: 34px !important; }
+  .nyp.is-split .nyp-r [style*="width: 22px"] { width: 30px !important; }
+  /* 一騎打ちの結果（iP34）: 左 = 勝ち負けと取ったマス・右 = 内訳 */
+  .nyp.is-duel .nyp-l { align-items: center; gap: 28px; }
+  .nyp.is-duel .nyp-l > .box { width: 640px; box-sizing: border-box; }
+  .nyp.is-duel .nyp-l > .px > .px { padding: 36px 40px 38px !important; gap: 24px !important; }
+  .nyp.is-duel .nyp-l > .px2 > .px2 { padding: 22px !important; }
+  .nyp.is-duel .nyp-l > .px2 svg { width: 406px; height: 320px; }
+  .nyp.is-split.is-duel .nyp-l [style*="font-size: 40px"] { font-size: 96px !important; }
+  .nyp.is-split.is-duel .nyp-l [style*="font-size: 16px"] { font-size: 24px !important; }
+  .nyp.is-split.is-duel .nyp-l [style*="font-size: 13px"] { font-size: 18px !important; }
+  .nyp.is-duel .nyp-r { padding-top: 16px; }
+  .nyp.is-split.is-duel .nyp-r [style*="height: 42px"] { height: 64px !important; }
+  /* ボス戦の入口（iP21）: 見出しと戻るは場面の左上・パネルは準備だけ */
+  .nyp.is-headl .nyp-head { left: 20px; right: auto; width: auto; flex-direction: row-reverse; gap: 14px; }
+  .nyp.is-split.is-headl .nyp-head .arc { font-size: 15px !important; letter-spacing: .08em; }
+  .nyp.is-split.is-headl .nyp-head .dot { font-size: 18px !important; color: #C4DDEC !important; }
+  .nyp.is-split.is-headl .nyp-r { top: 0; padding: 20px; }
+  .nyp.is-split .nyp-r [style*="width: 92px"] { width: 110px !important; }
+  .nyw-mochi { animation: nyw-mochi .9s step-end infinite; }
 
   /* ── 対戦の舞台: 794×834 を nySceneFit() で拡縮 ── */
   .nyd-stage.is-wide { left: 0; width: 794px; height: 834px; transform-origin: 0 0; background: transparent; overflow: visible; }
@@ -114,3 +169,5 @@
 @keyframes nyd-lungeMeW { 0% { transform: translate(0, 0) } 35% { transform: translate(0, 8px) } 70% { transform: translate(200px, -190px) } 100% { transform: translate(0, 0) } }
 @keyframes nyd-lungeEnW { 0% { transform: translate(0, 0) } 35% { transform: translate(0, -8px) } 70% { transform: translate(-200px, 190px) } 100% { transform: translate(0, 0) } }
 @keyframes nyd-bannerInW { 0% { transform: translateX(-920px) } 18% { transform: translateX(0) } 82% { transform: translateX(0) } 100% { transform: translateX(920px) } }
+@keyframes nyw-mochi { 0%, 50%, 100% { transform: translateX(0) } 25% { transform: translateX(-420px) } 75% { transform: translateX(-840px) } }
+@media (prefers-reduced-motion: reduce) { .nyw-mochi { animation: none !important; } }

@@ -11,11 +11,11 @@ export const nyWideStage = (): CSSProperties => { const f = nySceneFit(window.in
 /** 長さが px の動きだけ iPad 用の名前に（tree-newyear-ipad.css）*/
 export const nyWideAnim = (v: string) => v.replace(/\b(nyb-lunge|nyd-lungeMe|nyd-lungeEn|nyd-bannerIn)(?= )/, '$1W');
 
-/** 場面の後ろの背景（舞台の外まで）。anim = 画面の揺れ */
-export function WideBg({ anim }: { anim?: string }) {
+/** 場面の後ろの背景（舞台の外まで）。anim = 画面の揺れ・shade = 入口と結果の暗幕（対戦は上と下だけ暗くする）*/
+export function WideBg({ anim, shade }: { anim?: string; shade?: string }) {
   return (
     <div aria-hidden="true" className="nyd-wide-bg" style={{ backgroundImage: `url(${A}bg_ipad.png)`, animation: anim }}>
-      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(2,5,14,.9),rgba(2,5,14,0) 130px,rgba(2,5,14,0) calc(100% - 150px),rgba(2,5,14,.9)),rgba(4,8,22,.18)' }} />
+      <div style={{ position: 'absolute', inset: 0, background: shade ?? 'linear-gradient(180deg,rgba(2,5,14,.9),rgba(2,5,14,0) 130px,rgba(2,5,14,0) calc(100% - 150px),rgba(2,5,14,.9)),rgba(4,8,22,.18)' }} />
     </div>
   );
 }

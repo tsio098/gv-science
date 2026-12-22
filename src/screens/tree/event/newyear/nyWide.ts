@@ -10,18 +10,17 @@ export const NY_DOCK = 400;
 /** 対戦の場面の設計の大きさ（iPad 横 1194×834 からパネルを除いた所）*/
 export const NY_SCENE = { w: 794, h: 834 } as const;
 
-/** iPad 横（≥900px）か。XmasScreen の useDock と同じ */
+/** iPad 横（≥900px）か。横のあいだは窓の大きさが変わるたびに描き直す（nyWideStage が窓の大きさを読む）*/
 export function useNyWide(): boolean {
-  const [m, setM] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(NY_WIDE_Q).matches);
+  const read = () => (typeof window !== 'undefined' && window.matchMedia?.(NY_WIDE_Q).matches ? window.innerWidth * 1e5 + window.innerHeight : 0);
+  const [size, setSize] = useState(read);
   useEffect(() => {
-    const mq = window.matchMedia?.(NY_WIDE_Q);
-    if (!mq) return;
-    const f = () => setM(mq.matches);
+    const f = () => setSize(read());
     f();
-    mq.addEventListener?.('change', f);
-    return () => mq.removeEventListener?.('change', f);
+    window.addEventListener('resize', f);
+    return () => window.removeEventListener('resize', f);
   }, []);
-  return m;
+  return size > 0;
 }
 
 export interface NyFit { s: number; x: number; y: number }
