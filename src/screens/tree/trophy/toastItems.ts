@@ -439,7 +439,7 @@ export function nyNoticeToast(n: NyNoticeItem): ToastItem | null {
   });
   switch (n.type) {
     case 'entry':
-      if (n.last) return note('last', 'LAST CALL', 'お正月の海戦、|参加は今夜まで', `${nyMd(n.until)} 締め切り`, 'board', { until: n.until });
+      if (n.last) return note('last', 'LAST CALL', 'お正月の海戦、|参加は今夜まで', '申し込みはアイコンから', 'board', { until: n.until });
       return note('entry', 'ENTRY OPEN', 'お正月の海戦、|参加受付中', `${nyMd(n.until)} まで`, 'board', { until: n.until });
     case 'team':
       return n.how === 'added'
