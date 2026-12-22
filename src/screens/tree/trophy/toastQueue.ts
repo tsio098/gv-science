@@ -101,16 +101,16 @@ export interface ToastItem {
    * お正月の通知（札は NyToast.tsx・ボード R02 の 22 枚）: look = 札の種類（絵・動き・音）・right = 右下の小さな字・stamp = 札の判・
    * open = タップの行き先（null = 移動しない）・seenKeys = 表示したら /tree/events/seen に送るキー・img = 絵（道具・ボス）・lamps = MINI の灯りの数
    */
-  ny?: { look: NyLook; right?: string; stamp?: string; open?: NyOpen | null; seenKeys?: string[]; img?: string; lamps?: number };
+  ny?: { look: NyLook; right?: string; stamp?: string; open?: NyOpen | null; seenKeys?: string[]; img?: string; lamps?: number; /** この時刻を過ぎたら出さない（申請の締め切り）*/ until?: number };
   /** 表示の長さ（ミリ秒）を決め打ちする（ライブの隠しトロフィー＝ボード A05b の 10.6〜13.0 秒）。無ければ toastMs の決まり */
   ms?: number;
 }
 
-/** お正月のトーストの 22 枚（ボード R02 の札の名前・音の譜面 seq_ny.json の名前と同じ）*/
+/** お正月のトーストの 22 枚（ボード R02・last は R09 の札の名前・音の譜面 seq_ny.json の名前と同じ）*/
 export type NyLook =
   | 'event' | 'secret' | 'first' | 'oops'
   | 'result' | 'victory' | 'ticket' | 'mini'
-  | 'entry' | 'team' | 'draft'
+  | 'entry' | 'last' | 'team' | 'draft'
   | 'start' | 'taken' | 'taken3' | 'day' | 'lose' | 'held' | 'boss' | 'down' | 'supply' | 'captured';
 /** お正月の通知のタップの行き先: board = お正月の画面（時期に合う画面）／items = 道具の一覧／tickets = チケット */
 export type NyOpen = 'board' | 'items' | 'tickets';
@@ -162,6 +162,10 @@ export function mergeToasts(queue: ToastItem[], add: ToastItem[], shown: Set<str
     return !out.some((t) => t !== q && covers(t).some(([g, n]) => g === d[0] && n >= d[1]));
   });
 }
+
+/** 待っている間に古くなったお正月の通知か: 締め切りを過ぎた ENTRY OPEN・LAST CALL／LAST CALL が来たあとの ENTRY OPEN（2 枚続けて出さない）*/
+export const isStaleNy = (t: ToastItem, queue: ToastItem[], now: number) =>
+  (t.ny?.until != null && now >= t.ny.until) || (t.ny?.look === 'entry' && queue.some((q) => q.ny?.look === 'last'));
 
 export interface ToastPick {
   /** いま出す 1 件 */

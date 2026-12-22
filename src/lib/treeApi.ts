@@ -1732,7 +1732,7 @@ export type XmasNoticeItem =
 /** お正月の左上のトーストにする出来事（GET /tree/events の ny・Proxy src/newyear_notice.js）。team = 自分のチーム */
 export type NyNoticeTeam = { slot: number; name: string };
 export type NyNoticeItem =
-  | { key: string; type: 'entry'; until: number }
+  | { key: string; type: 'entry'; until: number; /** 締め切りの日の LAST CALL */ last?: boolean }
   | { key: string; type: 'team'; how: 'assigned'; team: NyNoticeTeam; size: number; lv: number | null }
   | { key: string; type: 'team'; how: 'added'; team: NyNoticeTeam; lead: string }
   | { key: string; type: 'draft' | 'start'; team: NyNoticeTeam; until: number }

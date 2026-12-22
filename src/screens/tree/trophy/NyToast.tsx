@@ -10,7 +10,7 @@ import { toastWidth, type NyLook, type ToastItem } from './toastQueue';
 import '../../../styles/tree-ny-toast.css';
 
 const A = '/tree/newyear/toast/';
-type Tone = 'E' | 'H' | 'F' | 'Z' | 'N' | 'R' | 'G' | 'T' | 'M';
+type Tone = 'E' | 'L' | 'H' | 'F' | 'Z' | 'N' | 'R' | 'G' | 'T' | 'M';
 
 const GOLD = 'linear-gradient(180deg,#FFFFFF 0%,#FFF7D6 30%,#FFD86B 52%,#B07A1E 52%,#F2B83A 74%,#FFF0B0 100%)';
 const REDC = 'linear-gradient(180deg,#FFFFFF 0%,#FFD6DC 30%,#FF5A6E 52%,#B3203E 52%,#D8405A 72%,#FFB0BC 100%)';
@@ -21,6 +21,7 @@ const BLUE = 'linear-gradient(180deg,#FFFFFF 0%,#D6E4FF 30%,#4F8BFF 52%,#2C5FD0 
 /** 枠・光・見出し・地・判・残り時間の点線（ボードの FR・GL・CH・BGS・STC・TC）*/
 const FR: Record<Tone, string> = {
   E: 'linear-gradient(120deg,#E8323C 0 30%,#FFFFFF 30% 46%,#FFD86B 46% 100%)',
+  L: 'linear-gradient(120deg,#FF8A3C 0%,#E8323C 100%)',
   H: 'linear-gradient(120deg,#C77DFF 0%,#4F8BFF 50%,#00E5FF 100%)',
   F: 'linear-gradient(90deg,#FFD84A 0 14px,#FF5A6E 14px calc(100% - 14px),#FFD84A calc(100% - 14px))',
   Z: '#A9B09A',
@@ -31,10 +32,10 @@ const FR: Record<Tone, string> = {
   M: 'linear-gradient(120deg,#4F8BFF 0%,#F1F7FF 46%,#FF5068 100%)',
 };
 const GL: Record<Tone, string> = {
-  E: 'rgba(255,138,60,.5)', H: 'rgba(199,125,255,.5)', F: 'rgba(255,90,110,.55)', Z: 'rgba(169,176,154,.3)', N: 'rgba(0,229,255,.4)',
+  E: 'rgba(255,138,60,.5)', L: 'rgba(255,138,60,.45)', H: 'rgba(199,125,255,.5)', F: 'rgba(255,90,110,.55)', Z: 'rgba(169,176,154,.3)', N: 'rgba(0,229,255,.4)',
   R: 'rgba(255,80,104,.5)', G: 'rgba(255,216,107,.6)', T: 'rgba(79,139,255,.5)', M: 'rgba(79,139,255,.55)',
 };
-const CH: Record<Tone, string> = { E: GOLD, H: PUR, F: GOLD, Z: TIN, N: CY, R: REDC, G: GOLD, T: BLUE, M: BLUE };
+const CH: Record<Tone, string> = { E: GOLD, L: GOLD, H: PUR, F: GOLD, Z: TIN, N: CY, R: REDC, G: GOLD, T: BLUE, M: BLUE };
 const BGS: Partial<Record<Tone, string>> = {
   Z: 'linear-gradient(180deg,#2B3026,#14170F)', F: 'linear-gradient(180deg,#3A0A18,#14040A)', G: 'linear-gradient(180deg,#4A0C16,#16040A)',
 };
@@ -44,7 +45,7 @@ const STC: Partial<Record<Tone, CSSProperties>> = {
   Z: { background: '#A9B09A', color: '#181B12', boxShadow: '3px 3px 0 #4C523F' },
   G: { background: '#E8323C', color: '#FFFFFF', boxShadow: '3px 3px 0 #5A0A1C' },
 };
-const TC: Record<Tone, string> = { E: '#FFD86B', H: '#C77DFF', F: '#FF5A6E', Z: '#A9B09A', N: '#00E5FF', R: '#FF5068', G: '#FFD86B', T: '#4F8BFF', M: '#9FC0FF' };
+const TC: Record<Tone, string> = { E: '#FFD86B', L: '#FFD86B', H: '#C77DFF', F: '#FF5A6E', Z: '#A9B09A', N: '#00E5FF', R: '#FF5068', G: '#FFD86B', T: '#4F8BFF', M: '#9FC0FF' };
 
 /** 札ごとの色・アイコンの動き・地の飾り・外の飾り・枠の揺れ（ボード R02 の s1〜s4）*/
 const LOOK: Record<NyLook, { k: Tone; ic?: string; inner?: 'wave' | 'fog' | 'sheen' | 'start' | 'dark'; outer?: ('bub' | 'burst' | 'conf' | 'saca' | 'bub1')[]; body?: 'shake' | 'shake2' }> = {
@@ -57,6 +58,7 @@ const LOOK: Record<NyLook, { k: Tone; ic?: string; inner?: 'wave' | 'fog' | 'she
   ticket: { k: 'G', ic: 'nt-drop2', inner: 'sheen', outer: ['burst'] },
   mini: { k: 'M', ic: 'nt-drop2', outer: ['burst'] },
   entry: { k: 'N', ic: 'nt-spin' },
+  last: { k: 'L', ic: 'nt-slide', inner: 'wave' },
   team: { k: 'R', ic: 'nt-slam' },
   draft: { k: 'N', ic: 'nt-unroll' },
   start: { k: 'E', ic: 'nt-horai', inner: 'start' },
@@ -157,6 +159,8 @@ function icon(look: NyLook, img?: string): ReactNode {
       return plain(`${A}mini.png`, 33, 47);
     case 'entry':
       return pix(`${A}voyage.png`, 48, 48);
+    case 'last':
+      return pix(`${A}ship.png`, 76, 56);
     case 'draft':
     case 'day':
       return pix(`${A}report.png`, 48, 48);
@@ -290,7 +294,8 @@ export function NyToastCard({ item, more = 0, peek = false, wide, out = false, o
           <span className="nt-px" style={{ display: 'block', padding: 4, background: FR[k] }}>
             <span className="nt-px nt-body" style={{ background: BGS[k] ?? 'linear-gradient(180deg,#12244F,#050B1C)' }}>
               {inner}
-              <span className="nt-px2 nt-well" style={{ background: `radial-gradient(circle,${GL[k]},rgba(2,5,14,.9) 76%)` }}>
+              {/* LAST CALL の船だけは枠なしで大きく（R09 案 A）*/}
+              <span className={look === 'last' ? undefined : 'nt-px2 nt-well'} style={look === 'last' ? { position: 'relative', flex: 'none' } : { background: `radial-gradient(circle,${GL[k]},rgba(2,5,14,.9) 76%)` }}>
                 {look === 'day' && <span className="nt-sunr" />}
                 <span className={L.ic ?? (look === 'taken' || look === 'taken3' || look === 'captured' ? '' : 'nt-pop')} style={{ display: 'block', position: 'relative' }}>
                   {icon(look, ny.img)}

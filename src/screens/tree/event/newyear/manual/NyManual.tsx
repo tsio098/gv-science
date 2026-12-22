@@ -18,7 +18,8 @@ function fit() {
   return Math.min(window.innerWidth / W, window.innerHeight / H);
 }
 
-export function NyManual({ onClose }: { onClose: () => void }) {
+/** onApply = まだ申し込んでいない子だけ。下の「きまり」が「申請」になる（12-23 先生）*/
+export function NyManual({ onClose, onApply }: { onClose: () => void; onApply?: () => void }) {
   const [k, setK] = useState(fit);
   useEffect(() => {
     const on = () => setK(fit());
@@ -28,7 +29,7 @@ export function NyManual({ onClose }: { onClose: () => void }) {
   return (
     <div role="dialog" aria-modal="true" aria-label="遊び方" style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#02050E', overflow: 'hidden' }}>
       <div style={{ position: 'absolute', left: '50%', top: '50%', width: W, height: H, marginLeft: -W / 2, marginTop: -H / 2, transform: `scale(${k})` }}>
-        <DcBoard name={ENTRY} ctx={CTX} $close={onClose} />
+        <DcBoard name={ENTRY} ctx={CTX} $close={onClose} apply={!!onApply} $apply={onApply} />
       </div>
     </div>
   );

@@ -10,7 +10,7 @@ import * as XT from '../event/xmas/xmasToastSeq';
 import { toastSpeed } from './labSpeed';
 import { ToastLayer } from './TrophyToast';
 import { XmasWinScene } from './XmasToast';
-import { isPartyToast, mergeToasts, pickToast, seaToastN, toastMs, type ToastItem, type ToastPick } from './toastQueue';
+import { isPartyToast, isStaleNy, mergeToasts, pickToast, seaToastN, toastMs, type ToastItem, type ToastPick } from './toastQueue';
 import { reportRead } from '../event/xmas/xmasReportOpen';
 import { NY_SEQ, nySfx } from '../event/newyear/nySfx';
 import type { NyOpen } from './toastQueue';
@@ -195,7 +195,8 @@ export function useToasts({
   useEffect(() => {
     if (cur || paused || !queue.length) return;
     // 待っている間にその回のレポートを読んだ（ふりかえりを開いた）REPORT は出さない
-    const live = queue.filter((t) => t.kind !== 'xmasReport' || !reportRead.has(Number(t.xmas?.open?.slice(6))));
+    // お正月の申請の通知は、待っている間に締め切りを過ぎたら出さない
+    const live = queue.filter((t) => (t.kind !== 'xmasReport' || !reportRead.has(Number(t.xmas?.open?.slice(6)))) && !isStaleNy(t, queue, Date.now()));
     if (live.length !== queue.length) {
       setQueue(live);
       return;

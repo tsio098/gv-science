@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sortToasts, mergeToasts, pickToast, toastMs, toastNameSize, toastWidth } from '../src/screens/tree/trophy/toastQueue.ts';
+import { sortToasts, isStaleNy, mergeToasts, pickToast, toastMs, toastNameSize, toastWidth } from '../src/screens/tree/trophy/toastQueue.ts';
 
 const tr = (key, grade, main = 'すべては最善') => ({ key, kind: 'trophy', grade, head: 'TROPHY GET!', main });
 const note = (key, kind = 'node') => ({ key, kind, head: 'NODE OPEN!', main: '気体の性質' });
@@ -156,4 +156,13 @@ test('お正月の終わり: RESULT → VICTORY は畳まずトロフィーよ�
     q = p.rest;
   }
   assert.deepEqual(order, ['r', 'v', 'mvp+win+d6', 't']);
+});
+
+test('お正月の申請: 締め切りを過ぎた札・LAST CALL が来たあとの ENTRY OPEN は出さない', () => {
+  const ny = (look, until) => ({ key: look, kind: 'nyNote', head: look, main: look, ny: { look, until } });
+  const entry = ny('entry', 100), last = ny('last', 100), start = ny('start');
+  const live = (q, now) => q.filter((t) => !isStaleNy(t, q, now)).map((t) => t.key);
+  assert.deepEqual(live([entry, start], 99), ['entry', 'start']);
+  assert.deepEqual(live([entry, last, start], 99), ['last', 'start']);
+  assert.deepEqual(live([entry, last, start], 100), ['start']);
 });

@@ -15,7 +15,7 @@ import { NyInvite, NyInvited } from './NyInvite';
 // 説明書ムービー（ボード U00 をそのまま・27 画面ぶん）は開いたときだけ読む
 // 読めなかったら（電波・本番の入れ替え直後など）説明書だけ閉じて、申請の画面はそのまま使える。次に押したら読み直す（Codex 12-20 ⑥）
 const loadManual = () => lazy(() => import('./manual/NyManual').then((m) => ({ default: m.NyManual }), () => ({
-  default: function NyManualFail({ onClose }: { onClose: () => void }) {
+  default: function NyManualFail({ onClose }: { onClose: () => void; onApply?: () => void }) {
     useEffect(() => { NyManual = loadManual(); onClose(); }, [onClose]);
     return <></>;
   },
@@ -289,7 +289,8 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   const resultNews = sc === 'result' && screen === 'auto';   // 生徒は翌朝の知らせを見終えてから結果の画面
   const manualEl = manual && (
     <Suspense fallback={<div className="tr-center" style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#02050E' }}><div className="tr-spinner" /></div>}>
-      <NyManual onClose={() => setManual(false)} />
+      {/* まだ申し込んでいない子は「きまり」が「申請」に。閉じれば下が申請の画面（P00・P01・P02）*/}
+      <NyManual onClose={() => setManual(false)} onApply={view.phase === 'apply' && !view.me && view.can && !invited ? () => setManual(false) : undefined} />
     </Suspense>
   );
   // 誘いのカードから来た（N04）・友達を誘う（N02）は、ほかの画面の代わりに出す

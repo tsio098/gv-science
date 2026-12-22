@@ -247,6 +247,7 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
     },
     { label: 'お正月 ENTRY・TEAM・DRAFT', items: () => nyNotes([
       { key: 'ny_entry:1', type: 'entry', until: Date.parse('2026-12-24T00:00:00+09:00') },
+      { key: 'ny_entry:last', type: 'entry', until: Date.parse('2026-12-24T00:00:00+09:00'), last: true },
       { key: 'ny_team:1', type: 'team', how: 'added', team: NY_LAB_TEAM, lead: 'かいと' },
       { key: 'ny_team:1', type: 'team', how: 'assigned', team: NY_LAB_TEAM, size: 6, lv: 2 },
       { key: 'ny_draft:1', type: 'draft', team: NY_LAB_TEAM, until: Date.now() + 2 * 3600e3 },
@@ -289,7 +290,7 @@ export function FxLabScreen({ grade, nickname, subject, subjectName, season, onT
 
   /** お正月の見本: 既読を送らない・タップで移動しない・キーを毎回変える */
   function nyLab(t: ToastItem): ToastItem {
-    return { ...t, key: `${t.key}:lab:${Date.now()}:${Math.random()}`, trophy: undefined, moreTrophies: undefined, ny: t.ny ? { ...t.ny, open: null, seenKeys: undefined } : undefined };
+    return { ...t, key: `${t.key}:lab:${Date.now()}:${Math.random()}`, trophy: undefined, moreTrophies: undefined, ny: t.ny ? { ...t.ny, open: null, seenKeys: undefined, until: undefined } : undefined };
   }
   function nyNotes(list: NyNoticeItem[]): ToastItem[] {
     return list.map((n) => nyNoticeToast(n)).filter((t): t is ToastItem => !!t).map(nyLab);
