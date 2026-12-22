@@ -297,27 +297,36 @@ const nyHexes = (boss: boolean) => {
   return out;
 };
 const NY_HEX = nyHexes(false), NY_HEX_BOSS = nyHexes(true);
+/** 申請の締め切り・開戦（Proxy の NY_TEAM_TIMES.close・NY_TIMES.start）と、Proxy がお正月のノードを返し始める時刻（events.js の nodeFrom）*/
+const NY_CLOSE_AT = Date.parse('2026-12-24T00:00:00+09:00');
+const NY_START_AT = Date.parse('2026-12-25T00:00:00+09:00');
+export const NY_NODE_FROM = Date.parse('2026-12-26T00:00:00+09:00');
 const NY_PX2 = 'polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 2px) calc(100% - 4px),calc(100% - 2px) calc(100% - 2px),calc(100% - 4px) calc(100% - 2px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 4px),0 calc(100% - 4px),0 4px,2px 4px,2px 2px,4px 2px)';
 
 /**
  * お正月のノード（ボード T01b・ロゴ H2 の小さな版・72×72・12/26 0:00 から）:
  *   play = シアンの縁と光・右上に六角の印・下の目盛りが今日の残り回数 / used = 縁と絵を暗く・目盛りは空（5:00 にまた点く）/
  *   boss = 紅の縁と印・盤面に紅のマス・BOSS（12/29 5:00〜の 1 日）/ final = 金の縁・FINAL / end = 金の縁・太陽が金の満月形・下に冠・END
+ * entry = 申請の受付 12/22〜12/25（12-23 先生「申し込みの入口はノード」・クリスマスの真下）: 絵は play のまま・左上 ENTRY（12/24 からはなし・12/25 は D1）・下に締め切りまでの残り
  * Claude の仮: 目盛りの数は 1 日の回数（アイテムの分も）・boss / final の日も残りの回数を縁の色で点ける（ボードは空の目盛り）
  */
-function NewyearNode({ state, x, y, onOpen }: { state: SeasonEventState; x: number; y: number; onOpen: () => void }) {
-  const ny = state.newyear;
+export function NewyearNode({ state, x, y, onOpen }: { /** null = 申請の期間（クリスマスのノードと一緒に出す）*/ state: SeasonEventState | null; x: number; y: number; onOpen: () => void }) {
+  const now = useEvNow();
+  const ny = state?.newyear;
   const day = Math.max(1, ny?.day ?? 1);
-  const st = nyHomeState(state.event?.phase, { day, left: ny?.left });
+  const entry = !state && now < NY_START_AT;
+  const label = !entry ? '' : now < NY_CLOSE_AT ? `締め切り ${evLeftText(NY_CLOSE_AT, now)}` : `${evMd(NY_START_AT)} から`;
+  const st = nyHomeState(state?.event?.phase, { day, left: ny?.left });
   const c = st === 'boss' ? '#E8323C' : st === 'final' || st === 'end' ? '#FFD86B' : st === 'used' ? 'rgba(0,229,255,.45)' : '#00E5FF';
   const glow = st === 'boss' ? 'rgba(232,50,60,.65)' : st === 'end' ? 'rgba(255,216,107,.7)' : st === 'final' ? 'rgba(255,216,107,.55)' : st === 'used' ? 'rgba(0,229,255,.18)' : 'rgba(0,229,255,.55)';
-  const tag = st === 'boss' ? 'BOSS' : st === 'final' ? 'FINAL' : st === 'end' ? 'END' : `D${day}`;
+  const tag = st === 'boss' ? 'BOSS' : st === 'final' ? 'FINAL' : st === 'end' ? 'END' : entry ? (now < NY_CLOSE_AT ? 'ENTRY' : '') : `D${day}`;
   const tagColor = st === 'boss' ? '#FF5068' : st === 'final' || st === 'end' ? '#FFD86B' : st === 'used' ? '#8A9AC8' : '#00E5FF';
   const total = ny?.total ?? 0, left = st === 'used' ? 0 : ny?.left ?? 0;
   const pip = st === 'boss' || st === 'final' ? c : '#00E5FF';
   const badge = st === 'play' || st === 'boss';
   const aria =
     st === 'end' ? 'RULE THE WAVES（終了・結果）を開く'
+      : entry ? `RULE THE WAVES（${label}）の申請を開く`
       : `RULE THE WAVES（${st === 'boss' ? 'ボスが出た日' : st === 'final' ? '最終日' : `DAY ${day}`}${ny?.left != null ? `・今日あと ${ny.left} 回` : ''}）を開く`;
   const corner = (pos: CSSProperties, bw: string) => <span aria-hidden="true" style={{ position: 'absolute', width: 5, height: 5, borderColor: c, borderStyle: 'solid', borderWidth: bw, ...pos }} />;
   return (
@@ -357,6 +366,7 @@ function NewyearNode({ state, x, y, onOpen }: { state: SeasonEventState; x: numb
         <span className="ev-arc" style={{ fontSize: 5, lineHeight: 1, letterSpacing: '.6em', marginRight: '-.6em', color: '#FFF3C4', whiteSpace: 'nowrap' }}>RULE THE</span>
         <span className="ev-arc" style={{ fontSize: 12, lineHeight: 1, color: '#E8EEFF', textShadow: '0 0 6px rgba(0,229,255,.6)' }}>WAVES</span>
       </span>
+      {label && <span className="ev-dot ev-node-days" style={{ color: '#9FF6FF' }}>{label}</span>}
     </button>
   );
 }

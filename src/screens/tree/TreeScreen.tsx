@@ -36,7 +36,7 @@ import {
   RETRO,
   BRAND,
 } from './treeTheme';
-import { EventNode, eventNodeState, isBottleEvent, isXmasEvent } from './event/EventNode';
+import { EventNode, NewyearNode, NY_NODE_FROM, eventNodeState, isBottleEvent, isNewyearEvent, isXmasEvent } from './event/EventNode';
 import { PxBottle } from './event/BottleParts';
 import { AbyssLockedSheet } from './event/AbyssLockedSheet';
 import { PxLock } from './event/EvParts';
@@ -47,6 +47,8 @@ import { AiNode } from './ai/AiNode';
 const EV_NODE_W = 124;
 const EV_CUBE_DX = 29;
 const EV_GAP = 16;
+/** クリスマスのノード（絵 72・ロゴ・残り時間）の上端から、真下のお正月のノードの上端まで */
+const EV_BELOW = 132;
 /** 目印を止める上下の位置（上はヘッダーのボタンの下・下は画面の下端から）*/
 const EV_MARK_TOP = 96;
 const EV_MARK_BOTTOM = 24;
@@ -134,6 +136,8 @@ export function TreeScreen(props: Props) {
   //   イベントの立方体を 16px あけて置き、立方体の上端を長方形の上辺にそろえる。
   //   生物基礎だけは横は前の位置（根の分野の右上）のまま、縦は他の科目と同じ（長方形の上辺）
   const showEvent = props.stage === 'front' && !!props.seasonEvent && eventNodeState(props.seasonEvent) != null;
+  // お正月の申し込みの入口（12-23 先生）: 12/26 0:00 に Proxy がお正月のノードを返すまで、クリスマスの真下に
+  const showNy = props.stage === 'front' && !!props.onNewyear && !isNewyearEvent(props.seasonEvent) && Date.now() < NY_NODE_FROM;
   // ABYSS が未開放のときの鍵つきのボタン（B12）: 化学・生物で、ボトルのイベント中か欠片を持っているとき
   const abyssFragment = props.progress.abyss?.fragment ?? null;
   const showAbyssLock =
@@ -156,7 +160,7 @@ export function TreeScreen(props: Props) {
   // スマホは初めの表示で左右が隠れる（幅 320px で 140px）→ 隠れない所まで寄せる（地学基礎の左の列は外にはみ出す・Codex 12-02）
   const aiX = Math.max(wide ? 42 : (treeW - 320) / 2 + 30, rootMinX - aiCol < 70 ? rootMinX - 90 : aiCol);
   const aiY = geom.y(topLayer);
-  const canvasW = showEvent ? Math.max(treeW, evX + EV_NODE_W + EV_GAP) : treeW;
+  const canvasW = showEvent || showNy ? Math.max(treeW, evX + EV_NODE_W + EV_GAP) : treeW;
   const canvasH = Math.max(geom.h, showArena ? arenaY + 130 : geom.y(maxLayer) + 170);
 
   // イベントの目印（2026-10-21 先生がモックの B を選択）: イベントの立方体が画面の右の外にあるとき、画面の右端に「HALLOWEEN ›」の札を重ねる。
@@ -467,6 +471,18 @@ export function TreeScreen(props: Props) {
                 }}
               />
             )}
+            {showNy && (
+              <NewyearNode
+                state={null}
+                x={evX}
+                y={evY + EV_BELOW}
+                onOpen={() => {
+                  setMenu(false);
+                  onSelect(null);
+                  props.onNewyear?.();
+                }}
+              />
+            )}
             {showAi && (
               <AiNode
                 cx={aiX}
@@ -672,7 +688,7 @@ export function TreeScreen(props: Props) {
               アイコンの着せ替え
             </button>
           )}
-          {props.onNewyear && (
+          {props.onNewyear && !showNy && (
             <button
               type="button"
               role="menuitem"
