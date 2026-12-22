@@ -77,5 +77,9 @@ export const NY_POS = {
   tip: { width: 360, listWidth: 480, listMaxHeight: 500 },
 } as const;
 
-/** 札（nyStatusFx）の行き先の計算に使う倍率。今は s.width / 390 の固定なので、舞台の設計の幅を渡す */
-export const nyStageK = (stage: HTMLElement, designW: number) => stage.getBoundingClientRect().width / designW || 1;
+/** 状態の札・その場の知らせ（nyStatusFx）の位置。出る場所だけ写し、続けて出た分の段の間はスマホと同じ。
+ *  side = 札は x（自分 122・相手 254〜256）・知らせは y（相手 214〜・自分 440〜）で分ける */
+export function nyTagAt(kind: NyBattle, t: { x: number; y: number; note?: boolean }): { x: number; y: number } {
+  const foe = t.note ? t.y < 400 : t.x >= 200, y0 = foe ? 214 : t.note ? 440 : 548, q = nyMap(kind, t.x, y0);
+  return { x: Math.round(q.x), y: Math.min(800, Math.round(q.y + t.y - y0)) };
+}

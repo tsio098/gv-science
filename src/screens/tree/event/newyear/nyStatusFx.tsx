@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { NY_BONUS, NY_PART } from './nyPartText';
 import { NY_DUEL_PASSIVE, NY_DUEL_TOKKO } from './nyDuelText';
 
-export interface NyStTag { id: number; up: boolean; name: string; add: string; c: string; x: number; y: number; to: [number, number] | null; /** その場の知らせ（試作の note）: 小さめ・チップへ飛ばず 1 秒で消える */ note?: boolean; out?: boolean }
+export interface NyStTag { id: number; up: boolean; name: string; add: string; c: string; x: number; y: number; /** 行き先（舞台の座標）*/ to: [number, number] | null; /** その場の知らせ（試作の note）: 小さめ・チップへ飛ばず 1 秒で消える */ note?: boolean; out?: boolean }
 
 /** 札を出す。target = チップの data-st（無ければ row = チップの列の data-strow）。land = チップへ着いたとき */
 export function nyStatusTag(o: {
@@ -22,10 +22,10 @@ export function nyStatusTag(o: {
   o.set([...o.get(), { ...tag, to: null }]);
   o.later(620, () => {
     const st = o.stage, el = st?.querySelector<HTMLElement>(`[data-st="${o.target}"]`) ?? st?.querySelector<HTMLElement>(`[data-strow="${o.row}"]`);
-    let to: [number, number] = [0, 0];
+    let to: [number, number] = [tag.x, tag.y];
     if (st && el) {
-      const s = st.getBoundingClientRect(), e = el.getBoundingClientRect(), k = s.width / 390 || 1;
-      to = [Math.round((e.left + e.width / 2 - s.left) / k - tag.x), Math.round((e.top + e.height / 2 - s.top) / k - tag.y)];
+      const s = st.getBoundingClientRect(), e = el.getBoundingClientRect(), k = s.width / st.offsetWidth || 1;
+      to = [Math.round((e.left + e.width / 2 - s.left) / k), Math.round((e.top + e.height / 2 - s.top) / k)];
     }
     o.set(o.get().map((t) => (t.id === tag.id ? { ...t, to } : t)));
     o.later(250, () => { o.set(o.get().filter((t) => t.id !== tag.id)); o.land(); });
@@ -38,14 +38,15 @@ export function nyNote(o: { get: () => NyStTag[]; set: (l: NyStTag[]) => void; l
   o.set([...o.get(), { id: o.id, up: o.side === 'bas', name: o.text, add: '', c: o.c, x: 195, y, to: null, note: true }]);
   o.later(1000, () => { o.set(o.get().map((t) => (t.id === o.id ? { ...t, out: true } : t))); o.later(260, () => o.set(o.get().filter((t) => t.id !== o.id))); });
 }
-export function NyStTags({ tags }: { tags: NyStTag[] }) {
+/** at = 出す位置の写し（iPad 横）*/
+export function NyStTags({ tags, at = (t) => t }: { tags: NyStTag[]; at?: (t: NyStTag) => { x: number; y: number } }) {
   return (
     <>
-      {tags.map((t) => (
-        <div key={t.id} aria-hidden="true" className={t.note ? 'nyst-tag nyst-note' : 'nyst-tag'} style={{ left: t.x, top: t.y, ['--c' as string]: t.c, ...(t.out ? { animation: 'nyst-fade .24s steps(3,end) forwards' } : t.to ? { animation: 'none', transform: `translate(calc(-50% + ${t.to[0]}px), calc(-50% + ${t.to[1]}px)) scale(.45)` } : { animation: `${t.up ? 'nyst-tagUp' : 'nyst-tagDown'} .42s steps(3,end) forwards` }) }}>
+      {tags.map((t) => { const p = at(t); return (
+        <div key={t.id} aria-hidden="true" className={t.note ? 'nyst-tag nyst-note' : 'nyst-tag'} style={{ left: p.x, top: p.y, ['--c' as string]: t.c, ...(t.out ? { animation: 'nyst-fade .24s steps(3,end) forwards' } : t.to ? { animation: 'none', transform: `translate(calc(-50% + ${t.to[0] - p.x}px), calc(-50% + ${t.to[1] - p.y}px)) scale(.45)` } : { animation: `${t.up ? 'nyst-tagUp' : 'nyst-tagDown'} .42s steps(3,end) forwards` }) }}>
           <b>{t.up ? '▲' : '▼'}</b><span>{t.name}</span>{t.add && <i>{t.add}</i>}
         </div>
-      ))}
+      ); })}
     </>
   );
 }
@@ -71,17 +72,19 @@ export const nyTraitTip = (x: NyTrait, desc: Record<string, string>) => {
 };
 
 /** タップで出す説明の札（板 K03c・I04 の tip と同じ枠）。list があれば名前と説明を並べる（パッシブスキルの一覧）*/
-export interface NyTip { top: number; ink: string; name: string; eff: string; list?: { name: string; desc: string; sub?: string }[] }
-export function NyTipCard({ tip, onClose }: { tip: NyTip; onClose: () => void }): ReactNode {
+export interface NyTip { top: number; /** iPad 横（NyTipCard の wide）の位置。bottom があれば下から */ wide?: { left: number; top?: number; bottom?: number }; ink: string; name: string; eff: string; list?: { name: string; desc: string; sub?: string }[] }
+export function NyTipCard({ tip, onClose, wide = false }: { tip: NyTip; onClose: () => void; wide?: boolean }): ReactNode {
+  const pos = wide ? { ...(tip.wide ?? { left: 28, top: 128 }), width: tip.list ? 480 : 360, maxHeight: tip.list ? 500 : 340, padding: tip.list ? '18px 20px' : '14px 16px', gap: tip.list ? 12 : 7 } : { left: 20, top: tip.top, width: tip.list ? 350 : undefined, maxWidth: 350, maxHeight: 340, padding: '8px 12px', gap: 4 };
+  const z = wide ? { h: tip.list ? 17 : 16, n: 16, d: 14 } : { h: 13, n: 13, d: 12 };
   return (
-    <button type="button" onClick={(e) => { e.stopPropagation(); onClose(); }} aria-live="polite" style={{ position: 'absolute', left: 20, top: tip.top, width: tip.list ? 350 : undefined, maxWidth: 350, maxHeight: 340, overflowY: 'auto', boxSizing: 'border-box', padding: '8px 12px', border: `1px solid ${tip.ink}`, background: '#0A1328', color: '#E8EEFF', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4, cursor: 'pointer', zIndex: 3 }}>
-      <span style={{ fontSize: 13, lineHeight: 1.2, color: tip.ink }}>{tip.name}</span>
-      {tip.eff && <span style={{ fontSize: 12, lineHeight: 1.5, color: '#C8D2F0' }}>{tip.eff}</span>}
+    <button type="button" onClick={(e) => { e.stopPropagation(); onClose(); }} aria-live="polite" style={{ position: 'absolute', ...pos, overflowY: 'auto', boxSizing: 'border-box', border: `1px solid ${tip.ink}`, background: '#0A1328', color: '#E8EEFF', textAlign: 'left', display: 'flex', flexDirection: 'column', cursor: 'pointer', zIndex: 3 }}>
+      <span style={{ fontSize: z.h, lineHeight: 1.2, color: tip.ink }}>{tip.name}</span>
+      {tip.eff && <span style={{ fontSize: z.d, lineHeight: 1.5, color: '#C8D2F0' }}>{tip.eff}</span>}
       {tip.list?.map((x) => (
         <span key={x.name} style={{ display: 'flex', flexDirection: 'column', gap: 2, borderTop: '1px solid #1C2C58', paddingTop: 6, marginTop: 2 }}>
-          <span style={{ fontSize: 13, lineHeight: 1.2 }}>{x.name}</span>
-          <span style={{ fontSize: 12, lineHeight: 1.5, color: '#C8D2F0' }}>{x.desc}</span>
-          {x.sub && <span style={{ fontSize: 12, lineHeight: 1.5, color: '#FFD86B' }}>{x.sub}</span>}
+          <span style={{ fontSize: z.n, lineHeight: 1.2 }}>{x.name}</span>
+          <span style={{ fontSize: z.d, lineHeight: 1.5, color: '#C8D2F0' }}>{x.desc}</span>
+          {x.sub && <span style={{ fontSize: z.d, lineHeight: 1.5, color: '#FFD86B' }}>{x.sub}</span>}
         </span>
       ))}
     </button>

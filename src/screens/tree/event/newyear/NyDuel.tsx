@@ -16,7 +16,8 @@ import { NY_DUEL, NY_DUEL_SCALE, NY_DUEL_STATE } from './nyDuelText';
 import { CHIP, chipVal, TimerChip } from './NyBoss';
 import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
-import { useNyWide } from './nyWide';
+import { NY_POS, nyFxAt, nyPopAt, nyTagAt, useNyWide } from './nyWide';
+import { WideBg, WideHp, WideSlot, WideTop, WidePick, nyWideAnim, nyWideStage, wideBody } from './NyWideBattle';
 import { nyCoinSfx } from './nySfx';
 import { NY_BATTLE_SFX, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
 import '../../../../styles/tree-newyear-play.css';
@@ -346,6 +347,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const [err, setErr] = useState<string | null>(null);
   const [end, setEnd] = useState<NyDuelView | null>(init.done ? init : null);
   const [scale, setScale] = useState(1);
+  const wide = useNyWide();   // iPad 横: 同じ部品の中で置き場所だけ変える（回しても対戦・選んだスキルが残る）
   const [over, setOver] = useState(false);   // 選ぶ時間（60 秒）が過ぎた → Proxy が終えるのを待つ
   const [due, setDue] = useState(() => dueOf(init));
   const vRef = useRef(v);
@@ -365,7 +367,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const rm = useRef(typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const pid = useRef(0);
   useEffect(() => {
-    const fit = () => setScale(Math.min(window.innerWidth / 390, window.innerHeight / 844));
+    const fit = () => { setScale(Math.min(window.innerWidth / 390, window.innerHeight / 844)); paint(); };
     fit();
     window.addEventListener('resize', fit);
     const T = timers.current;
@@ -642,7 +644,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const engage = async () => {
     if (busy || end || over) return;
     if (Date.now() >= due) { setOver(true); setOpen(0); return; }   // タイマーの次の刻みより先に押されても締め切りを過ぎたら送らない
-    setBusy(true); setOpen(0); setErr(null);
+    setBusy(true); setOpen(0); setErr(null); setTip(null);
     if (stale.current) { await reload(); setBusy(false); return; }
     const mine = picks.slice(0, v.slots?.n ?? 2);
     let r: NyDuelView;
@@ -701,28 +703,29 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const pvMe = nyPassives(wear?.me.all ?? wear?.me.parts ?? [], true), pvEn = nyPassives(wear?.foe.parts ?? [], true);
   /** 形質（守・避・攻）のチップ: 1 つずつ・数を入れる。型は記録の bf・数は st.tr（古い Proxy は数なし）*/
   const trOf = (sd: 'en' | 'me') => { const k = sd === 'me' ? 'me' : 'foe'; return nyTraits({ kata: sc.bf[k].kata, tr: (sc.st[k] as { tr?: unknown }).tr }); };
+  const TIP_EN = { left: 410, top: 438 }, TIP_ME = { left: 28, bottom: 148 };   // 板 iP33。自分の札は下から（長い説明がチップと HP に重ならない）
   const tips: Record<string, NyTip> = {
     // 相手・自分を押すとパッシブスキル（相手のアイテムの枠のパーツは Proxy から来ない）
-    'pv-en': { top: 300, ink: fc, name: foe.name + ' のパッシブスキル', eff: '', list: [NY_DUEL_SCALE, ...pvEn] },
-    'pv-me': { top: 250, ink: '#00E5FF', name: 'あなたのパッシブスキル', eff: '', list: [NY_DUEL_SCALE, ...pvMe] },
-    'psn-en': { top: 338, ink: '#C77DFF', name: '毒 ' + sc.poison.foe, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.foe * 1.25}・特攻のパーツの分は別）· 4 まで` },
-    'psn-me': { top: 572, ink: '#C77DFF', name: '毒 ' + sc.poison.me, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.me * 1.25}・特攻のパーツの分は別）· 4 まで` },
+    'pv-en': { top: 300, wide: { left: 28, top: 146 }, ink: fc, name: foe.name + ' のパッシブスキル', eff: '', list: [NY_DUEL_SCALE, ...pvEn] },
+    'pv-me': { top: 250, wide: { left: 28, top: 146 }, ink: '#00E5FF', name: 'あなたのパッシブスキル', eff: '', list: [NY_DUEL_SCALE, ...pvMe] },
+    'psn-en': { top: 338, wide: TIP_EN, ink: '#C77DFF', name: '毒 ' + sc.poison.foe, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.foe * 1.25}・特攻のパーツの分は別）· 4 まで` },
+    'psn-me': { top: 572, wide: TIP_ME, ink: '#C77DFF', name: '毒 ' + sc.poison.me, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.me * 1.25}・特攻のパーツの分は別）· 4 まで` },
     ...Object.fromEntries((['en', 'me'] as const).flatMap((sd) => {
       const b = sc.bf[sd === 'me' ? 'me' : 'foe'], top = sd === 'en' ? 338 : 572, kn = b.kata.map((x) => x + '型');
       return [
-        ['koh-' + sd, { top, ink: '#C9D6EA', name: '甲 ' + b.koh, eff: NY_DUEL_STATE['甲'] }],
-        ['kata-' + sd, kn.length === 1 ? { top, ink: '#3DF29A', name: kn[0], eff: NY_DUEL_STATE[kn[0]] ?? '' } : { top, ink: '#3DF29A', name: kn.join('・'), eff: '', list: kn.map((n) => ({ name: n, desc: NY_DUEL_STATE[n] ?? '' })) }],
-        ...trOf(sd).map((x) => [`tr${x.t}-${sd}`, { top, ink: x.c, ...nyTraitTip(x, NY_DUEL_STATE) }]),
+        ['koh-' + sd, { top, wide: sd === 'en' ? TIP_EN : TIP_ME, ink: '#C9D6EA', name: '甲 ' + b.koh, eff: NY_DUEL_STATE['甲'] }],
+        ['kata-' + sd, kn.length === 1 ? { top, wide: sd === 'en' ? TIP_EN : TIP_ME, ink: '#3DF29A', name: kn[0], eff: NY_DUEL_STATE[kn[0]] ?? '' } : { top, wide: sd === 'en' ? TIP_EN : TIP_ME, ink: '#3DF29A', name: kn.join('・'), eff: '', list: kn.map((n) => ({ name: n, desc: NY_DUEL_STATE[n] ?? '' })) }],
+        ...trOf(sd).map((x) => [`tr${x.t}-${sd}`, { top, wide: sd === 'en' ? TIP_EN : TIP_ME, ink: x.c, ...nyTraitTip(x, NY_DUEL_STATE) }]),
       ];
     })),
     ...Object.fromEntries((['en', 'me'] as const).flatMap((sd) => EX.map((c) => {
       const val = chipVal(exVal(sc.st, c, sd));
-      return [`x-${c.k}-${sd}`, { top: sd === 'en' ? 338 : 572, ink: c.c, name: c.name + (val ? ' ' + val : ''), eff: NY_DUEL_STATE[c.dk ?? c.name] ?? (c.src?.startsWith('part:') ? NY_DUEL[c.src.slice(5)] : '') ?? '' }];
+      return [`x-${c.k}-${sd}`, { top: sd === 'en' ? 338 : 572, wide: sd === 'en' ? TIP_EN : TIP_ME, ink: c.c, name: c.name + (val ? ' ' + val : ''), eff: NY_DUEL_STATE[c.dk ?? c.name] ?? (c.src?.startsWith('part:') ? NY_DUEL[c.src.slice(5)] : '') ?? '' }];
     }))),
-    top: { top: 92, ink: '#FF5068', name: 'トップ −10%', eff: 'いま 1 位のチームの子は、表面確率が 10% 下がる' },
-    tide: { top: 120, ink: '#00E5FF', name: '潮', eff: '9 ラウンド目から、防御のコインの表が毎ラウンド 5% ずつ下がる（両方）。甲は増えない' },
+    top: { top: 92, wide: { left: 28, top: 134 }, ink: '#FF5068', name: 'トップ −10%', eff: 'いま 1 位のチームの子は、表面確率が 10% 下がる' },
+    tide: { top: 120, wide: { left: 180, top: 134 }, ink: '#00E5FF', name: '潮', eff: '9 ラウンド目から、防御のコインの表が毎ラウンド 5% ずつ下がる（両方）。甲は増えない' },
   };
-  const an = (k: string) => sc.an[k] && sc.an[k] !== 'none' ? sc.an[k] : undefined;
+  const an = (k: string) => sc.an[k] && sc.an[k] !== 'none' ? (wide ? nyWideAnim(sc.an[k]) : sc.an[k]) : undefined;
   const T = tip && !end ? tips[tip] : null;
   /** 札を出す・閉じる（ほかの場所を押すと舞台の onClick で閉じる）*/
   const tog = (k: string) => (e: { stopPropagation: () => void }) => { e.stopPropagation(); setTip(tip === k ? null : k); };
@@ -748,12 +751,17 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   };
   const mySlotEl = (no: number) => {
     const key = picks[no - 1] ?? 'tackle', sk = skillOf(key), id = 'me' + no, live = sc.pw[id] != null, gk = key === 'guard';
+    const def = gk ? (sc.bf.me.kata.includes('避') ? [0, 0] : [0]) : sk.coins;
+    if (wide) return (
+      <WideSlot key={no} no={no} num={gk ? null : live ? sc.pw[id] : sk.coins.reduce((a, b) => a + b, 0) || ''} live={live} coins={<Coins id={id} def={def} big />} n={(sc.cs[id] ?? def).length} icon={sk.img}
+        frame={(!busy && !end && sel === no) || sc.act === id ? 'fr_cyan' : no === 1 ? 'fr_gold' : 'fr_steel'} label={sk.short} aria={`枠 ${no}・${sk.name}（押して選ぶ）`} sel={sel === no} onTap={() => { if (busy || end) return; setOpen(no); setTip(null); }} />
+    );
     const frame = open === no || sc.act === id ? 'fr_cyan' : no === 1 ? 'fr_gold' : 'fr_steel', ink = no === 1 ? '#FFD86B' : '#A9B6DC';
     return (
       <div key={no} style={{ position: 'absolute', left: no === 1 ? 265 : 177, top: no === 1 ? 495 : 647, width: 98, height: 136 }}>
         <div style={{ position: 'absolute', left: -10, top: 0, width: 118, height: 20, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
           {!gk && <span className="rj" style={{ fontSize: 30, fontWeight: 700, lineHeight: '20px', color: live ? '#FFF3C4' : '#8A9AC8', textShadow: live ? '0 0 10px rgba(255,216,107,.6)' : 'none' }}>{live ? sc.pw[id] : sk.coins.reduce((a, b) => a + b, 0) || ''}</span>}
-          <Coins id={id} def={gk ? (sc.bf.me.kata.includes('避') ? [0, 0] : [0]) : sk.coins} big />
+          <Coins id={id} def={def} big />
         </div>
         <button type="button" onClick={() => { if (busy || end) return; setOpen(open === no ? 0 : no); setTip(null); }} aria-label={`枠 ${no}・${sk.name}（押して選ぶ）`} aria-expanded={open === no} style={{ position: 'absolute', left: 10, top: 26, width: 78, height: 78, padding: 0, border: 0, margin: 0, background: 'transparent', cursor: 'pointer' }}>
           <img className="nyd-pix" src={sk.img} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 78, height: 78 }} />
@@ -769,6 +777,20 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const enSlotEl = (i: number) => {
     const key = sc.ek[i], id = 'en' + (i + 1), vis = key != null, sk = vis ? skillOf(key!) : null, live = sc.pw[id] != null;
     const ink = sc.act === id ? '#00E5FF' : fc;
+    if (wide) return (
+      <div key={i} style={{ position: 'absolute', ...NY_POS.foeSlots[i], width: 116, height: 150 }}>
+        <div style={{ position: 'absolute', left: 0, top: 0, width: 116, height: 26, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+          {vis && key !== 'guard' && <span className="rj" style={{ fontSize: 30, fontWeight: 700, lineHeight: '26px', color: live ? '#FFF3C4' : '#8A9AC8' }}>{live ? sc.pw[id] : ''}</span>}
+          {vis && sc.cs[id] && <Coins id={id} def={[]} big={sc.cs[id].length <= 4} />}
+        </div>
+        <div style={{ position: 'absolute', left: 19, top: 32, width: 78, height: 78 }}>
+          {vis ? <img className="nyd-pix" src={sk!.img} alt={sk!.name} style={{ position: 'absolute', left: 0, top: 0, width: 78, height: 78 }} />
+            : <span role="img" aria-label="まだ見えない行動" className="rj" style={{ position: 'absolute', left: 4, top: 4, width: 70, height: 70, clipPath: 'polygon(28% 0,72% 0,100% 28%,100% 72%,72% 100%,28% 100%,0 72%,0 28%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 36, fontWeight: 700, color: '#A9B6DC', background: '#050B1C' }}>?</span>}
+          <img className="nyd-pix" src={A + (sc.act === id ? 'fr_cyan' : 'fr_steel') + '.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 78, height: 78 }} />
+        </div>
+        <span aria-hidden="true" style={{ position: 'absolute', left: 10, top: 118, width: 96, height: 26, background: '#0A0A0C', border: `1px solid ${ink}`, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, lineHeight: 1, whiteSpace: 'nowrap', color: '#E8EEFF' }}>{vis ? sk!.short : '？'}</span>
+      </div>
+    );
     return (
       <div key={i} style={{ position: 'absolute', left: 14, top: i === 0 ? 96 : 196, width: 70, height: 96 }}>
         <div style={{ position: 'absolute', left: -12, top: 0, width: 94, height: 16, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
@@ -784,40 +806,59 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       </div>
     );
   };
-  const cur = picks[(open || 1) - 1] ?? 'tackle';
+  const sel = Math.min(open || 1, nSlots);   // iPad 横: 一覧は出たまま（0 = 1 つ目）
+  const cur = picks[sel - 1] ?? 'tackle';
+  /** ENGAGE の絵とボタン（100 角。iPad 横は 1.5 倍で右のパネルに）*/
+  const eng = (
+    <>
+      <svg width="100" height="100" viewBox="0 0 100 100" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '50px 50px', animation: rm.current || busy ? 'none' : 'nyd-engPulse 1.8s ease-out infinite' }}><polygon points="30.9,4.0 69.1,4.0 96.0,30.9 96.0,69.1 69.1,96.0 30.9,96.0 4.0,69.1 4.0,30.9" fill="none" stroke="#FFD86B" strokeWidth="2" /></svg>
+      <svg width="100" height="100" viewBox="0 0 100 100" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '50px 50px', animation: rm.current || busy ? 'none' : 'nyd-engSpin 14s linear infinite' }}><polygon points="29.7,1.0 70.3,1.0 99.0,29.7 99.0,70.3 70.3,99.0 29.7,99.0 1.0,70.3 1.0,29.7" fill="none" stroke="rgba(255,216,107,.55)" strokeWidth="1" /><path d="M50 0V7M50 93V100M0 50H7M93 50H100" stroke="#FFD86B" strokeWidth="2" /></svg>
+      <button type="button" onClick={engage} aria-label="ENGAGE" style={{ position: 'absolute', left: 8, top: 8, width: 84, height: 84, border: 0, padding: 0, background: '#FFD86B', clipPath: 'polygon(29.3% 0,70.7% 0,100% 29.3%,100% 70.7%,70.7% 100%,29.3% 100%,0 70.7%,0 29.3%)', overflow: 'hidden', cursor: 'pointer' }}>
+        <span aria-hidden="true" style={{ position: 'absolute', left: 3, top: 3, width: 78, height: 78, background: '#0A0A0C', clipPath: 'polygon(29.3% 0,70.7% 0,100% 29.3%,100% 70.7%,70.7% 100%,29.3% 100%,0 70.7%,0 29.3%)' }} />
+        <span className="rj" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 31, width: 84, textAlign: 'center', fontSize: 19, fontWeight: 700, letterSpacing: '.1em', textIndent: '.1em', lineHeight: 1, color: '#FFD86B' }}>ENGAGE</span>
+      </button>
+    </>
+  );
   const win = end?.res === 1;
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#02050E', overflow: 'hidden' }}>
-      <div ref={stageRef} className="nyd-stage" onClick={() => { if (tip) setTip(null); }} style={{ transform: `translateX(-50%) scale(${scale})` }}>
+      {wide && <WideBg anim={an('wAnim')} />}
+      <div ref={stageRef} className={wide ? 'nyd-stage is-wide' : 'nyd-stage'} onClick={() => { if (tip) setTip(null); }} style={wide ? nyWideStage() : { transform: `translateX(-50%) scale(${scale})` }}>
         <div style={{ position: 'absolute', inset: 0, animation: an('wAnim') }}>
+          {!wide && <>
           <img className="nyd-pix" src={A + 'bg.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 390, height: 798 }} />
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'rgba(4,8,22,.28)' }} />
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: 390, height: 150, background: 'linear-gradient(180deg,rgba(2,5,14,.9),rgba(2,5,14,0))', pointerEvents: 'none' }} />
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 640, width: 390, height: 204, background: 'linear-gradient(0deg,rgba(2,5,14,.92),rgba(2,5,14,0))', pointerEvents: 'none' }} />
+          </>}
           {[0, 1].map(enSlotEl)}
-          <div role="button" tabIndex={0} aria-label={`${foe.name}（押すとパッシブスキル）`} aria-expanded={tip === 'pv-en'} onClick={tog('pv-en')} onKeyDown={(e) => { if (e.key === 'Enter') tog('pv-en')(e); }} style={{ position: 'absolute', left: 140, top: 128, width: 228, height: 168, cursor: 'pointer', animation: an('eMove') }}>
+          <div className={wide ? 'nyw-body0' : undefined} style={wide ? wideBody('foe') : undefined}>
+          <div role="button" tabIndex={0} aria-label={`${foe.name}（押すとパッシブスキル）`} aria-expanded={tip === 'pv-en'} onClick={tog('pv-en')} onKeyDown={(e) => { if (e.key === 'Enter') tog('pv-en')(e); }} style={{ position: 'absolute', ...(wide ? { left: 0, top: 0 } : { left: 140, top: 128 }), width: 228, height: 168, cursor: 'pointer', animation: an('eMove') }}>
             <div style={{ position: 'absolute', inset: 0, transform: 'scaleX(-1)' }}>
               <NyBas skills={wear?.foe.parts ?? []} five={!!wear?.foe.five} alt={foe.name} stripAnim={an('ePose') ?? (rm.current ? 'none' : 'nyd-mochi 2.1s step-end -0.6s infinite')} imgAnim={an('eFlash')} tint={[tintC.current.e ?? '', an('eTint')]} />
             </div>
           </div>
-          <div role="button" tabIndex={0} aria-label="あなたのバスピス（押すとパッシブスキル）" aria-expanded={tip === 'pv-me'} onClick={tog('pv-me')} onKeyDown={(e) => { if (e.key === 'Enter') tog('pv-me')(e); }} style={{ position: 'absolute', left: 8, top: 450, width: 228, height: 168, cursor: 'pointer', animation: an('pMove') }}>
+          </div>
+          <div className={wide ? 'nyw-body0' : undefined} style={wide ? wideBody('me') : undefined}>
+          <div role="button" tabIndex={0} aria-label="あなたのバスピス（押すとパッシブスキル）" aria-expanded={tip === 'pv-me'} onClick={tog('pv-me')} onKeyDown={(e) => { if (e.key === 'Enter') tog('pv-me')(e); }} style={{ position: 'absolute', ...(wide ? { left: 0, top: 0 } : { left: 8, top: 450 }), width: 228, height: 168, cursor: 'pointer', animation: an('pMove') }}>
             <NyBas skills={wear?.me.parts ?? []} five={!!wear?.me.five} alt="あなたのバスピス" stripAnim={an('pPose') ?? (rm.current ? 'none' : 'nyd-mochi 1.8s step-end infinite')} imgAnim={an('pFlash')} tint={[tintC.current.p ?? '', an('pTint')]} />
           </div>
+          </div>
           {[1, 2].slice(0, nSlots).map(mySlotEl)}
-          {sc.fxs.map((e) => (
-            <div key={e.id} aria-hidden="true" style={{ position: 'absolute', left: e.l, top: e.t, width: 180, height: 180, overflow: 'hidden', pointerEvents: 'none', transform: e.flip ? 'scaleX(-1)' : undefined }}>
-              <img className="nyd-pix" src={e.src} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 1080, height: 180, animation: `nyd-fxrun ${e.d}s steps(6,end) forwards` }} />
+          {sc.fxs.map((e) => { const q = wide ? nyFxAt('duel', { ...e, size: 180 }) : { l: e.l, t: e.t, size: 180 }; return (
+            <div key={e.id} aria-hidden="true" style={{ position: 'absolute', left: q.l, top: q.t, width: q.size, height: q.size, overflow: 'hidden', pointerEvents: 'none', transform: e.flip ? 'scaleX(-1)' : undefined }}>
+              <img className="nyd-pix" src={e.src} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: q.size * 6, height: q.size, animation: `nyd-fxrun ${e.d}s steps(6,end) forwards` }} />
             </div>
-          ))}
-          {sc.pops.map((p) => <span key={p.id} className="nyd-pop" style={{ left: p.x, top: p.y, color: p.c, fontSize: Math.round(p.size * 1.5) }}>{p.t}</span>)}
-          <NyStTags tags={sc.tags} />
+          ); })}
+          {sc.pops.map((p) => { const q = wide ? nyPopAt('duel', p) : p; return <span key={p.id} className="nyd-pop" style={{ left: q.x, top: q.y, color: p.c, fontSize: Math.round(q.size * 1.5) }}>{p.t}</span>; })}
+          <NyStTags tags={sc.tags} at={wide ? (t) => nyTagAt('duel', t) : undefined} />
           {sc.tide && (
-            <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+            <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: wide ? 'visible' : 'hidden', pointerEvents: 'none' }}>
               {([['tide_back', 540, 'nyd-tideDownB', 'nyd-tideR', 0.9], ['tide_front', 570, 'nyd-tideDown', 'nyd-tideL', 0.54]] as const).map(([img, top, down, side, sp]) => (
-                <div key={img} style={{ position: 'absolute', left: 0, top, width: 390, height: 600, animation: `${down} 2.4s cubic-bezier(.5,0,1,1) forwards` }}>
-                  <div style={{ position: 'absolute', left: 0, top: 177, width: 390, height: 420, background: '#06183E' }} />
-                  <div style={{ position: 'absolute', left: -180, top: 0, width: 900, height: 180, animation: `${side} 2.4s linear forwards` }}>
-                    {[0, 180, 360, 540, 720].map((x) => (
+                <div key={img} style={{ position: 'absolute', left: 0, top: wide ? top - 10 : top, width: wide ? 794 : 390, height: 600, animation: `${down} 2.4s cubic-bezier(.5,0,1,1) forwards` }}>
+                  <div style={{ position: 'absolute', left: wide ? -100 : 0, top: 177, width: wide ? 1000 : 390, height: 420, background: '#06183E' }} />
+                  <div style={{ position: 'absolute', left: -180, top: 0, width: wide ? 1260 : 900, height: 180, animation: `${side} 2.4s linear forwards` }}>
+                    {(wide ? [0, 180, 360, 540, 720, 900, 1080] : [0, 180, 360, 540, 720]).map((x) => (
                       <div key={x} style={{ position: 'absolute', left: x, top: 0, width: 180, height: 180, overflow: 'hidden' }}>
                         <img className="nyd-pix" src={A + img + '.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 1080, height: 180, animation: `nyd-fxrun ${sp}s steps(6,end) infinite` }} />
                       </div>
@@ -825,7 +866,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
                   </div>
                 </div>
               ))}
-              {[{ x: 20, d: '.56s' }, { x: 190, d: '.7s' }, { x: 290, d: '.5s' }].map((s) => (
+              {[{ x: 20, d: '.56s' }, { x: 190, d: '.7s' }, { x: 290, d: '.5s' }, ...(wide ? [{ x: 430, d: '.62s' }, { x: 590, d: '.52s' }] : [])].map((s) => (
                 <div key={s.x} style={{ position: 'absolute', left: s.x, top: 477, width: 180, height: 180, overflow: 'hidden', opacity: 0, animation: `nyd-sprayOn .6s linear ${s.d}` }}>
                   <img className="nyd-pix" src={A + 'tide_spray.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', width: 1080, height: 180, animation: `nyd-fxrun .6s steps(6,end) ${s.d} both` }} />
                 </div>
@@ -834,6 +875,16 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           )}
         </div>
 
+        {wide ? (
+          <WideTop
+            name={<><Glyph5 slot={foe.slot} s={16} /><span style={{ fontSize: 21, lineHeight: 1, color: '#E8EEFF', whiteSpace: 'nowrap' }}>{foe.name}</span><span style={{ fontSize: 15, lineHeight: 1, color: '#A9B6DC', whiteSpace: 'nowrap' }}>{teamName(foe.slot)}</span></>}
+            right={<>{choosing && !over && <TimerChip left={tl} label="選ぶ残り時間" rm={rm.current} />}<span className="rj nyd-round" role="img" aria-label={`ラウンド ${nextRound}`} style={{ position: 'static' }}>ROUND <span style={{ color: '#FFD86B' }}>{nextRound}</span></span></>}
+            frac={sc.hp.foe / foeMax} col={fc} val={hpEn} aria={`${foe.name} の HP ${hpEn} / ${H10(foeMax)}`}
+            below={<><span className="rj nyd-pill">表面確率 {Math.round(v.pb * 100)}%</span>
+              {duel && foe.top && <button type="button" className="nyw-tagbtn" onClick={tog('top')} aria-expanded={tip === 'top'}><span style={{ background: '#3A0C16', borderColor: '#FF5068', color: '#FFB4C0' }}>トップ −10%</span></button>}
+              {nextRound >= 9 && <button type="button" className="nyw-tagbtn" onClick={tog('tide')} aria-expanded={tip === 'tide'}><span style={{ background: '#06263A', borderColor: '#00E5FF', color: '#B8F6FF' }}>潮 · 防御 −{tidePct}%</span></button>}</>} />
+        ) : (
+          <>
         <div style={{ position: 'absolute', left: 20, top: 16, maxWidth: 168, display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden', whiteSpace: 'nowrap' }}>
           <Glyph5 slot={foe.slot} s={12} />
           <span style={{ fontSize: 14, lineHeight: 1, minWidth: 0, flexShrink: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis' }}>{foe.name}</span>
@@ -861,10 +912,16 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
             <span style={{ display: 'block', height: 20, padding: '0 8px', background: '#06263A', border: '1px solid #00E5FF', boxSizing: 'border-box', fontSize: 11, lineHeight: '18px', color: '#B8F6FF', whiteSpace: 'nowrap' }}>潮 · 防御 −{tidePct}%</span>
           </button>
         )}
-        <div data-strow="en" style={{ position: 'absolute', left: 142, top: 304, width: 236, minHeight: 24, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '15px 3px' }}>{sc.poison.foe > 0 && chip('en', sc.poison.foe)}{bfChips('en')}</div>
-        <div data-strow="me" style={{ position: 'absolute', left: 12, top: 660, transform: 'translateY(-100%)', width: 176, minHeight: 24, display: 'flex', flexWrap: 'wrap-reverse', gap: '15px 3px' }}>{sc.poison.me > 0 && chip('me', sc.poison.me)}{bfChips('me')}</div>
-        {T && <NyTipCard tip={T} onClose={() => setTip(null)} />}
+          </>
+        )}
+        <div data-strow="en" style={{ position: 'absolute', ...(wide ? NY_POS.chipsFoe : { left: 142, top: 304, width: 236 }), minHeight: 24, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '15px 3px' }}>{sc.poison.foe > 0 && chip('en', sc.poison.foe)}{bfChips('en')}</div>
+        <div data-strow="me" style={{ position: 'absolute', ...(wide ? NY_POS.chipsMe : { left: 12, top: 660, transform: 'translateY(-100%)', width: 176 }), minHeight: 24, display: 'flex', flexWrap: 'wrap-reverse', gap: '15px 3px' }}>{sc.poison.me > 0 && chip('me', sc.poison.me)}{bfChips('me')}</div>
+        {T && <NyTipCard tip={T} wide={wide} onClose={() => setTip(null)} />}
 
+        {wide ? (
+          <WideHp pill={<span className="rj nyd-pill">表面確率 {Math.round(v.pa * 100)}%</span>} hp={hpMe} max={H10(meMax)} aria={`あなたの HP ${hpMe} / ${H10(meMax)}`} />
+        ) : (
+          <>
         <div style={{ position: 'absolute', left: 20, top: 706, display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 13, lineHeight: 1, letterSpacing: '.12em', color: '#C8D2F0' }}>あなた</span>
           <span className="rj nyd-pill">表面確率 {Math.round(v.pa * 100)}%</span>
@@ -876,25 +933,22 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         <span className="rj" role="img" aria-label={`あなたの HP ${hpMe} / ${H10(meMax)}`} style={{ position: 'absolute', left: 20, top: 746, fontSize: 26, fontWeight: 700, lineHeight: 1, color: '#FFFFFF' }}>{hpMe}<span style={{ fontSize: 15, color: '#8A9AC8' }}>/{H10(meMax)}</span></span>
         <button type="button" className="nyd-btn" onClick={() => setFast((f) => !f)} aria-pressed={fast} style={{ left: 90, background: fast ? '#FFD86B' : 'rgba(2,5,14,.6)', color: fast ? '#2A1A00' : '#C8D2F0' }}>早送り</button>
         <button type="button" className="nyd-btn" onClick={giveup} style={{ left: 14, background: 'rgba(2,5,14,.6)', color: '#C8D2F0', opacity: busy || end ? 0.35 : 1 }}>降参</button>
+          </>
+        )}
 
-        <div style={{ position: 'absolute', left: 278, top: 648, width: 100, height: 100, opacity: busy || end || over ? 0.3 : 1 }}>
-          <svg width="100" height="100" viewBox="0 0 100 100" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '50px 50px', animation: rm.current || busy ? 'none' : 'nyd-engPulse 1.8s ease-out infinite' }}><polygon points="30.9,4.0 69.1,4.0 96.0,30.9 96.0,69.1 69.1,96.0 30.9,96.0 4.0,69.1 4.0,30.9" fill="none" stroke="#FFD86B" strokeWidth="2" /></svg>
-          <svg width="100" height="100" viewBox="0 0 100 100" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '50px 50px', animation: rm.current || busy ? 'none' : 'nyd-engSpin 14s linear infinite' }}><polygon points="29.7,1.0 70.3,1.0 99.0,29.7 99.0,70.3 70.3,99.0 29.7,99.0 1.0,70.3 1.0,29.7" fill="none" stroke="rgba(255,216,107,.55)" strokeWidth="1" /><path d="M50 0V7M50 93V100M0 50H7M93 50H100" stroke="#FFD86B" strokeWidth="2" /></svg>
-          <button type="button" onClick={engage} aria-label="ENGAGE" style={{ position: 'absolute', left: 8, top: 8, width: 84, height: 84, border: 0, padding: 0, background: '#FFD86B', clipPath: 'polygon(29.3% 0,70.7% 0,100% 29.3%,100% 70.7%,70.7% 100%,29.3% 100%,0 70.7%,0 29.3%)', overflow: 'hidden', cursor: 'pointer' }}>
-            <span aria-hidden="true" style={{ position: 'absolute', left: 3, top: 3, width: 78, height: 78, background: '#0A0A0C', clipPath: 'polygon(29.3% 0,70.7% 0,100% 29.3%,100% 70.7%,70.7% 100%,29.3% 100%,0 70.7%,0 29.3%)' }} />
-            <span className="rj" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 31, width: 84, textAlign: 'center', fontSize: 19, fontWeight: 700, letterSpacing: '.1em', textIndent: '.1em', lineHeight: 1, color: '#FFD86B' }}>ENGAGE</span>
-          </button>
-        </div>
-        {err && <span className="ny-msg" style={{ position: 'absolute', left: 180, right: 16, top: 760 }}>{err}</span>}
+        {!wide && <div style={{ position: 'absolute', left: 278, top: 648, width: 100, height: 100, opacity: busy || end || over ? 0.3 : 1 }}>
+          {eng}
+        </div>}
+        {!wide && err && <span className="ny-msg" style={{ position: 'absolute', left: 180, right: 16, top: 760 }}>{err}</span>}
 
         {sc.banner && (
-          <div aria-live="polite" style={{ position: 'absolute', left: 0, top: 392, width: 390, height: 52, background: 'rgba(2,5,14,.82)', borderTop: `1px solid ${sc.banner.c}`, borderBottom: `1px solid ${sc.banner.c}`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, animation: an('banner'), pointerEvents: 'none' }}>
-            <span className="px" style={{ fontSize: 10, letterSpacing: '.12em', color: sc.banner.c }}>{sc.banner.en}</span>
-            <span style={{ fontSize: 16, color: '#E8EEFF' }}>{sc.banner.t}</span>
+          <div aria-live="polite" style={{ position: 'absolute', ...(wide ? { left: -60, width: 914, top: 392, height: 76, boxSizing: 'border-box' } : { left: 0, top: 392, width: 390, height: 52 }), background: 'rgba(2,5,14,.82)', borderTop: `1px solid ${sc.banner.c}`, borderBottom: `1px solid ${sc.banner.c}`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, animation: an('banner'), pointerEvents: 'none' }}>
+            <span className="px" style={{ fontSize: wide ? 15 : 10, letterSpacing: '.12em', color: sc.banner.c }}>{sc.banner.en}</span>
+            <span style={{ fontSize: wide ? 22 : 16, color: '#E8EEFF' }}>{sc.banner.t}</span>
           </div>
         )}
 
-        {open > 0 && !busy && !end && (
+        {!wide && open > 0 && !busy && !end && (
           <div role="dialog" aria-label={`枠 ${open} の行動（スキルか防御）`} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, minHeight: 204, maxHeight: 460, boxSizing: 'border-box', borderTop: '1.5px solid #E6B65C', background: '#0A1328', padding: '10px 16px 16px', display: 'flex', flexDirection: 'column', gap: 10, animation: rm.current ? 'none' : 'nyd-sheetIn .22s ease-out' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 36 }}>
               <span style={{ fontSize: 13, color: '#A9B6DC' }}>枠 {open} の行動（スキルか防御）</span>
@@ -920,18 +974,22 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
         )}
 
         {over && !end && (
-          <div aria-live="polite" style={{ position: 'absolute', left: 0, top: 384, width: 390, height: 68, boxSizing: 'border-box', background: 'rgba(2,5,14,.9)', borderTop: '1px solid #A9B6DC', borderBottom: '1px solid #A9B6DC', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-            <span className="px" style={{ fontSize: 16, letterSpacing: '.1em', color: '#A9B6DC' }}>TIME OVER</span>
-            <span style={{ fontSize: 15, color: '#E8EEFF' }}>確認中…</span>
+          <div aria-live="polite" style={{ position: 'absolute', ...(wide ? { left: -60, width: 914, ...NY_POS.end } : { left: 0, top: 384, width: 390, height: 68 }), boxSizing: 'border-box', background: 'rgba(2,5,14,.9)', borderTop: '1px solid #A9B6DC', borderBottom: '1px solid #A9B6DC', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+            <span className="px" style={{ fontSize: wide ? 26 : 16, letterSpacing: '.1em', color: '#A9B6DC' }}>TIME OVER</span>
+            <span style={{ fontSize: wide ? 19 : 15, color: '#E8EEFF' }}>確認中…</span>
           </div>
         )}
         {end && (
-          <button type="button" onClick={() => onEnd(end)} style={{ position: 'absolute', left: 0, top: 384, width: 390, height: 68, boxSizing: 'border-box', background: 'rgba(2,5,14,.9)', border: 0, borderTop: `1px solid ${win ? '#FFD86B' : '#A9B6DC'}`, borderBottom: `1px solid ${win ? '#FFD86B' : '#A9B6DC'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, cursor: 'pointer' }}>
-            <span className="px" style={{ fontSize: 16, letterSpacing: '.1em', color: win ? '#FFD86B' : '#A9B6DC' }}>{win ? 'WIN' : end.why === 'timeout' ? 'TIME OVER' : 'LOSE'}</span>
-            <span style={{ fontSize: 15, color: '#E8EEFF' }}>結果へ ▶</span>
+          <button type="button" onClick={() => onEnd(end)} style={{ position: 'absolute', ...(wide ? { left: -60, width: 914, ...NY_POS.end } : { left: 0, top: 384, width: 390, height: 68 }), boxSizing: 'border-box', background: 'rgba(2,5,14,.9)', border: 0, borderTop: `1px solid ${win ? '#FFD86B' : '#A9B6DC'}`, borderBottom: `1px solid ${win ? '#FFD86B' : '#A9B6DC'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, cursor: 'pointer' }}>
+            <span className="px" style={{ fontSize: wide ? 26 : 16, letterSpacing: '.1em', color: win ? '#FFD86B' : '#A9B6DC' }}>{win ? 'WIN' : end.why === 'timeout' ? 'TIME OVER' : 'LOSE'}</span>
+            <span style={{ fontSize: wide ? 19 : 15, color: '#E8EEFF' }}>結果へ ▶</span>
           </button>
         )}
       </div>
+      {wide && (
+        <WidePick tabs={[1, 2].slice(0, nSlots).map((n) => skillOf(picks[n - 1] ?? 'tackle').short)} sel={sel} onTab={(n) => { setOpen(n); setTip(null); }} moves={menuKeys.map((k) => { const s = skillOf(k); return { k, name: s.name, icon: s.img, coins: k === 'guard' ? [] : s.coins, eff: s.eff }; })} cur={cur}
+          onPick={(k) => setPicks((p) => p.map((x, i) => (i === sel - 1 ? k : x)))} can={!busy && !end && !over} err={err} fast={fast} onFast={() => setFast((f) => !f)} quit={{ t: '降参', on: !busy && !end, tap: giveup }} eng={eng} />
+      )}
     </div>
   );
 }
