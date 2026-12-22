@@ -62,9 +62,9 @@ export function NyDraft({ view, now, onClose, onDone }: { view: NyTeamView; now:
         };
 
   return (
-    <div className="ny-page">
+    <div className="ny-page nyf is-draft nyw-bump">
       <NyHead eyebrow="DRAFT" sub="チームのバフ" onClose={onClose} right={<>12/24 12:00〜24:00<br />いま {hm(now)}</>} />
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 64, height: 64, boxSizing: 'border-box', border: `1.5px solid ${band.bd}`, background: '#0A1328', boxShadow: `0 0 22px ${band.glow}`, padding: '0 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div className="nyf-l is-band" style={{ position: 'absolute', left: 12, right: 12, top: 64, height: 64, boxSizing: 'border-box', border: `1.5px solid ${band.bd}`, background: '#0A1328', boxShadow: `0 0 22px ${band.glow}`, padding: '0 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
           <span style={{ fontSize: 17, lineHeight: 1 }}>{band.title}</span>
           <span style={{ fontSize: 11, lineHeight: 1.2, color: '#8A9AC8' }}>{band.sub}</span>
@@ -74,7 +74,7 @@ export function NyDraft({ view, now, onClose, onDone }: { view: NyTeamView; now:
           <span className="rj" style={{ fontSize: 24, fontWeight: 700, lineHeight: 1, color: band.ink }}>{band.clock}</span>
         </div>
       </div>
-      <ol aria-label="ドラフトの順番（戦力の低い順）" style={{ position: 'absolute', left: 12, right: 12, top: 140, maxHeight: 240, overflowY: 'auto', margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <ol className="nyf-r" aria-label="ドラフトの順番（戦力の低い順）" style={{ position: 'absolute', left: 12, right: 12, top: 140, maxHeight: 240, overflowY: 'auto', margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
         {order.map((o, i) => {
           const me = o.slot === mySlot, cur = d?.turn === o.slot;
           const st = o.buff ? buffName(o.buff) + (o.auto ? '（自動）' : '') : o.at != null ? '—' : cur ? '選択中' : '待ち';
@@ -90,7 +90,7 @@ export function NyDraft({ view, now, onClose, onDone }: { view: NyTeamView; now:
           );
         })}
       </ol>
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 392, display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 6 }}>
+      <div className="nyf-l is-buffs" style={{ position: 'absolute', left: 12, right: 12, top: 392, display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 6 }}>
         {BUFFS.map((b) => {
           const by = takenBy.get(b.id);
           const mineB = decided ? myTeam?.buff === b.id : pick === b.id;

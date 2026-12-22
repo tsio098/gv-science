@@ -27,9 +27,9 @@ export function NyChoose({ view, now, onClose, onTeam, onAuto, onManual }: { vie
   );
   const close = closeOf(view);
   return (
-    <div className="ny-page">
+    <div className="ny-page nyf is-choose nyw-bump">
       <NyHead eyebrow="ENTRY" sub="参加のしかた" onClose={onClose} onManual={onManual} right={<>締め切り 12/24 0:00<br />{leftText(close, now)}</>} />
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 66, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="nyf-picks" style={{ position: 'absolute', left: 12, right: 12, top: 66, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <button type="button" className="ny-pick" aria-pressed={pick === 'team'} onClick={() => setPick('team')} style={{ height: 326, ...look(pick === 'team') }}>
           <span className="ny-scene">
             <img className="ny-bgimg" src={`${NY_ASSET}p00/p00_bg_team.png`} alt="" />
@@ -162,9 +162,9 @@ export function NyApply({ view, now, myName, onClose, onDone, onManual, onInvite
     const c = teamColor(team.slot);
     const lead = !!view.me?.lead && view.phase === 'apply';
     return (
-      <div className="ny-page">
+      <div className="ny-page nyf is-team nyw-bump">
         {head}
-        <div style={{ position: 'absolute', left: 12, right: 12, top: 70, boxSizing: 'border-box', border: `1.5px solid ${c}`, background: '#0A1328', boxShadow: `0 0 22px ${c}38`, padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="nyf-l" style={{ position: 'absolute', left: 12, right: 12, top: 70, boxSizing: 'border-box', border: `1.5px solid ${c}`, background: '#0A1328', boxShadow: `0 0 22px ${c}38`, padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Glyph slot={team.slot} size={20} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -209,9 +209,9 @@ export function NyApply({ view, now, myName, onClose, onDone, onManual, onInvite
   }
 
   return (
-    <div className="ny-page">
+    <div className="ny-page nyf is-apply nyw-bump">
       {head}
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 70, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="nyf-r" style={{ position: 'absolute', left: 12, right: 12, top: 70, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <label htmlFor="ny-tname" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, lineHeight: 1, color: '#8A9AC8' }}>
           <span>チーム名</span>
           <span>{[...name].length} / 12</span>
@@ -227,7 +227,7 @@ export function NyApply({ view, now, myName, onClose, onDone, onManual, onInvite
           style={{ height: 44, boxSizing: 'border-box', border: '1.5px solid #2A3A66', background: '#050B1C', color: '#E8EEFF', font: 'inherit', fontSize: 16, padding: '0 12px', margin: 0, outlineColor: '#00E5FF' }}
         />
       </div>
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 156, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div className="nyf-l" style={{ position: 'absolute', left: 12, right: 12, top: 156, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span style={{ fontSize: 12, lineHeight: 1, color: '#8A9AC8', marginBottom: 2 }}>メンバー · 1〜6 人まで</span>
         <div style={{ height: 46, boxSizing: 'border-box', border: '1px solid #15254D', background: 'rgba(10,19,40,.7)', padding: '0 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
           <span className="px" style={{ fontSize: 8, width: 12, color: '#8A9AC8' }}>1</span>
@@ -257,7 +257,7 @@ export function NyApply({ view, now, myName, onClose, onDone, onManual, onInvite
           );
         })}
       </div>
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 504, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, lineHeight: 1.5, color: '#8A9AC8' }}>
+      <div className="nyf-r" style={{ position: 'absolute', left: 12, right: 12, top: 504, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, lineHeight: 1.5, color: '#8A9AC8' }}>
         <span>おまかせの子は 12/24 0:00 にランダムなチームへ入る</span>
         <span>本陣の場所と色は申請したときに決まる · 申請したら取り下げはできない</span>
       </div>
@@ -303,10 +303,10 @@ export function NyJoin({ view, onClose, onDone, onTeam, onManual }: { view: NyTe
     ? { name: my.name, c: teamColor(my.slot), slot: my.slot as number | null, glow: 'rgba(234,240,255,.18)', n: `${my.count} 人`, midLabel: 'チーム', mid: 'ランダム' }
     : { name: '補充の候補', c: '#00E5FF', slot: null, glow: 'rgba(0,229,255,.2)', n: '—', midLabel: '決まる時刻', mid: '12/24 0:00' };
   return (
-    <div className="ny-page">
+    <div className="ny-page nyf is-join nyw-bump">
       <NyHead eyebrow="JOIN" sub="参加" onClose={onClose} onManual={onManual} right="開始 12/25 0:00" />
       {!joined && (
-        <div style={{ position: 'absolute', left: 12, right: 12, top: 64, boxSizing: 'border-box', border: '1.5px solid rgba(0,229,255,.5)', background: '#0A1328', boxShadow: '0 0 20px rgba(0,229,255,.14)', padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="nyf-r" style={{ position: 'absolute', left: 12, right: 12, top: 64, boxSizing: 'border-box', border: '1.5px solid rgba(0,229,255,.5)', background: '#0A1328', boxShadow: '0 0 20px rgba(0,229,255,.14)', padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <span style={{ fontSize: 11, lineHeight: 1, color: '#8A9AC8' }}>{after ? 'チームの申請は締め切り' : 'チームを作らずに参加'}</span>
           <span style={{ fontSize: 22, lineHeight: 1 }}>おまかせで参加</span>
           <span style={{ fontSize: 12, lineHeight: 1.5, color: '#B8C4E8' }}>
@@ -315,7 +315,7 @@ export function NyJoin({ view, onClose, onDone, onTeam, onManual }: { view: NyTe
         </div>
       )}
       {joined && (
-        <div style={{ position: 'absolute', left: 12, right: 12, top: 64, boxSizing: 'border-box', border: `1.5px solid ${card.c}`, background: '#0A1328', boxShadow: `0 0 22px ${card.glow}`, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="nyf-r" style={{ position: 'absolute', left: 12, right: 12, top: 64, boxSizing: 'border-box', border: `1.5px solid ${card.c}`, background: '#0A1328', boxShadow: `0 0 22px ${card.glow}`, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <span style={{ fontSize: 11, lineHeight: 1, color: '#8A9AC8' }}>{after && my ? 'チームに入りました' : '参加を受け付けました'}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {card.slot != null ? <Glyph slot={card.slot} size={22} /> : (
@@ -333,7 +333,7 @@ export function NyJoin({ view, onClose, onDone, onTeam, onManual }: { view: NyTe
           </span>
         </div>
       )}
-      <div style={{ position: 'absolute', left: 12, right: 12, top: joined ? 300 : 204, bottom: 76, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div className="nyf-l is-full" style={{ position: 'absolute', left: 12, right: 12, top: joined ? 300 : 204, bottom: 76, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ display: 'flex', fontSize: 11, lineHeight: 1, color: '#8A9AC8', padding: '0 12px' }}>
           <span style={{ flex: 1 }}>チーム</span>
           <span style={{ width: 56, textAlign: 'right' }}>人数</span>

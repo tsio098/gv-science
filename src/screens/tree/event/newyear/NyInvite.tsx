@@ -45,7 +45,7 @@ export function NyInvite({ view, now, onBack }: { view: NyTeamView; now: number;
   const head = <NyHead eyebrow="INVITE" sub="友達を誘う" back onClose={onBack} right={<>締め切り 12/24 0:00<br />{leftText(closeOf(view), now)}</>} />;
   if (!v)
     return (
-      <div className="ny-page">
+      <div className="ny-page nyf nyw-bump">
         {head}
         {err ? (
           <div className="ny-bottom"><span className="ny-msg">読み込めませんでした</span><button type="button" className="ny-cta2" onClick={() => setN((x) => x + 1)}>もう一度</button></div>
@@ -82,9 +82,9 @@ export function NyInvite({ view, now, onBack }: { view: NyTeamView; now: number;
   };
 
   return (
-    <div className="ny-page">
+    <div className="ny-page nyf is-invite nyw-bump">
       {head}
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 66, height: 56, boxSizing: 'border-box', border: `1.5px solid ${c}`, background: '#0A1328', boxShadow: `0 0 22px ${c}33`, padding: '0 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="nyf-r nyf-team" style={{ position: 'absolute', left: 12, right: 12, top: 66, height: 56, boxSizing: 'border-box', border: `1.5px solid ${c}`, background: '#0A1328', boxShadow: `0 0 22px ${c}33`, padding: '0 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
         <Glyph slot={slot} size={18} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           <span style={{ fontSize: 18, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t?.name ?? ''}</span>
@@ -98,11 +98,11 @@ export function NyInvite({ view, now, onBack }: { view: NyTeamView; now: number;
         <span className="rj" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1, color: full ? '#8A9AC8' : '#FFE79A', whiteSpace: 'nowrap' }}>{full ? `${FULL} / ${FULL}` : `空き ${room}`}</span>
       </div>
 
-      <p style={{ position: 'absolute', left: 12, right: 12, top: 132, margin: 0, fontSize: 12, lineHeight: 1.6, color: '#B8C4E8' }}>
+      <p className="nyf-r" style={{ position: 'absolute', left: 12, right: 12, top: 132, margin: 0, fontSize: 12, lineHeight: 1.6, color: '#B8C4E8' }}>
         選んだ友達の LINE にチームへの招待状が届く。友達が「このチームに入る」を押すと、{t?.name ?? ''} に入る。
       </p>
 
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 196, height: 32, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div className="nyf-r" style={{ position: 'absolute', left: 12, right: 12, top: 196, height: 32, display: 'flex', alignItems: 'center', gap: 6 }}>
         <span style={{ height: 28, boxSizing: 'border-box', padding: '0 10px', background: 'rgba(232,238,255,.06)', display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ fontSize: 11, color: '#8A9AC8' }}>誘った</span><span className="rj" style={{ fontSize: 16, fontWeight: 700 }}>{v.sent}</span><span style={{ fontSize: 11 }}>人</span></span>
         <span style={{ height: 28, boxSizing: 'border-box', padding: '0 10px', background: 'rgba(61,242,154,.08)', display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ fontSize: 11, color: '#8A9AC8' }}>入った</span><span className="rj" style={{ fontSize: 16, fontWeight: 700, color: '#3DF29A' }}>{v.joined}</span><span style={{ fontSize: 11 }}>人</span></span>
         <span style={{ marginLeft: 'auto', fontSize: 11, color: '#8A9AC8' }}>今日 <span className="rj" style={{ fontSize: 14, fontWeight: 700, color: '#E8EEFF' }}>{v.today}</span> / {v.daily}</span>
@@ -112,8 +112,8 @@ export function NyInvite({ view, now, onBack }: { view: NyTeamView; now: number;
         <>
           <label htmlFor="ny-q" style={{ position: 'absolute', left: -9999 }}>ニックネームでさがす</label>
           <input id="ny-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ニックネームでさがす"
-            style={{ position: 'absolute', left: 12, right: 12, top: 240, width: 'calc(100% - 24px)', height: 40, boxSizing: 'border-box', border: '1.5px solid #2A3A66', background: '#050B1C', color: '#E8EEFF', font: 'inherit', fontSize: 16, padding: '0 12px', margin: 0, outlineColor: '#00E5FF' }} />
-          <div role="listbox" aria-label="誘う友達" style={{ position: 'absolute', left: 12, right: 12, top: 290, bottom: 150, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            className="nyf-l" style={{ position: 'absolute', left: 12, right: 12, top: 240, width: 'calc(100% - 24px)', height: 40, boxSizing: 'border-box', border: '1.5px solid #2A3A66', background: '#050B1C', color: '#E8EEFF', font: 'inherit', fontSize: 16, padding: '0 12px', margin: 0, outlineColor: '#00E5FF' }} />
+          <div role="listbox" aria-label="誘う友達" className="nyf-l" style={{ position: 'absolute', left: 12, right: 12, top: 290, bottom: 150, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
             {people.length === 0 && <span style={{ fontSize: 12, lineHeight: 1.6, color: '#8A9AC8' }}>{qs ? '見つからない' : 'いま誘える友達はいない'}</span>}
             {people.map((p, i) => {
               const on = pick === p.key;
@@ -136,14 +136,14 @@ export function NyInvite({ view, now, onBack }: { view: NyTeamView; now: number;
             })}
           </div>
           {last && !msg && (
-            <div key={last} className="ny-sent" role="status" style={{ position: 'absolute', left: 12, right: 12, bottom: 96, height: 40, boxSizing: 'border-box', border: '1.5px solid #3DF29A', background: '#06231A', padding: '0 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div key={last} className="ny-sent nyf-r" role="status" style={{ position: 'absolute', left: 12, right: 12, bottom: 96, height: 40, boxSizing: 'border-box', border: '1.5px solid #3DF29A', background: '#06231A', padding: '0 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="#3DF29A" strokeWidth="2" /></svg>
               <span style={{ fontSize: 13, lineHeight: 1 }}>{last} さんに送りました</span>
             </div>
           )}
-          {msg && <span role="alert" className="ny-msg" style={{ position: 'absolute', left: 12, right: 12, bottom: 100 }}>{msg}</span>}
-          <span style={{ position: 'absolute', left: 12, right: 12, bottom: 68, fontSize: 10, lineHeight: 1.4, color: '#8A9AC8' }}>同じ友達には 1 回 · 1 日 5 通まで · 一覧はまだチームに入っていない高3・既卒</span>
-          <div style={{ position: 'absolute', left: 12, right: 12, bottom: 12 }}>
+          {msg && <span role="alert" className="ny-msg nyf-r" style={{ position: 'absolute', left: 12, right: 12, bottom: 100 }}>{msg}</span>}
+          <span className="nyf-r is-note" style={{ position: 'absolute', left: 12, right: 12, bottom: 68, fontSize: 10, lineHeight: 1.4, color: '#8A9AC8' }}>同じ友達には 1 回 · 1 日 5 通まで · 一覧はまだチームに入っていない高3・既卒</span>
+          <div className="nyf-r" style={{ position: 'absolute', left: 12, right: 12, bottom: 12 }}>
             {canSend ? (
               <button type="button" onClick={send} style={{ width: '100%', height: 48, border: 0, margin: 0, background: '#06C755', color: '#FFFFFF', font: 'inherit', fontSize: 15, cursor: 'pointer' }}>LINE で送る（{picked!.n} さん）</button>
             ) : (
@@ -155,7 +155,7 @@ export function NyInvite({ view, now, onBack }: { view: NyTeamView; now: number;
 
       {(full || !v.open) && (
         <>
-          <div style={{ position: 'absolute', left: 12, right: 12, top: 240, boxSizing: 'border-box', border: '1.5px solid #2A3A66', background: '#0A1328', padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="nyf-l" style={{ position: 'absolute', left: 12, right: 12, top: 240, boxSizing: 'border-box', border: '1.5px solid #2A3A66', background: '#0A1328', padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             {full ? (
               <>
                 <span style={{ fontSize: 17, lineHeight: 1.3 }}>6 人そろったので、もう誘えない</span>
@@ -201,13 +201,13 @@ export function NyInvited({ token, view, now, onClose, onTree, onAuto, onOther, 
   );
   if (!v || !v.team)
     return (
-      <div className="ny-page">
+      <div className="ny-page nyf nyw-bump">
         {head}
         {!v && !err ? (
           <div className="tr-center"><div className="tr-spinner" /></div>
         ) : (
           <>
-            <div style={{ position: 'absolute', left: 12, right: 12, top: 70, boxSizing: 'border-box', border: '1.5px solid #2A3A66', background: '#0A1328', padding: '18px 16px', fontSize: 15, lineHeight: 1.5 }}>
+            <div className="nyf-l" style={{ position: 'absolute', left: 12, right: 12, top: 70, boxSizing: 'border-box', border: '1.5px solid #2A3A66', background: '#0A1328', padding: '18px 16px', fontSize: 15, lineHeight: 1.5 }}>
               {err ? '読み込めませんでした' : 'この誘いは使えない（誘った子がチームに入っていない）'}
             </div>
             <div className="ny-bottom">
@@ -277,9 +277,9 @@ export function NyInvited({ token, view, now, onClose, onTree, onAuto, onOther, 
   };
 
   return (
-    <div className="ny-page">
+    <div className="ny-page nyf is-invited nyw-bump">
       {head}
-      <div className={joined ? 'ny-joined' : ''} style={{ position: 'absolute', left: 12, right: 12, top: 70, boxSizing: 'border-box', border: `1.5px solid ${dim ? '#2A3A66' : c}`, background: '#0A1328', boxShadow: `0 0 22px ${dim ? 'rgba(0,0,0,0)' : c + '38'}`, padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className={joined ? 'nyf-l ny-joined' : 'nyf-l'} style={{ position: 'absolute', left: 12, right: 12, top: 70, boxSizing: 'border-box', border: `1.5px solid ${dim ? '#2A3A66' : c}`, background: '#0A1328', boxShadow: `0 0 22px ${dim ? 'rgba(0,0,0,0)' : c + '38'}`, padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <span style={{ fontSize: 11, lineHeight: 1, color: '#8A9AC8' }}>{mine ? 'あなたのチーム' : `${v.from ?? ''} さんからの誘い`}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Glyph slot={t.slot} size={22} />
@@ -307,7 +307,7 @@ export function NyInvited({ token, view, now, onClose, onTree, onAuto, onOther, 
         </div>
       </div>
 
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 376, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="nyf-r" style={{ position: 'absolute', left: 12, right: 12, top: 376, display: 'flex', flexDirection: 'column', gap: 10 }}>
         {lines.map((l, i) => (
           <div key={i} style={{ display: 'flex', gap: 8, fontSize: 12, lineHeight: 1.6, color: '#B8C4E8' }}>
             <span aria-hidden="true" style={{ flex: 'none', width: 6, height: 6, marginTop: 7, background: l.dot }} />

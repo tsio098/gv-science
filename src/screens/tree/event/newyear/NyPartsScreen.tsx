@@ -13,6 +13,8 @@ import { NY_ASSET } from './nyTeams';
 import { NY_WEAR } from './nyWear';
 import { NyBas } from './NyBas';
 import { seriesInk } from './nySugataFx';
+import { useNyWide } from './nyWide';
+import { nyWideStage } from './NyWideBattle';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
 
@@ -146,8 +148,73 @@ export function NyPartsScreen({ onBack }: { onBack: () => void }) {
   };
   const worn = (parts ?? []).filter((p) => p.worn);
   const cand = (parts ?? []).filter((p) => p.slot === sel);
+  const wide = useNyWide();
+  const scene = (
+    <>
+      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 52% 62% at 50% 46%,rgba(159,230,242,.20),rgba(0,0,0,0) 72%)' }} />
+      <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 170, bottom: 0, background: 'rgba(61,116,184,.16)', borderTop: '2px solid rgba(159,230,242,.22)' }} />
+      <div aria-hidden="true" style={{ position: 'absolute', left: 30, top: 186, width: 18, height: 2, background: 'rgba(159,230,242,.30)' }} />
+      <div aria-hidden="true" style={{ position: 'absolute', right: 40, top: 196, width: 24, height: 2, background: 'rgba(159,230,242,.24)' }} />
+      <div aria-hidden="true" key={'s' + hop.n} style={{ position: 'absolute', left: 'calc(50% - 75px)', top: 163, width: 150, height: 10, borderRadius: '50%', background: 'rgba(2,16,30,.55)', animation: hop.on ? 'nyp-shadowHop 1.32s linear 1' : 'none' }} />
+      {parts && (
+        <div style={{ position: 'absolute', left: 'calc(50% - 114px)', top: 14, width: 228, height: 168 }}>
+          <NyBas skills={worn.map((p) => p.skill)} alt={'バスピス · ' + (worn.map((p) => NY_PART[p.skill]?.part ?? p.skill).join('・') || 'パーツなし')} stripAnim="nyd-mochi 1.28s step-end infinite" hopKey={hop.on ? hop.n : 0} />
+        </div>
+      )}
+    </>
+  );
+  const slotsEl = (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,minmax(0,1fr))', gap: 6 }}>
+      {NY_SLOTS.map((s) => {
+        const p = worn.find((x) => x.slot === s), on = s === sel;
+        return (
+          <button key={s} type="button" className="px2" onClick={() => setSel(s)} aria-pressed={on} aria-label={`${SLOT_JA[s]} ${p ? NY_PART[p.skill]?.part ?? p.skill : 'なし'}`} style={{ border: 0, margin: 0, padding: 2, background: on ? '#9FE6F2' : '#3D74B8', cursor: 'pointer', fontFamily: 'inherit' }}>
+            <span className="px2" style={{ height: 80, boxSizing: 'border-box', padding: '7px 0 6px', background: on ? '#0E3350' : '#071630', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+              {p ? <PartIcon skill={p.skill} slot={s} /> : <span style={{ width: 44, height: 44, boxSizing: 'border-box', border: '1px dashed #3D74B8' }} />}
+              <span style={{ fontSize: 11, lineHeight: 1, color: on ? '#9FE6F2' : '#9FC3DA', whiteSpace: 'nowrap' }}>{SLOT_JA[s]}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+  const candEl = (
+    <div className="px2 box" style={{ background: '#55BDCE' }}>
+      <div className="px2" style={{ padding: '10px 12px 4px' }}>
+        <span style={{ fontSize: 12, color: '#9FC3DA' }}>{SLOT_JA[sel]} · 持っているパーツ</span>
+        <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column' }}>
+          {cand.length === 0 && <span style={{ padding: '12px 0', fontSize: 12, lineHeight: 1.6, color: '#C4DDEC' }}>この枠のパーツはまだありません。航海記でもらえます。</span>}
+          {cand.map((p) => {
+            const t = NY_PART[p.skill];
+            return (
+              <button key={p.skill} type="button" onClick={() => wear(p)} aria-pressed={p.worn} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%', padding: '10px 0', border: 0, borderTop: '1px solid rgba(234,246,255,.08)', margin: 0, background: 'transparent', color: '#EAF6FF', textAlign: 'left', cursor: p.worn ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                <PartIcon skill={p.skill} slot={p.slot} />
+                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, lineHeight: 1.1, whiteSpace: 'nowrap' }}>
+                    {t?.part ?? p.skill}
+                    {t?.rare && <svg viewBox="0 0 5 5" width="10" height="10" role="img" aria-label="レア"><path shapeRendering="crispEdges" d={STAR} fill="#FFD86B" /></svg>}
+                    <span style={{ fontSize: 11, color: '#9FC3DA', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t?.series ?? (t?.memo ? '記念' : '無所属')}</span>
+                  </span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: 10, lineHeight: 1, padding: '2px 5px', color: t?.sk ? '#FFD86B' : '#A9B6DC', border: `1px solid ${t?.sk ? '#FFD86B' : '#A9B6DC'}` }}>{t?.sk ? 'スキル' : 'パッシブスキル'}</span>
+                    <span style={{ fontSize: 12, lineHeight: 1 }}>{p.skill}</span>
+                    {t?.sk && t.coins.length > 0 && <span style={{ fontSize: 11, color: '#9FC3DA' }}>コイン {t.coins.join('・')}</span>}
+                  </span>
+                  {t && <span style={{ fontSize: 11, lineHeight: 1.5, color: '#C4DDEC' }}>{t.desc}</span>}
+                  {NY_DUEL_TOKKO[p.skill] && <span style={{ fontSize: 11, lineHeight: 1.5, color: '#FFD86B' }}>{NY_DUEL_TOKKO[p.skill]}</span>}
+                </span>
+                <span className="px2" style={{ flex: 'none', marginTop: 4, padding: 2, background: p.worn ? '#3D74B8' : '#55BDCE' }}>
+                  <span className="px2" style={{ height: 26, boxSizing: 'border-box', padding: '0 8px', background: p.worn ? '#071630' : '#55BDCE', color: p.worn ? '#9FC3DA' : '#02101E', display: 'flex', alignItems: 'center', fontSize: 11, whiteSpace: 'nowrap' }}>{p.worn ? '着けている' : '着ける'}{p.new ? ' · NEW' : ''}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
   return (
-    <div className="nyp">
+    <div className={wide ? 'nyp is-split is-parts nyw-bump' : 'nyp'}>
       <div className="nyp-in">
         <div className="nyp-head">
           <span style={{ flex: 1, minWidth: 0, height: 16, display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
@@ -158,75 +225,30 @@ export function NyPartsScreen({ onBack }: { onBack: () => void }) {
             <span className="px2"><svg viewBox="0 0 7 7" width="12" height="12" aria-hidden="true"><path shapeRendering="crispEdges" d="M4 0h1v1H4zM3 1h1v1H3zM2 2h1v1H2zM1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4z" fill="#EAF6FF" /></svg></span>
           </button>
         </div>
+        {/* iPad 横（iP07）: 左 = 絵の枠（2 倍）・シリーズ・5 つの枠／右 = 持っているパーツ */}
+        {wide && (
+          <div className="nyp-l" style={nyWideStage()}>
+            <div className="nyw-pstage"><div className="px box"><div className="px"><div className="nyw-px2">{scene}</div><div className="scan" style={{ opacity: 0.3 }} /></div></div></div>
+            {parts && <><SeriesBox worn={worn.map((p) => p.skill)} />{slotsEl}</>}
+          </div>
+        )}
         {/* 絵の枠（ボード M07: 上 66・高さ 232・床と光と影） */}
-        <div style={{ position: 'absolute', left: 14, right: 16, top: 66, height: 232, filter: 'drop-shadow(4px 4px 0 #02101E)' }}>
-          <div className="px box" style={{ height: '100%', boxSizing: 'border-box' }}>
-            <div className="px nyp-stage" style={{ height: '100%' }}>
-              <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 52% 62% at 50% 46%,rgba(159,230,242,.20),rgba(0,0,0,0) 72%)' }} />
-              <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 170, bottom: 0, background: 'rgba(61,116,184,.16)', borderTop: '2px solid rgba(159,230,242,.22)' }} />
-              <div aria-hidden="true" style={{ position: 'absolute', left: 30, top: 186, width: 18, height: 2, background: 'rgba(159,230,242,.30)' }} />
-              <div aria-hidden="true" style={{ position: 'absolute', right: 40, top: 196, width: 24, height: 2, background: 'rgba(159,230,242,.24)' }} />
-              <div aria-hidden="true" key={'s' + hop.n} style={{ position: 'absolute', left: 'calc(50% - 75px)', top: 163, width: 150, height: 10, borderRadius: '50%', background: 'rgba(2,16,30,.55)', animation: hop.on ? 'nyp-shadowHop 1.32s linear 1' : 'none' }} />
-              {parts && (
-                <div style={{ position: 'absolute', left: 'calc(50% - 114px)', top: 14, width: 228, height: 168 }}>
-                  <NyBas skills={worn.map((p) => p.skill)} alt={'バスピス · ' + (worn.map((p) => NY_PART[p.skill]?.part ?? p.skill).join('・') || 'パーツなし')} stripAnim="nyd-mochi 1.28s step-end infinite" hopKey={hop.on ? hop.n : 0} />
-                </div>
-              )}
-              <div className="scan" style={{ opacity: 0.3 }} />
+        {!wide && (
+          <div style={{ position: 'absolute', left: 14, right: 16, top: 66, height: 232, filter: 'drop-shadow(4px 4px 0 #02101E)' }}>
+            <div className="px box" style={{ height: '100%', boxSizing: 'border-box' }}>
+              <div className="px nyp-stage" style={{ height: '100%' }}>
+                {scene}
+                <div className="scan" style={{ opacity: 0.3 }} />
+              </div>
             </div>
           </div>
-        </div>
-        <div className="nyp-body" style={{ top: 306, padding: '4px 18px 16px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        )}
+        <div className={wide ? 'nyp-r' : 'nyp-body'} style={wide ? undefined : { top: 306, padding: '4px 18px 16px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           {!parts && !err && <div className="tr-center"><div className="tr-spinner" /></div>}
           {parts && (
             <>
-              <SeriesBox worn={worn.map((p) => p.skill)} />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,minmax(0,1fr))', gap: 6 }}>
-                {NY_SLOTS.map((s) => {
-                  const p = worn.find((x) => x.slot === s), on = s === sel;
-                  return (
-                    <button key={s} type="button" className="px2" onClick={() => setSel(s)} aria-pressed={on} aria-label={`${SLOT_JA[s]} ${p ? NY_PART[p.skill]?.part ?? p.skill : 'なし'}`} style={{ border: 0, margin: 0, padding: 2, background: on ? '#9FE6F2' : '#3D74B8', cursor: 'pointer', fontFamily: 'inherit' }}>
-                      <span className="px2" style={{ height: 80, boxSizing: 'border-box', padding: '7px 0 6px', background: on ? '#0E3350' : '#071630', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                        {p ? <PartIcon skill={p.skill} slot={s} /> : <span style={{ width: 44, height: 44, boxSizing: 'border-box', border: '1px dashed #3D74B8' }} />}
-                        <span style={{ fontSize: 11, lineHeight: 1, color: on ? '#9FE6F2' : '#9FC3DA', whiteSpace: 'nowrap' }}>{SLOT_JA[s]}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="px2 box" style={{ background: '#55BDCE' }}>
-                <div className="px2" style={{ padding: '10px 12px 4px' }}>
-                  <span style={{ fontSize: 12, color: '#9FC3DA' }}>{SLOT_JA[sel]} · 持っているパーツ</span>
-                  <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column' }}>
-                    {cand.length === 0 && <span style={{ padding: '12px 0', fontSize: 12, lineHeight: 1.6, color: '#C4DDEC' }}>この枠のパーツはまだありません。航海記でもらえます。</span>}
-                    {cand.map((p) => {
-                      const t = NY_PART[p.skill];
-                      return (
-                        <button key={p.skill} type="button" onClick={() => wear(p)} aria-pressed={p.worn} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%', padding: '10px 0', border: 0, borderTop: '1px solid rgba(234,246,255,.08)', margin: 0, background: 'transparent', color: '#EAF6FF', textAlign: 'left', cursor: p.worn ? 'default' : 'pointer', fontFamily: 'inherit' }}>
-                          <PartIcon skill={p.skill} slot={p.slot} />
-                          <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, lineHeight: 1.1, whiteSpace: 'nowrap' }}>
-                              {t?.part ?? p.skill}
-                              {t?.rare && <svg viewBox="0 0 5 5" width="10" height="10" role="img" aria-label="レア"><path shapeRendering="crispEdges" d={STAR} fill="#FFD86B" /></svg>}
-                              <span style={{ fontSize: 11, color: '#9FC3DA', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t?.series ?? (t?.memo ? '記念' : '無所属')}</span>
-                            </span>
-                            <span style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
-                              <span style={{ fontSize: 10, lineHeight: 1, padding: '2px 5px', color: t?.sk ? '#FFD86B' : '#A9B6DC', border: `1px solid ${t?.sk ? '#FFD86B' : '#A9B6DC'}` }}>{t?.sk ? 'スキル' : 'パッシブスキル'}</span>
-                              <span style={{ fontSize: 12, lineHeight: 1 }}>{p.skill}</span>
-                              {t?.sk && t.coins.length > 0 && <span style={{ fontSize: 11, color: '#9FC3DA' }}>コイン {t.coins.join('・')}</span>}
-                            </span>
-                            {t && <span style={{ fontSize: 11, lineHeight: 1.5, color: '#C4DDEC' }}>{t.desc}</span>}
-                            {NY_DUEL_TOKKO[p.skill] && <span style={{ fontSize: 11, lineHeight: 1.5, color: '#FFD86B' }}>{NY_DUEL_TOKKO[p.skill]}</span>}
-                          </span>
-                          <span className="px2" style={{ flex: 'none', marginTop: 4, padding: 2, background: p.worn ? '#3D74B8' : '#55BDCE' }}>
-                            <span className="px2" style={{ height: 26, boxSizing: 'border-box', padding: '0 8px', background: p.worn ? '#071630' : '#55BDCE', color: p.worn ? '#9FC3DA' : '#02101E', display: 'flex', alignItems: 'center', fontSize: 11, whiteSpace: 'nowrap' }}>{p.worn ? '着けている' : '着ける'}{p.new ? ' · NEW' : ''}</span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+              {!wide && <><SeriesBox worn={worn.map((p) => p.skill)} />{slotsEl}</>}
+              {candEl}
             </>
           )}
           {err && <span className="ny-msg">{err}</span>}

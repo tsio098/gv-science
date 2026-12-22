@@ -8,6 +8,8 @@ import type { NyResultMvp, NyResultView } from './nyApi';
 import { nyResult } from './nyApi';
 import { NY_ASSET, teamColor } from './nyTeams';
 import { WEAR, partName } from './NyStory';
+import { useNyWide } from './nyWide';
+import { nyWideStage } from './NyWideBattle';
 import '../../../../styles/tree-newyear-play.css';
 
 const PLAY = 'M1 0h1v7H1zM2 1h1v5H2zM3 2h1v3H3zM4 3h1v1H4z', PAUSE = 'M1 0h2v7H1zM4 0h2v7H4z', AGAIN = 'M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v1H6zM5 3h2v1H5zM1 5h1v1H1zM2 6h3v1H2zM5 5h1v1H5z';
@@ -193,19 +195,21 @@ export function NyResult({ demo = false, onBack, onTickets }: { demo?: boolean; 
   const tName = (slot: number | null) => (slot == null ? '' : v?.teams?.find((t) => t.slot === slot)?.name ?? '');
   const mvps = ready ? [...(v!.mvp ?? []).map((m) => ({ m, k: '全体の MVP' })), ...(v!.wmvp ?? []).map((m) => ({ m, k: '優勝チームの MVP' }))] : [];
   const me = ready ? v!.me : null;
+  const wide = useNyWide();   // iPad 横（iP47）: 左 = 優勝と盤面の移り変わり・右 = 順位・MVP・あなた
   return (
-    <div className="nyp">
+    <div className={wide ? 'nyp is-split is-final nyw-bump' : 'nyp'}>
       <div className="nyp-in">
         <div aria-hidden="true" className="nyp-sky" style={{ height: 300, background: 'radial-gradient(ellipse 60% 70% at 50% 0%,rgba(255,216,74,.18),rgba(0,0,0,0) 70%)' }} />
         <Head onBack={onBack} />
         <div className="nyp-body">
           {!ready && (
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#9FC3DA' }}>
+            <div className="nyw-mid" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#9FC3DA' }}>
               {err ? '読み込めませんでした' : v ? '集計しています' : <div className="tr-spinner" />}
             </div>
           )}
           {ready && win && (
             <>
+              <div className="nyp-l" style={wide ? nyWideStage() : undefined}>
               <div className={an('j-in')} style={{ filter: 'drop-shadow(4px 4px 0 #02101E) drop-shadow(0 0 14px rgba(255,216,74,.35))' }}>
                 <div className="px box" style={{ background: '#FFD86B' }}><div className="px" style={{ height: 150, boxSizing: 'border-box', padding: '14px 16px' }}>
                   <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 220 }}>
@@ -223,6 +227,8 @@ export function NyResult({ demo = false, onBack, onTickets }: { demo?: boolean; 
               </div>
 
               <Replay v={{ map: v!.map!, days: v!.days!, teams: v!.teams! }} cls={an('j-in2')} />
+              </div>
+              <div className="nyp-r">
 
               <div className={`${an('j-in2')} px2 box`}><div className="px2" style={{ padding: '11px 14px 6px' }}>
                 <div className="dot" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#9FC3DA' }}><span className="arc px2" style={{ fontSize: 7, lineHeight: 1, padding: '4px 5px', background: '#FFD86B', color: '#1A0E00' }}>RANKING</span>最終順位</div>
@@ -298,6 +304,7 @@ export function NyResult({ demo = false, onBack, onTickets }: { demo?: boolean; 
                   )}
                 </div></div>
               )}
+              </div>
             </>
           )}
         </div>
