@@ -204,7 +204,7 @@
   .nyf.is-join > .nyf-l > [style*="height: 44px"] [style*="font-size: 10px"] { font-size: 15px !important; }
   /* ドラフト（iP44）: 説明はアプリと同じく札の中 */
   .ny-page.nyf > .nyf-l.is-band { height: 104px !important; padding: 0 26px !important; }
-  .ny-page.nyf > .nyf-l.is-buffs { top: 142px !important; bottom: 24px; max-height: 600px; grid-auto-rows: minmax(0, 1fr); gap: 12px !important; }
+  .ny-page.nyf > .nyf-l.is-buffs { overflow: visible; top: 142px !important; bottom: 24px; max-height: 600px; grid-auto-rows: minmax(0, 1fr); gap: 12px !important; }
   .nyf-l.is-buffs > button { height: auto !important; min-height: 0; padding: 20px 24px !important; gap: 12px !important; }
   .nyf-l.is-buffs svg { width: 14px; height: 14px; }
   .ny-page.nyf > ol.nyf-r { flex: 0 1 auto; min-height: 0; max-height: none !important; gap: 8px !important; }
@@ -319,6 +319,7 @@
   .nyw-ill.is-cut { height: 327px; object-fit: cover; object-position: 0 40%; }   /* 出航の朝（iP14）は本文が長いので上下を切る */
   .nyw-prose { column-count: 2; column-gap: 44px; column-fill: balance; orphans: 1; widows: 1; font-size: 16px; line-height: 30px; background: repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 24px, #D9CCB2 24px 25px, rgba(0,0,0,0) 25px 30px); }
 }
+@media (min-width: 900px) and (max-height: 560px) { .ny-page.nyf { overflow-y: auto; } }   /* キーボードで低くなったとき、右の決定まで届く */
 @media (min-width: 900px) and (max-width: 1179px) {
   .nyf.is-invite > [role='listbox'] { grid-template-columns: minmax(0, 1fr); }
   .nyf.is-join > .nyf-l > [style*="height: 44px"] [style*="font-size: 14px"] { font-size: 18px !important; }
