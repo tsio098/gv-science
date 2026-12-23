@@ -26,12 +26,15 @@ export interface EvAsset {
   banner: string;
 }
 
+const NY_CONCH = import.meta.env.BASE_URL + 'tree/newyear/toast/conch.png';
+
 export const EV_ASSET = (kind: string): EvAsset => {
   const k = kind || 'halloween';
   return {
     // クリスマスはランタンのサンタ（アプリアイコン appicon_ev_xmas_* と同じ絵・ドット）
-    icon: k === 'xmas' ? `${EV}xmas/character@4x.png` : `${EV}icon_ev_${k}.svg`,
-    icon2x: k === 'xmas' ? `${EV}xmas/character@4x.png` : `${EV}icon_ev_${k}@2x.png`,
+    // お正月は開戦の知らせの法螺貝（icon_ev_newyear は無い → 12/26 から右上の札の絵が壊れていた・12-24）
+    icon: k === 'xmas' ? `${EV}xmas/character@4x.png` : k === 'newyear' ? NY_CONCH : `${EV}icon_ev_${k}.svg`,
+    icon2x: k === 'xmas' ? `${EV}xmas/character@4x.png` : k === 'newyear' ? NY_CONCH : `${EV}icon_ev_${k}@2x.png`,
     appicon: `${EV}appicon_ev_${k}_192.png`,
     appicon512: `${EV}appicon_ev_${k}_512.png`,
     trophy: `${EV}icon_trophy_ev_${k}.svg`,

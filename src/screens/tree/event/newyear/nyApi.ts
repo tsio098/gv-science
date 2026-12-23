@@ -13,6 +13,8 @@ export interface NyTeam {
   color: number;
   count: number;
   perDay: number;
+  /** 学年の連合（代表なし・1 人 6 回）。古い Proxy は返さない */
+  union?: boolean;
   checked: boolean;
   lv: number | null;
   /** ドラフトの順番（0 = 最初）*/
@@ -121,6 +123,8 @@ export interface NyBoardView {
   morning?: { day: number; counts: number[]; scores: number[] } | null;
   /** 今日の挑戦の残り・ボス・アイテム（束 D・F・G で Proxy が返す）*/
   left?: number;
+  /** 今日の挑戦の回数の合計（増援・ダイオウイカも・古い Proxy は返さない）*/
+  daily?: number;
   /** 出し終えたマス（1 マス 1 人 1 回・取られて挑み直せるマスは入らない）*/
   done?: number[];
   /** 始めて出していない挑戦のマス（いまの盤面で挑めなくても続きから）*/

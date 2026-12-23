@@ -1,6 +1,6 @@
 /**
  * お正月の申請（ボード ⑥ P00 参加のしかたを選ぶ・P01 チームで申請・P02 おまかせで参加）。文言・寸法・色はボードの控えのまま
- *   P02 の「1 日の回数は人数によって決める（相談中）」は 12-14 21:28 に決まった（1 人 6 回）ので出さない
+ *   P02 の「1 日の回数は人数によって決める（相談中）」は 12-14 21:28 に決まったので出さない（12-24 先生: 1 チーム 36 回を人数で割る・連合は 1 人 6 回）
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TreeApiError } from '../../../../lib/treeApi';
@@ -300,7 +300,7 @@ export function NyJoin({ view, onClose, onDone, onTeam, onManual }: { view: NyTe
     }
   };
   const card = after && my
-    ? { name: my.name, c: teamColor(my.slot), slot: my.slot as number | null, glow: 'rgba(234,240,255,.18)', n: `${my.count} 人`, midLabel: 'チーム', mid: 'ランダム' }
+    ? { name: my.name, c: teamColor(my.slot), slot: my.slot as number | null, glow: 'rgba(234,240,255,.18)', n: `${my.count} 人`, midLabel: 'チーム', mid: my.union ? '学年の連合' : 'ランダム' }
     : { name: '補充の候補', c: '#00E5FF', slot: null, glow: 'rgba(0,229,255,.2)', n: '—', midLabel: '決まる時刻', mid: '12/24 0:00' };
   return (
     <div className="ny-page nyf is-join nyw-bump">
@@ -310,7 +310,7 @@ export function NyJoin({ view, onClose, onDone, onTeam, onManual }: { view: NyTe
           <span style={{ fontSize: 11, lineHeight: 1, color: '#8A9AC8' }}>{after ? 'チームの申請は締め切り' : 'チームを作らずに参加'}</span>
           <span style={{ fontSize: 22, lineHeight: 1 }}>おまかせで参加</span>
           <span style={{ fontSize: 12, lineHeight: 1.5, color: '#B8C4E8' }}>
-            {after ? '1 人で参加できる · ランダムなチームに入る（6 人を超えても入る）' : `12/24 0:00 にランダムなチームへ入る · いま足りないのは ${short} 人 · 多ければ 6 人を超えて入る`}
+            {after ? '1 人で参加できる · 学年の連合に入る' : `12/24 0:00 にランダムなチームへ入る · いま足りないのは ${short} 人 · 多ければ 6 人を超えて入る`}
           </span>
         </div>
       )}
@@ -360,7 +360,7 @@ export function NyJoin({ view, onClose, onDone, onTeam, onManual }: { view: NyTe
       <div className="ny-bottom">
         {msg && <span className="ny-msg">{msg}</span>}
         {!joined ? (
-          view.can ? <button type="button" className="ny-cta" onClick={join} disabled={busy}>参加する（チームはおまかせ）</button> : null
+          view.can ? <button type="button" className="ny-cta" onClick={join} disabled={busy}>{after ? '参加する' : '参加する（チームはおまかせ）'}</button> : null
         ) : (
           <button type="button" className="ny-cta2" onClick={after && my ? onTeam : onClose}>{after && my ? 'チームの子を見る' : '閉じる'}</button>
         )}

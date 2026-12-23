@@ -151,7 +151,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   const spent = !!sh && CHALLENGE.has(sh.act) && !!v?.done?.includes(sh.i);
   // 途中の挑戦: いまの盤面で挑めなくても（隣の自軍が取られた等）続きから開ける
   const going = !!sh && !!v?.going?.includes(sh.i);
-  const pips = v?.left != null ? Array.from({ length: Math.max(6, v.left ?? 0) }, (_, i) => i < (v.left ?? 0)) : null;   // 増援で 7 回以上もある
+  const pips = v?.left != null ? Array.from({ length: Math.max(v.daily ?? 6, v.left ?? 0) }, (_, i) => i < (v.left ?? 0)) : null;   // 今日の回数（チームの人数で変わる・増援も）
   // アイテムのシート（M13）
   const it = item ? nyItem(item.id) : null;
   const pc = item && sh && w ? w.cellInfo(sh.i) : null;
@@ -340,12 +340,12 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   const mainFoot = (
     <>
     {v?.slot != null && (pips || v.boss != null || v.items != null) && (
-      <div style={{ display: 'flex', alignItems: 'center', ...F<CSSProperties, CSSProperties>({ gap: 9, paddingTop: 10, borderTop: '1px solid #15254D' }, { gap: 10, flexWrap: 'wrap' }) }}>
+      <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', ...F<CSSProperties, CSSProperties>({ gap: pips && pips.length > 7 ? 7 : 9, paddingTop: 10, borderTop: '1px solid #15254D' }, { gap: 10, flexWrap: 'wrap' }) }}>
         {pips && (
           <>
             <span style={{ fontSize: F(11, 13), color: F('#8A9AC8', '#A9B6DC') }}>{F('今日', '今日の挑戦')}</span>
-            <span role="img" aria-label={`今日の挑戦 6 回のうち残り ${v.left} 回`} style={{ display: 'flex', gap: F(3, pips.length > 8 ? 2 : 4) }}>
-              {pips.map((on, i) => <span key={i} style={{ display: 'block', width: F(8, pips.length > 8 ? 8 : 12), height: F(14, 20), boxSizing: 'border-box', background: on ? '#00E5FF' : 'transparent', border: `1px solid ${on ? '#00E5FF' : '#2A3A66'}`, boxShadow: on ? '0 0 8px rgba(0,229,255,.6)' : 'none' }} />)}
+            <span role="img" aria-label={`今日の挑戦 ${pips.length} 回のうち残り ${v.left} 回`} style={{ display: 'flex', gap: F(pips.length > 7 ? 2 : 3, pips.length > 8 ? 2 : 4) }}>
+              {pips.map((on, i) => <span key={i} style={{ display: 'block', width: F(pips.length > 7 ? 5 : 8, pips.length > 8 ? 8 : 12), height: F(14, 20), boxSizing: 'border-box', background: on ? '#00E5FF' : 'transparent', border: `1px solid ${on ? '#00E5FF' : '#2A3A66'}`, boxShadow: on ? '0 0 8px rgba(0,229,255,.6)' : 'none' }} />)}
             </span>
             <span style={{ fontSize: F(12, 15) }}>残り {v.left}</span>
           </>
@@ -358,9 +358,9 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
         )}
         {dock && <span aria-hidden="true" style={{ flexBasis: '100%', height: 6 }} />}
         {/* 航海記（束 H・Claude の仮: 入口はここ）。板 M01 のこの段はアイテムだけだが、航海記の入口はほかに無いので残す */}
-        <button type="button" disabled={!ok('story')} onClick={() => act('story')} style={{ ...F<CSSProperties, CSSProperties>({ marginLeft: 'auto', height: 44 }, { flex: '1 1 0', height: 52 }), boxSizing: 'border-box', padding: '0 12px', border: `1.5px solid rgba(255,80,104,${F('.55', '.7')})`, background: 'transparent', color: '#E8EEFF', fontSize: F(12, 15) }}>航海記</button>
+        <button type="button" disabled={!ok('story')} onClick={() => act('story')} style={{ ...F<CSSProperties, CSSProperties>({ marginLeft: 'auto', height: 44 }, { flex: '1 1 0', height: 52 }), boxSizing: 'border-box', padding: F(pips && pips.length > 7 ? '0 8px' : '0 12px', '0 12px'), border: `1.5px solid rgba(255,80,104,${F('.55', '.7')})`, background: 'transparent', color: '#E8EEFF', fontSize: F(12, 15) }}>航海記</button>
         {v.items != null && (
-          <button type="button" disabled={!ok('items')} onClick={() => act('items')} style={{ ...F<CSSProperties, CSSProperties>({ height: 44 }, { flex: '1 1 0', height: 52, justifyContent: 'center' }), boxSizing: 'border-box', padding: '0 12px', border: '1.5px solid rgba(0,229,255,.45)', background: 'transparent', color: '#E8EEFF', display: 'flex', alignItems: 'center', gap: F(8, 10) }}>
+          <button type="button" disabled={!ok('items')} onClick={() => act('items')} style={{ ...F<CSSProperties, CSSProperties>({ height: 44 }, { flex: '1 1 0', height: 52, justifyContent: 'center' }), boxSizing: 'border-box', padding: F(pips && pips.length > 7 ? '0 8px' : '0 12px', '0 12px'), border: '1.5px solid rgba(0,229,255,.45)', background: 'transparent', color: '#E8EEFF', display: 'flex', alignItems: 'center', gap: F(8, 10) }}>
             <span style={{ fontSize: F(12, 15) }}>アイテム</span><span className="px" style={{ fontSize: F(8, 11), color: '#00E5FF' }}>{v.items}</span>
           </button>
         )}
