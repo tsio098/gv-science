@@ -331,7 +331,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   const docked = wide && !boss && !parts && !story && !news?.length && (play?.k === 'brief' || (!play && (duel?.k === 'list' || (!duel && items?.k === 'list'))));
   const boardOn = docked || ((!play || play.k === 'capture') && !duel && !boss && !parts && !story && !news?.length && items?.k !== 'list');
   // 盤面の BGM（板 W03）: 盤面と、そこから開く一覧・確認・アイテム・パーツで鳴らす。出題・占領の演出・対戦（対戦の曲）・結果・航海記・知らせ・説明書では止める
-  const bgmOn = sc === 'board' && storyChk && !story && !manual && !news?.length
+  const bgmOn = sc === 'board' && news?.length === 0 && !story && !manual   // news は航海記を見たあとに届く（null = 取得中）
     && (!play || play.k === 'brief') && (!duel || duel.k === 'list' || duel.k === 'entry') && (!boss || boss.k === 'entry');
   const go = (g: NyStaffGo) => {
     if (g === 'xmas') onXmas?.();

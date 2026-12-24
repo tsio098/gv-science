@@ -17,15 +17,13 @@ let nb: AudioBuffer | null = null;
 let last: GainNode | null = null;
 const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'click'] as const;
 function unlock() {
-  if (unlocked) return;
+  if (unlocked && ac?.state === 'running') return;
   try {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     ac = ac ?? new AC();
     const ok = () => {
-      if (!ac || ac.state !== 'running' || unlocked) return;
-      unlocked = true;
-      for (const ev of UNLOCK_EVENTS) document.removeEventListener(ev, unlock, true);
+      if (ac?.state === 'running') unlocked = true;
     };
     if (ac.state !== 'running') void ac.resume().then(ok, () => {});
     ok();
@@ -33,7 +31,11 @@ function unlock() {
     /* 音の出せない端末は無音 */
   }
 }
-if (typeof document !== 'undefined') for (const ev of UNLOCK_EVENTS) document.addEventListener(ev, unlock, true);
+// 外さない: iPhone・iPad は画面ロックや電話で音が止まったままになることがある → 戻ったとき・次に触れたときに動かし直す（12-24 Codex）
+if (typeof document !== 'undefined') {
+  for (const ev of UNLOCK_EVENTS) document.addEventListener(ev, unlock, true);
+  document.addEventListener('visibilitychange', () => { if (unlocked && !document.hidden) unlock(); });
+}
 
 /** いま音を鳴らせるか（最初のタップのあと・効果音 ON・動きを減らす設定でない）。初日の出が「タップで今の位置から鳴らす」かを決める */
 export const nySfxReady = () => unlocked && !!ac && soundOn() && !reducedMotion();

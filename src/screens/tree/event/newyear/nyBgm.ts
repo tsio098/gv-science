@@ -116,9 +116,10 @@ export function nyBgm(name: keyof typeof TUNES) {
   const T = TUNES[name], step = 60 / T.bpm / 4, N = T.lead.length * 16;
   let i = 0, next = 0, out: GainNode | null = null, nb: AudioBuffer | null = null;
   const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+  const cut = () => { if (out) { try { out.disconnect(); } catch { /* noop */ } } out = null; };
   const tick = () => {
     const c = nyAudio();
-    if (!c || document.hidden) { next = 0; return; }   // 裏に回った（AudioContext が止まらない端末も）・まだタップしていない → 予約しない
+    if (!c || document.hidden) { next = 0; cut(); return; }   // 裏に回った（AudioContext が止まらない端末も）・まだタップしていない → 予約しない・予約済みの音も切る（戻ったとき頭と重ならない）
     if (!out || out.context !== c) { out = c.createGain(); out.gain.value = T.vol ?? 0.05; out.connect(c.destination); }
     if (!nb) { nb = c.createBuffer(1, c.sampleRate / 2, c.sampleRate); const ch = nb.getChannelData(0); for (let k = 0; k < ch.length; k++) ch[k] = Math.random() * 2 - 1; }
     if (next < c.currentTime) { next = c.currentTime + 0.08; i = 0; }
@@ -180,8 +181,10 @@ export function nyBgm(name: keyof typeof TUNES) {
   };
   const id = window.setInterval(tick, 100);
   tick();
+  document.addEventListener('visibilitychange', tick);
   return () => {
     window.clearInterval(id);
-    if (out) { try { out.disconnect(); } catch { /* noop */ } }
+    document.removeEventListener('visibilitychange', tick);
+    cut();
   };
 }
