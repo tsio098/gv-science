@@ -10,6 +10,7 @@ import { seasonEventNowParam } from '../../../../lib/treeApi';
 import { useEvNow } from '../evTheme';
 import type { NyTeamView } from './nyApi';
 import { nyTeam } from './nyApi';
+import { importNyBoard } from '../../../../lib/lazyImports';
 import { NyApply, NyChoose, NyJoin } from './NyEntry';
 import { NyInvite, NyInvited } from './NyInvite';
 // 説明書ムービー（ボード U00 をそのまま・27 画面ぶん）は開いたときだけ読む
@@ -23,7 +24,7 @@ const loadManual = () => lazy(() => import('./manual/NyManual').then((m) => ({ d
 let NyManual = loadManual();
 import { NyDraft } from './NyDraft';
 // 盤面は three.js ごと別チャンク（申請・ドラフトの画面では読まない）
-const NyBoard = lazy(() => import('./board/NyBoard').then((m) => ({ default: m.NyBoard })));
+const NyBoard = lazy(() => importNyBoard().then((m) => ({ default: m.NyBoard })));
 import type { NyBoardAct } from './board/NyBoard';
 import { PlayScreen } from '../../PlayScreen';
 import { NyBriefScreen, NyResultScreen, subjectJa } from './NyPlay';
@@ -138,6 +139,10 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   useEffect(() => {
     load();
   }, [load, n]);
+  // 盤面のコード（three.js）を、チームの返事を待たずに取り始める（開催中だけ・12-24）。盤面のデータ /board は先に取らない（書き残しの知らせは 1 回しか返らない・Codex 12-24）
+  useEffect(() => {
+    if (Date.now() >= Date.parse('2026-12-25T00:00:00+09:00') || staff) void importNyBoard().catch(() => {});
+  }, [staff]);
   const reload = () => setN((x) => x + 1);
   // ドラフト中に開いたまま: ほかのチームが選ぶと番が進む・代表だけの時間が終わる → 30 秒ごとと、画面に戻ったときに取り直す（Codex 12-18 ⑪）
   const drafting = view?.phase === 'draft' || view?.phase === 'closed';   // 12:00 の前から開いたままでも始まりに追いつく
@@ -313,6 +318,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
     );
   // iPad 横: 盤面を残したまま、右のパネルだけ入れ替える画面（BRIEFING・相手の一覧・アイテム。実装手順_お正月_iPad §4）
   const docked = wide && !boss && !parts && !story && !news?.length && (play?.k === 'brief' || (!play && (duel?.k === 'list' || (!duel && items?.k === 'list'))));
+  const boardOn = docked || ((!play || play.k === 'capture') && !duel && !boss && !parts && !story && !news?.length && items?.k !== 'list');
   const go = (g: NyStaffGo) => {
     if (g === 'xmas') onXmas?.();
     else if (g === 'entry') setScreen(studentScreen(view));
@@ -394,10 +400,14 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
       {sc === 'board' && !play && !duel && !boss && !parts && story && (
         <NyStory onBack={() => { setStory(false); setBoardKey((x) => x + 1); }} onParts={() => { setStory(false); setParts(true); }} />
       )}
-      {sc === 'board' && (docked || ((!play || play.k === 'capture') && !duel && !boss && !parts && !story && !news?.length && items?.k !== 'list')) && (
-        <Suspense fallback={<div className="tr-center"><div className="tr-spinner" /></div>}>
+      {/* 盤面は外さずに隠す（戻るたびに立体の盤面を作り直さない・12-24）。占領の演出だけは今までどおり作り直す */}
+      {sc === 'board' && (
+        <Suspense fallback={boardOn ? <div className="tr-center"><div className="tr-spinner" /></div> : null}>
           <NyBoard
-            key={`${boardKey}-${items?.k === 'pick' ? items.id : ''}`}
+            key={play?.k === 'capture' ? 'cap' : 'b'}
+            hidden={!boardOn}
+            who={me.userId + seasonEventNowParam()}
+            refresh={boardKey}
             now={now}
             held={docked}
             onClose={back}

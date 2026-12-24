@@ -764,10 +764,10 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     camera.position.set(cam.tx + Math.sin(a) * Math.cos(e) * cam.d, Math.sin(e) * cam.d, cam.tz + Math.cos(a) * Math.cos(e) * cam.d); camera.lookAt(cam.tx, 0, cam.tz);
     sun.target.position.set(cam.tx, 0, cam.tz); sun.position.copy(KEY).multiplyScalar(400).add(sun.target.position); }   // 影はいま見ている所のまわりに
   function resize() { const r = stage.getBoundingClientRect(); CW = Math.max(1, r.width); CH = Math.max(1, r.height); renderer.setSize(CW, CH, false); camera.aspect = CW / CH; camera.updateProjectionMatrix(); makeRT(); }
-  let last = 0; const t0 = performance.now(); let alive = true, raf = 0;
+  let last = 0; const t0 = performance.now(); let alive = true, raf = 0, paused = false;
   function frame(now) {
     if (!alive) return; raf = requestAnimationFrame(frame);
-    if (document.hidden || now - last < 33) return; last = now;
+    if (paused || document.hidden || now - last < 33 || renderer.getContext().isContextLost()) return; last = now;   // 描画が失われた間は描かない（three.js がシェーダーの組み立てで落ちる・作り直しは NyBoard）
     const t = (now - t0) / 1000; U.uT.value = t;
     bosses.forEach((b) => b.tick(t, 0.033));
     beams.forEach((m) => { m.rotation.y = t * 0.7; });
@@ -1015,6 +1015,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     capture: (i, from, to, done) => { CAP?.end(); CAP = makeCapture(i, from, to, done); },
     bossDown: (i, own, flash, done) => { CAP?.end(); CAP = makeBossDown(i, own, flash, done); },
     dg: () => { dragMode = dragMode === 'pan' ? 'rotate' : 'pan'; return dragMode; },
+    pause: (on) => { paused = !!on; },   // 盤面を隠している間（挑戦・一騎打ち・ボス戦など）は描かない
     dispose: () => { alive = false; bosses = []; CAP?.end(); cancelAnimationFrame(raf); stopFly(); ro.disconnect(); clearFx(); freeGroup(scene); freeGroup(ov); freeGroup(pScene);
       [ownTex, HALO_TEX, vortexTex, ...TEXC.values()].forEach((t) => t && t.dispose()); [LAMB, chevM, ...SUP_M].forEach((m) => { m.map?.dispose(); m.dispose(); }); [chevGeo, fillGeo, colGeo, ringGeo].forEach((g) => g.dispose()); try { rt && rt.dispose(); renderer.dispose(); } catch (er) { /* もう消えている */ } if (el.parentNode) el.parentNode.removeChild(el); },
   };

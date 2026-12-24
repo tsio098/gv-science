@@ -1,0 +1,10 @@
+# 画像・JS・音を端末に 1 日持たせる（無いと開くたびに 1 個ずつ問い合わせる・12-24）
+# shortcut: 1 日だけ。無いファイルにも 200 の HTML が返る（SPA）ので、1 年・immutable にすると壊れた中身を持ち続ける。同じ名前で絵を差し替えると最長 1 日は古い絵
+/assets/*
+  Cache-Control: public, max-age=86400
+/tree/newyear/*
+  Cache-Control: public, max-age=86400
+# 航海記の文章は名前が変わらないので持たせない（文言を直したらすぐ届くように・12-24）
+/tree/newyear/story/text.json
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate

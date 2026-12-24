@@ -15,7 +15,7 @@ import { NY_BASIC, NY_BOSS_SKILL, NY_PART, NY_STATE } from './nyPartText';
 import { NY_SLOTS, PartRow, SeriesBox } from './NyPartsScreen';
 import { NY_ASSET, hm, teamColor } from './nyTeams';
 import { nyCoinSfx } from './nySfx';
-import { NY_BATTLE_SFX, NY_BOSS_ATK_SFX, NY_T, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
+import { NY_BATTLE_SFX, NY_BOSS_ATK_SFX, NY_T, fxSec, nyBattlePreload, nyBattleSfx, nyBattleWarm, nyMoveFx } from './nyBattleFx';
 import { SEAC, TINC, chromeOf } from './NyPlay';
 import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
@@ -94,6 +94,7 @@ export function NyBossEntry({ cell, onBack, onStarted }: { cell: number; onBack:
     let dead = false;
     nyBossInfo(cell).then((x) => !dead && setInfo(x)).catch((e) => !dead && setErr(whyOf(e)));
     nyParts(true).then((r) => !dead && setParts(r.parts)).catch(() => !dead && setParts([]));
+    nyBattleWarm(['boss/tel']);
     return () => { dead = true; };
   }, [cell]);
   const start = () => {

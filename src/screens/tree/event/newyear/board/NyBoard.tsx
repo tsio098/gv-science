@@ -26,6 +26,10 @@ const CHALLENGE = new Set(['attack', 'capture', 'reinforce']);
 // shortcut: 書き終えたことは書き終えた 1 回の読み込みでしか知らせない（そこで通信が切れたら出ない）。困ったら ny_plays に確認済みの列を足す
 const REC_JA: Record<string, string> = { take: '占領', steal: '奪取', reinforce: '補強', support: '支援マーク', hold: '守備スコアはそのまま', fail: '奪取ならず', miss: '届かず', marked: '支援マークは付いていた', changed: '盤面が変わっていた', late: '採点だけ', closed: '終了後' };
 
+// 前に見た盤面（お正月を開き直したとき、取り直しを待たずにまず出す・12-24）。アプリを閉じるまで・書き残しの知らせ recovered は持たない
+// who = だれの盤面か（ログアウトして別の子が入っても前の子の盤面を出さない・Codex 12-24）
+let lastV: { who: string; v: NyBoardView } | null = null;
+
 const START = Date.parse('2026-12-25T00:00:00+09:00'), H = 3600_000;
 const dayStart = (d: number) => (d <= 1 ? START : START + 5 * H + (d - 2) * 24 * H);
 const hmLeft = (ms: number) => {
@@ -41,7 +45,13 @@ const DG_PAN = 'M8 1.5v13M1.5 8h13M8 1.5l-2 2M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1
 const DG_ROT = 'M11.6 5.2A5.4 5.4 0 1 0 13.2 9.6M13.6 2.4v3.6H10';
 const BOSS_EYE = 'M2 1h3v1H2zM1 2h1v1H1zM5 2h1v1H5zM0 3h1v1H0zM6 3h1v1H6zM1 4h1v1H1zM5 4h1v1H5zM2 5h3v1H2zM3 3h1v1H3zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5z';
 
-export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, onItemExit, onResortie, onFoe, onManual, held }: {
+export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, onItemExit, onResortie, onFoe, onManual, held, hidden, refresh, who }: {
+  /** ほかの画面（挑戦・一騎打ち・ボス戦・パーツ・航海記…）の間は外さずに隠す = 戻ったとき立体の盤面を作り直さない（12-24）。隠している間は描かない・取り直さない */
+  hidden?: boolean;
+  /** 値が変わったら盤面を取り直す（アイテム・ボス戦・航海記のあと）*/
+  refresh?: number;
+  /** 前に見た盤面をだれの分として持つか */
+  who?: string;
   /** iPad 横: 右のパネルに別の画面（BRIEFING・相手の一覧・アイテム）が出ている間は見えるだけ */
   held?: boolean;
   /** 説明書（ムービー）を開く・右上の道具の下（12-20 先生）*/
@@ -64,11 +74,14 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
 }) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const world = useRef<World | null>(null);
-  const [v, setV] = useState<NyBoardView | null>(null);
+  const [v, setV] = useState<NyBoardView | null>(!capture && who && lastV?.who === who ? lastV.v : null);   // 占領の演出は新しい盤面で始める
+  const [fresh, setFresh] = useState(false);   // この画面で新しい盤面を取れたか（前に見た盤面のうちは、見る・動かすだけ。挑戦などは押せない）
   const [err, setErr] = useState<string | null>(null);
   const [sh, setSh] = useState<NySheet | null>(null);
   const [rot, setRot] = useState(false);
   const [booted, setBooted] = useState(false);
+  const [gen, setGen] = useState(0);   // 描画が失われて作り直した回数
+  const lostAt = useRef<number[]>([]);
   const [n, setN] = useState(0);
   const [capDone, setCapDone] = useState(false);
   const [err2, setErr2] = useState<string | null>(null);   // アイテムを使えなかった理由（選び直すと消える）
@@ -82,7 +95,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   // I01: 選んだマスにほかの子のコマがあれば、相手の一覧（表面確率・挑めるか）を取る。名前の札は盤面に出さず、タップしたときだけ見せる（12-19 先生）
   const [duelL, setDuelL] = useState<NyDuelList | null>(null);
   const others = sh && !item && v?.koma ? v.koma.filter((k) => k.cell === sh.i && !k.me) : [];
-  const needL = others.length > 0 && !!onFoe;
+  const needL = fresh && others.length > 0 && !!onFoe;
   // 盤面を取り直すたびに一覧も取り直す（古い一覧・失敗したままを残さない）
   useEffect(() => {
     setDuelL(null);
@@ -95,13 +108,29 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   useEffect(() => {
     let dead = false;
     nyBoard()
-      .then((x) => { if (!dead) { setV(x); setErr(null); } })
+      .then((x) => {
+        if (x.recovered) setRec(x.recovered);   // 追い越された返事でも、書き残しの知らせは捨てない（1 回しか返らない）
+        if (dead) return;
+        if (who) lastV = { who, v: { ...x, recovered: undefined } };
+        setV(x); setErr(null); setFresh(true);
+      })
       .catch(() => { if (!dead) setErr('読み込めませんでした'); });
     return () => { dead = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- who は開いている間変わらない
   }, [n]);
+  const hid = useRef(hidden);
+  hid.current = hidden;
+  // 隠していた盤面に戻った・アイテムなどのあと → 取り直す（最初の 1 回は上の読み込み）
+  const shown0 = useRef(true);
   useEffect(() => {
-    const id = window.setInterval(() => document.visibilityState === 'visible' && setN((x) => x + 1), 60_000);
-    const vis = () => document.visibilityState === 'visible' && setN((x) => x + 1);
+    if (shown0.current) { shown0.current = false; return; }
+    if (!hidden) setN((x) => x + 1);
+  }, [hidden, refresh]);
+  useEffect(() => { if (booted) world.current?.pause(!!hidden); }, [hidden, booted]);
+  useEffect(() => { setIDone(null); }, [item?.id]);   // 外さなくなったので、前のアイテムの「使った」を持ち越さない
+  useEffect(() => {
+    const id = window.setInterval(() => !hid.current && document.visibilityState === 'visible' && setN((x) => x + 1), 60_000);
+    const vis = () => !hid.current && document.visibilityState === 'visible' && setN((x) => x + 1);
     document.addEventListener('visibilitychange', vis);
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', vis); };
   }, []);
@@ -112,6 +141,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
     names.current = new Map(v.teams.map((t) => [t.slot, t.name]));
     const data = { map: v.map, day: v.day, cells: v.cells, slot: v.slot, isolated: v.isolated ?? [], marks: v.marks ?? [], koma: v.koma ?? [], done: v.done ?? [], moves: v.me?.moves ?? 0 };
     if (!world.current) {
+      if (hidden) return;   // 立ち上げるのは見えてから（隠れている間は大きさが 0）
       try {
         world.current = bootWorld(stageRef.current, NY_ASSET, { onSelect: setSh, teamName: (s) => names.current.get(s) ?? '' });
         world.current.update(data);
@@ -123,7 +153,28 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
         setErr('この端末では盤面を描けませんでした');
       }
     } else world.current.update(data);
-  }, [v]);
+  }, [v, hidden, gen]);
+  // 描画が失われたら（iPhone・iPad はメモリが苦しいと隠れている盤面の WebGL を捨てる）作り直す。隠れている間なら、戻ったときに（12-24）
+  useEffect(() => {
+    const cv = booted ? stageRef.current?.querySelector('canvas') : null;
+    if (!cv) return;
+    const lost = () => {
+      try { world.current?.dispose(); } catch { /* 片づけに失敗しても作り直す */ }
+      cv.remove();
+      world.current = null;
+      setSh(null);
+      setRot(false);   // 新しい盤面は「動かす」から始まる
+      setBooted(false);
+      setCapDone(true);   // 占領の演出の途中なら「結果へ」は出す
+      // 30 秒に 3 回失われたら自動では作り直さない（メモリが足りないまま繰り返さない・「もう一度」で作り直せる・Codex 12-24）
+      const t = Date.now();
+      lostAt.current = [...lostAt.current.filter((x) => t - x < 30_000), t];
+      if (lostAt.current.length >= 3) setErr('この端末では盤面を描けませんでした');
+      else setGen((x) => x + 1);
+    };
+    cv.addEventListener('webglcontextlost', lost);
+    return () => cv.removeEventListener('webglcontextlost', lost);
+  }, [booted]);
   useEffect(() => () => { world.current?.dispose(); world.current = null; }, []);
   // アイテムのモード（盤面を描けてから・再出撃は一度挑んだマス = done）
   useEffect(() => {
@@ -147,7 +198,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   const day = v?.day ?? 1;
   const clockK = day >= 12 ? '終了まで' : '回数の更新まで', clockV = hmLeft(dayStart(day >= 12 ? 13 : day + 1) - now);
   const act = (a: NyBoardAct, cell: number | null = null) => onAct?.(a, cell);
-  const ok = (a: string) => !!onAct && (!can || can(a as NyBoardAct));
+  const ok = (a: string) => fresh && !!onAct && (!can || can(a as NyBoardAct));
   const spent = !!sh && CHALLENGE.has(sh.act) && !!v?.done?.includes(sh.i);
   // 途中の挑戦: いまの盤面で挑めなくても（隣の自軍が取られた等）続きから開ける
   const going = !!sh && !!v?.going?.includes(sh.i);
@@ -168,7 +219,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
     setIBusy(true);
     try {
       const r = await nyUseItem({ item: item.id, cell: sh.i });
-      if (item.id === 'resortie') { onResortie?.(sh.i); return; }
+      if (item.id === 'resortie') { setIBusy(false); onResortie?.(sh.i); return; }   // 外さなくなったので、ここで戻す（Codex 12-24）
       setIDone(r.item === 'torpedo' ? `${tname(pc?.own ?? -1)} のマス の守備スコアを ${r.before} から ${r.after} に下げました。`
         : r.item === 'mine' ? '機雷を置きました。ほかのチームには見えません。'
         : r.item === 'fortress' ? `要塞化しました。${mdhm(r.until ?? now)} まで取られません。`
@@ -186,8 +237,10 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   };
 
   /* 下の枠の中身（iPad 横は右のパネルの中身・字と間だけ F() で変える）*/
+  const wait = v && !fresh && !err && <span role="status" style={{ fontSize: F(12, 14), lineHeight: 1.4, color: '#00E5FF' }}>盤面を更新しています…</span>;
   const itemBody = it && item && (
     <>
+      {wait}
       <div style={{ display: 'flex', alignItems: 'center', gap: F(10, 14) }}>
         <img src={nyItemImg(item.id)} alt="" width={F(36, 72)} height={F(36, 72)} style={{ display: 'block', flex: 'none', imageRendering: 'pixelated' }} />
         <h2 style={{ margin: 0, fontSize: F(15, 22), lineHeight: 1.25, fontWeight: 400 }}>{it.name}</h2>
@@ -207,10 +260,10 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   const itemBtns = it && item && (
       <div style={{ display: 'grid', gridTemplateColumns: iDone || (item.id === 'resortie' && !sh) ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1fr)', gap: 8 }}>
         {!iDone && (item.id !== 'resortie' || sh) && (() => {
-          const on = !!sh && !iBusy;
+          const on = !!sh && !iBusy && fresh;
           return <button type="button" disabled={!on} onClick={() => void useItem()} style={{ height: F(48, 60), border: 0, margin: 0, padding: 0, background: on ? '#00E5FF' : '#16305E', color: on ? '#031B24' : '#8A9AC8', boxShadow: on ? '0 0 12px rgba(0,229,255,.5)' : 'none', font: 'inherit', fontSize: F(15, 18), cursor: on ? 'pointer' : 'default' }}>{item.id === 'resortie' ? 'このマスに挑戦する' : '使う'}</button>;
         })()}
-        {!iDone && <button type="button" onClick={() => (sh ? w?.select(null) : onItemExit?.('back'))} style={{ height: F(48, 60), boxSizing: 'border-box', border: '1.5px solid rgba(0,229,255,.5)', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', fontSize: F(15, 18), cursor: 'pointer' }}>{sh ? '選び直す' : 'やめる'}</button>}
+        {!iDone && <button type="button" disabled={iBusy} onClick={() => (sh ? w?.select(null) : onItemExit?.('back'))} style={{ height: F(48, 60), boxSizing: 'border-box', border: '1.5px solid rgba(0,229,255,.5)', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', fontSize: F(15, 18), cursor: 'pointer' }}>{sh ? '選び直す' : 'やめる'}</button>}
         {iDone && <button type="button" onClick={() => onItemExit?.('board')} style={{ height: F(48, 60), boxSizing: 'border-box', border: '1.5px solid #00E5FF', margin: 0, padding: 0, background: 'transparent', color: '#E8EEFF', font: 'inherit', fontSize: F(15, 18), cursor: 'pointer' }}>盤面へ</button>}
       </div>
   );
@@ -223,6 +276,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   );
   const mainBody = (
     <>
+    {wait}
     {!sh ? (
       <>
         <div style={{ display: 'flex', flexDirection: 'column', gap: F(5, 10) }}>
@@ -319,7 +373,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
         )}
         {/* I01: 緑の点線のマス = 自分のコマを動かせる（動かしたら盤面を取り直す・動かせなくても取り直す）*/}
         {sh.mv && !item && (v?.me?.moves ?? 0) > 0 && (
-          <button type="button" className="ny-cta2" disabled={mvBusy} onClick={() => { setMvBusy(true); nyKomaMove(sh.i).catch(() => {}).finally(() => { setMvBusy(false); w?.select(null); setN((x) => x + 1); }); }} style={{ borderColor: '#3DF29A', fontSize: F(15, 18) }}>
+          <button type="button" className="ny-cta2" disabled={mvBusy || !fresh} onClick={() => { setMvBusy(true); nyKomaMove(sh.i).catch(() => {}).finally(() => { setMvBusy(false); w?.select(null); setN((x) => x + 1); }); }} style={{ borderColor: '#3DF29A', fontSize: F(15, 18) }}>
             コマを動かす（あと {v?.me?.moves}）
           </button>
         )}
@@ -370,7 +424,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   );
 
   return (
-    <div className={`ny-page${wide ? (capOn ? ' is-wide is-cap' : ' is-wide') : ''}${held ? ' nyw-held' : ''}`} {...(held ? { inert: '' } : {})} style={{ background: '#050B1E', overflow: 'hidden' }}>
+    <div className={`ny-page${wide ? (capOn ? ' is-wide is-cap' : ' is-wide') : ''}${held ? ' nyw-held' : ''}`} {...(held || hidden ? { inert: '' } : {})} style={{ background: '#050B1E', overflow: 'hidden', ...(hidden ? { display: 'none' } : {}) }}>
       <div ref={stageRef} role="region" aria-label="立体の盤面（ドラッグで動かす・2 本指で回す・マスをタップ）" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, touchAction: 'none' }} />
       {(!v || (v.ready && !booted && !err)) && <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#8A9AC8', pointerEvents: 'none' }}>海を描いています…</div>}
       {v && !v.ready && <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#8A9AC8', pointerEvents: 'none' }}>12/25 0:00 に開戦</div>}
@@ -378,7 +432,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
       <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: R, top: 0, height: 120, background: 'linear-gradient(180deg,rgba(2,5,14,.85),rgba(2,5,14,0))', pointerEvents: 'none' }} />
 
       <div className="ny-head">
-        <button type="button" className="ny-x" aria-label={item ? 'アイテムへ戻る' : 'ツリーへ戻る'} onClick={capOn ? onCaptured : item ? () => onItemExit?.(iDone ? 'board' : 'back') : onClose}><I16 d={['M10 3L5 8l5 5']} w={1.6} /></button>
+        <button type="button" className="ny-x" aria-label={item ? 'アイテムへ戻る' : 'ツリーへ戻る'} onClick={capOn ? onCaptured : item ? () => !iBusy && onItemExit?.(iDone ? 'board' : 'back') : onClose}><I16 d={['M10 3L5 8l5 5']} w={1.6} /></button>
         <h1 aria-label="RULE THE WAVES 紅白お年玉チャレンジ" style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 7, fontWeight: 400 }}>
           <span className="px" style={{ fontSize: 10, lineHeight: 1, letterSpacing: '.14em', color: '#E8EEFF' }}>RULE THE WAVES</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, lineHeight: 1, color: '#8A9AC8' }}>

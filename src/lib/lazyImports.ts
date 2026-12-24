@@ -31,3 +31,9 @@ export const importXmasFlow = () => import('../screens/tree/event/xmas/XmasFlow'
 
 /** お正月「RULE THE WAVES」の画面（ツリーの中で開く別チャンク・three.js もこの中だけ）*/
 export const importNewyearFlow = () => import('../screens/tree/event/newyear/NewyearFlow');
+/** お正月の盤面（three.js ごと）。ツリーを開いたら先に読んでおく（12-24）*/
+export const importNyBoard = () => import('../screens/tree/event/newyear/board/NyBoard');
+export function preloadNewyear(): void {
+  void importNewyearFlow().catch(() => {});
+  void importNyBoard().catch(() => {});
+}

@@ -24,6 +24,12 @@ export function nyBattlePreload(keys: string[]) {
   const c = nyAudio();
   if (c) for (const k of keys) void load(c, k);
 }
+/** 入口の画面（I03・M05）を出している間に、戦闘の画面の絵と音を先に読む（12-24）。スキルごとの絵 fx_* は使うときに読む */
+const WARM = ['bas_sheet', 'bg', 'coin', 'fr_cyan', 'fr_gold', 'fr_steel', 'sk_tackle', 'sk_guard', 'sk_fang', 'sk_chain', 'debuff', 'debuff14', 'tide_back', 'tide_front', 'tide_spray', 'fx_tackle', 'fx_guard', 'fx_big', 'fx_zap'];
+export function nyBattleWarm(extra: string[] = []) {
+  for (const p of [...WARM.map((k) => 'duel/' + k), 'boss/buff14', ...extra]) new Image().src = NY_ASSET + p + '.png';
+  nyBattlePreload(NY_BATTLE_SFX);
+}
 /** 音を ms 後に鳴らす（まだ読めていなければ読んでから・遅れすぎたら鳴らさない）*/
 export function nyBattleSfx(k: string | null | undefined, ms = 0) {
   const c = nyAudio();

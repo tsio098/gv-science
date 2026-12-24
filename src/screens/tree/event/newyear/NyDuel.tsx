@@ -19,7 +19,7 @@ import { nyBgm } from './nyBgm';
 import { NY_POS, nyFxAt, nyPopAt, nyTagAt, useNyWide } from './nyWide';
 import { NySnow, WideBg, WideHp, WideSlot, WideTop, WidePick, nyWideAnim, nyWideStage, wideBody } from './NyWideBattle';
 import { nyCoinSfx } from './nySfx';
-import { NY_BATTLE_SFX, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
+import { NY_BATTLE_SFX, fxSec, nyBattlePreload, nyBattleSfx, nyBattleWarm, nyMoveFx } from './nyBattleFx';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
 
@@ -218,6 +218,7 @@ export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted, fr
   const [err, setErr] = useState<string | null>(null);
   const wide = useNyWide();
   const duel = kind === 'duel', fc = teamColor(foe.slot), left = duel ? L.duelLeft : L.sparLeft;
+  useEffect(() => nyBattleWarm(), []);
   const start = () => {
     if (busy) return;
     setBusy(true); setErr(null);

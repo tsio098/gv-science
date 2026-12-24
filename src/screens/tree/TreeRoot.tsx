@@ -4,7 +4,7 @@
  * LIFF 内は「…」から ID / URL のモーダル（別のブラウザで使う）を開ける。
  */
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { importAiScreen, importNewyearFlow, importXmasFlow } from '../../lib/lazyImports';
+import { importAiScreen, importNewyearFlow, importXmasFlow, preloadNewyear } from '../../lib/lazyImports';
 import type {
   ArenaInfo,
   BottleFragment,
@@ -314,6 +314,13 @@ export function TreeRoot({ mode, onClose, onLogout }: Props) {
   const [progress, setProgress] = useState<TreeProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>({ kind: 'tree' });
+  // お正月の子はツリーを開いたら、お正月の画面と盤面（three.js）を裏で読んでおく（開催の前日から・12-24）
+  const nyGrade = /H3|高3|既卒|先生/.test(me?.grade ?? '');
+  useEffect(() => {
+    if (!nyGrade || Date.now() < Date.parse('2026-12-24T00:00:00+09:00') || Date.now() >= Date.parse('2027-01-08T00:00:00+09:00')) return;
+    const t = window.setTimeout(preloadNewyear, 1500);
+    return () => window.clearTimeout(t);
+  }, [nyGrade]);
   const [selected, setSelected] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
