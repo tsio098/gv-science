@@ -6,7 +6,7 @@
  */
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { NyPlayResult, NySession, TreeMe } from '../../../../lib/treeApi';
-import { seasonEventNowParam } from '../../../../lib/treeApi';
+import { TreeApiError, decideNyPlay, seasonEventNowParam, storedResultOf } from '../../../../lib/treeApi';
 import { useEvNow } from '../evTheme';
 import type { NyTeamView } from './nyApi';
 import { nyTeam } from './nyApi';
@@ -65,7 +65,7 @@ interface Props {
 type Play =
   | { k: 'brief'; cell: number; support: boolean }
   | { k: 'play'; session: NySession }
-  | { k: 'capture' | 'result'; session: NySession; result: NyPlayResult; marked: string[] };
+  | { k: 'capture' | 'result' | 'confirm'; session: NySession; result: NyPlayResult; marked: string[] };
 const PLAY_ACTS = new Set<NyBoardAct>(['attack', 'capture', 'reinforce', 'support']);
 /** 一騎打ち・模擬戦（束 E）: 盤面の下の段 → I02 → I03 → I04 → I06〜I08b → 盤面 */
 type DuelFoe = { name: string; slot: number; top: boolean };
@@ -106,6 +106,8 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   const [screen, setScreen] = useState<Screen>(staff ? 'hub' : 'auto');
   const [n, setN] = useState(0);
   const [play, setPlay] = useState<Play | null>(null);
+  const [deciding, setDeciding] = useState(false);
+  const [decideErr, setDecideErr] = useState(false);
   const [reported, setReported] = useState<Record<string, 'sent' | 'already'>>({});
   const [duel, setDuel] = useState<Duel | null>(null);
   // 翌朝の知らせ。取ったときの phase と一緒に持つ（1/5 5:00 で end に変わったら、同じ描画から取り直し待ちにする・Codex 12-19）
@@ -184,11 +186,13 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   // 入口の順番（先生 12-21）: 航海記（読むものがあれば）→ きのうの一騎打ちの知らせ → 盤面。航海記を見るまで知らせは取らない
   const [storyChk, setStoryChk] = useState(false);
   const member = view?.me?.slot != null;
+  // 本番のチームに入った先生のアカウント（how = 'staff'）には航海記を出さない・開かない（12-24 先生）
+  const noStory = view?.me?.how === 'staff';
   useEffect(() => {
     if (!onBoardNow || storyChk) return;
     let until = 0;
     try { until = Number(localStorage.getItem('nyStoryAuto')) || 0; } catch { /* 読めなければ毎回見る */ }
-    if (phase !== 'play' || !member || Date.now() < until) { setStoryChk(true); return; }   // 自動で開くのは場面ごとに 1 回（次の場面の時刻まで）
+    if (phase !== 'play' || !member || noStory || Date.now() < until) { setStoryChk(true); return; }   // 自動で開くのは場面ごとに 1 回（次の場面の時刻まで）
     let alive = true;
     nyStory().then((r) => {
       if (!alive || !nyStoryUnread(r)) return;
@@ -196,7 +200,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
       try { localStorage.setItem('nyStoryAuto', String(r.next ?? Date.now() + 6 * 3600e3)); } catch { /* 保存できなければ次も開く */ }
     }).catch(() => {}).finally(() => { if (alive) setStoryChk(true); });
     return () => { alive = false; };
-  }, [onBoardNow, storyChk, phase, member]);
+  }, [onBoardNow, storyChk, phase, member, noStory]);
   useEffect(() => {
     if (!onBoardNow || news || !storyChk) return;
     let alive = true;   // 取っている間に phase が変わったら古い返事は捨てる
@@ -404,6 +408,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
       {sc === 'board' && (
         <Suspense fallback={boardOn ? <div className="tr-center"><div className="tr-spinner" /></div> : null}>
           <NyBoard
+            noStory={noStory}
             key={play?.k === 'capture' ? 'cap' : 'b'}
             hidden={!boardOn}
             who={me.userId + seasonEventNowParam()}
@@ -420,7 +425,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
             onAct={(a, cell) => {
               if (a === 'items') setItems({ k: 'list' });
               else if (a === 'parts') setParts(true);
-              else if (a === 'story') setStory(true);
+              else if (a === 'story' && !noStory) setStory(true);
               else if (a === 'boss' && cell != null) setBoss({ k: 'entry', cell });
               else if (a === 'duel' || a === 'spar') setDuel({ k: 'list', kind: a });
               else if (cell != null && PLAY_ACTS.has(a)) setPlay({ k: 'brief', cell, support: a === 'support' });
@@ -449,11 +454,46 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
           onDone={() => {}}
           onNyDone={(result, marked) => {
             const id = play.session.sessionId;
-            const k = result.outcome.effect === 'take' || result.outcome.effect === 'steal' ? 'capture' : 'result';
+            // confirm = 本番のチームに入った先生だけ: 盤面に書く前に「この結果を使うか」を聞く
+            const k = result.outcome.effect === 'confirm' ? 'confirm' : result.outcome.effect === 'take' || result.outcome.effect === 'steal' ? 'capture' : 'result';
             setReported({});
             setPlay((p) => (p && p.k === 'play' && p.session.sessionId === id ? { k, session: p.session, result, marked } : p));
           }}
         />
+      )}
+      {sc === 'board' && play?.k === 'confirm' && (
+        <div className="ny-page">
+          <div className="ny-scroll">
+            <div className="ny-card">
+              <span style={{ fontSize: 13 }}>この結果を使いますか？（先生だけの確認）</span>
+              <span style={{ fontSize: 15 }}>
+                スコア {play.result.summary.score} 点 · 正解 {play.result.summary.correct} / {play.result.summary.total}
+                {play.result.judge.atk != null ? ` · 攻撃スコア ${play.result.judge.atk}` : ''}
+              </span>
+              <span style={{ fontSize: 12, color: '#B8C4E8' }}>使うと {play.result.judge.win ? '成功' : '失敗'} の見込みです。使わないと回数が戻り、同じマスに別の問題で挑戦できます。</span>
+              <div className="ny-staffbar">
+                {([[true, '使う'], [false, '使わない（再挑戦）']] as const).map(([use, label]) => (
+                  <button key={label} type="button" className="ny-chipbtn" disabled={deciding} onClick={() => {
+                    const p = play;
+                    setDeciding(true);   // 2 つ同時に押さない・失敗したらこの画面のまま（もう一度押せる）
+                    setDecideErr(false);
+                    decideNyPlay(p.session.sessionId, use).then((r) => {
+                      if ('outcome' in r) setPlay({ ...p, k: r.outcome.effect === 'take' || r.outcome.effect === 'steal' ? 'capture' : 'result', result: r });
+                      else setPlay({ k: 'brief', cell: p.result.cell, support: p.result.kind === 'sup' });
+                    }).catch((e) => {
+                      // もう決まっていた（別の端末・送り直し）: 保存済みの結果があれば結果へ・捨てた後なら盤面へ
+                      const stored = storedResultOf<NyPlayResult>(e);
+                      if (stored) setPlay({ ...p, k: 'result', result: stored });
+                      else if (e instanceof TreeApiError && e.code === 'NO_SESSION') setPlay(null);
+                      else setDecideErr(true);
+                    }).finally(() => setDeciding(false));
+                  }}>{label}</button>
+                ))}
+              </div>
+              {decideErr && <span style={{ fontSize: 11, color: '#FF9A9A' }}>送れませんでした。もう一度押してください</span>}
+            </div>
+          </div>
+        </div>
       )}
       {sc === 'board' && play?.k === 'result' && (
         <NyResultScreen

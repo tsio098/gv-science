@@ -154,6 +154,9 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
   };
   const sum = (v: NyTeamView | null) =>
     v ? `${PHASE_JA[v.phase] ?? v.phase} · ${v.teams.length} チーム · ${v.teams.reduce((a, t) => a + t.count, 0)} 人 · おまかせの候補 ${v.pool} 人` : '—';
+  // 本番のチームに入っている先生のアカウント（Proxy が本番の盤面につなぐ・view.practice = false）: 練習の操作は出さず、本番だと分かるようにする
+  const joined = !!practice && !practice.practice;
+  const myTeam = joined ? practice.teams.find((t) => t.slot === practice.me?.slot)?.name ?? '' : '';
   return (
     <div className="ny-page">
       <NyHead eyebrow="STAFF" eyebrowColor="#FFD84A" sub="RULE THE WAVES（先生用）" onClose={onClose} right={<>{mdhm(evnow ? Date.parse(evnow) || now : Date.now())}{evnow ? <><br />確認用の日付</> : null}</>} />
@@ -165,7 +168,7 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
             <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => onGo('teamsReal')}>本番のチームの確認</button>
           </div>
         </div>
-        <div className="ny-card">
+        {!joined && <div className="ny-card">
           <span style={{ fontSize: 13 }}>確認用の日付</span>
           <span style={{ fontSize: 11, color: '#8A9AC8' }}>練習の盤面の時刻を進める（30 分で元に戻る）</span>
           <div className="ny-staffbar">
@@ -173,8 +176,8 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
               <button key={label} type="button" disabled={busy} className={`ny-chipbtn${(iso || null) === evnow ? ' is-on' : ''}`} onClick={() => jump(iso)}>{label}</button>
             ))}
           </div>
-        </div>
-        <div className="ny-card">
+        </div>}
+        {!joined && <div className="ny-card">
           <span style={{ fontSize: 13 }}>練習の盤面</span>
           <span style={{ fontSize: 11, color: '#B8C4E8' }}>{sum(practice)}</span>
           <div className="ny-staffbar">
@@ -187,9 +190,10 @@ export function NyStaffHub({ practice, real, now, evnow, onClose, onGo, onReload
           </div>
           <span style={{ fontSize: 11, color: '#8A9AC8' }}>先生がチームに入っていると使える。押すたびに一騎打ち・模擬戦の回数が戻る</span>
           {msg && <span style={{ fontSize: 11, color: '#9FF4FF' }}>{msg}</span>}
-        </div>
+        </div>}
         <div className="ny-card">
-          <span style={{ fontSize: 13 }}>生徒の画面（練習の盤面）</span>
+          <span style={{ fontSize: 13, color: joined ? '#FFD84A' : undefined }}>{joined ? `本番の盤面（${myTeam} に参加中）` : '生徒の画面（練習の盤面）'}</span>
+          {joined && <span style={{ fontSize: 11, color: '#B8C4E8' }}>このアカウントは本番のチームに入っています。下の盤面・一騎打ち・ボス戦は本番に反映されます（練習の盤面は使えません）</span>}
           <div className="ny-staffbar">
             <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => onGo('entry')}>参加・申請</button>
             <button type="button" className="ny-chipbtn" disabled={busy} onClick={() => onGo('draft')}>ドラフト</button>

@@ -476,7 +476,7 @@ export interface NySession extends TreeSession {
   ended: boolean;
   ny: { cell: number; kind: NyCond['kind']; cond: NyCond; title?: string };
 }
-export type NyEffect = 'take' | 'steal' | 'reinforce' | 'hold' | 'support' | 'marked' | 'miss' | 'fail' | 'changed' | 'closed' | 'late' | 'pending';
+export type NyEffect = 'take' | 'steal' | 'reinforce' | 'hold' | 'support' | 'marked' | 'miss' | 'fail' | 'changed' | 'closed' | 'late' | 'pending' | 'confirm';
 export interface NyPlayResult {
   sessionId: string;
   ny: true;
@@ -500,6 +500,8 @@ export interface NyPlayResult {
 }
 export const submitNyPlay = (sessionId: string, answers: { qid: string; value: PartValue[]; timeMs: number }[], opts: EndedSubmit = {}) =>
   postEnded<NyPlayResult>(`/tree/newyear/play/submit?${C2}${evQ()}`, { sessionId, answers }, opts);
+/** 本番のチームに入った先生だけ: 確認待ち（outcome.effect = 'confirm'）の結果を使う（盤面に書く）／使わない（挑み直せる）*/
+export const decideNyPlay = (sessionId: string, use: boolean) => nyPost<NyPlayResult | { ok: true; dropped: true }>('play/submit', { sessionId, use });
 const evQ = () => {
   const n = evNow();
   return n ? `&now=${encodeURIComponent(n)}` : '';

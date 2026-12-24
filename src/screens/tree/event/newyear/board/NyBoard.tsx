@@ -45,7 +45,9 @@ const DG_PAN = 'M8 1.5v13M1.5 8h13M8 1.5l-2 2M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1
 const DG_ROT = 'M11.6 5.2A5.4 5.4 0 1 0 13.2 9.6M13.6 2.4v3.6H10';
 const BOSS_EYE = 'M2 1h3v1H2zM1 2h1v1H1zM5 2h1v1H5zM0 3h1v1H0zM6 3h1v1H6zM1 4h1v1H1zM5 4h1v1H5zM2 5h3v1H2zM3 3h1v1H3zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5z';
 
-export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, onItemExit, onResortie, onFoe, onManual, held, hidden, refresh, who }: {
+export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, onItemExit, onResortie, onFoe, onManual, held, hidden, refresh, who, noStory }: {
+  /** 航海記の入口を出さない（本番のチームに入った先生のアカウント）*/
+  noStory?: boolean;
   /** ほかの画面（挑戦・一騎打ち・ボス戦・パーツ・航海記…）の間は外さずに隠す = 戻ったとき立体の盤面を作り直さない（12-24）。隠している間は描かない・取り直さない */
   hidden?: boolean;
   /** 値が変わったら盤面を取り直す（アイテム・ボス戦・航海記のあと）*/
@@ -412,7 +414,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
         )}
         {dock && <span aria-hidden="true" style={{ flexBasis: '100%', height: 6 }} />}
         {/* 航海記（束 H・Claude の仮: 入口はここ）。板 M01 のこの段はアイテムだけだが、航海記の入口はほかに無いので残す */}
-        <button type="button" disabled={!ok('story')} onClick={() => act('story')} style={{ ...F<CSSProperties, CSSProperties>({ marginLeft: 'auto', height: 44 }, { flex: '1 1 0', height: 52 }), boxSizing: 'border-box', padding: F(pips && pips.length > 7 ? '0 8px' : '0 12px', '0 12px'), border: `1.5px solid rgba(255,80,104,${F('.55', '.7')})`, background: 'transparent', color: '#E8EEFF', fontSize: F(12, 15) }}>航海記</button>
+        {!noStory && <button type="button" disabled={!ok('story')} onClick={() => act('story')} style={{ ...F<CSSProperties, CSSProperties>({ marginLeft: 'auto', height: 44 }, { flex: '1 1 0', height: 52 }), boxSizing: 'border-box', padding: F(pips && pips.length > 7 ? '0 8px' : '0 12px', '0 12px'), border: `1.5px solid rgba(255,80,104,${F('.55', '.7')})`, background: 'transparent', color: '#E8EEFF', fontSize: F(12, 15) }}>航海記</button>}
         {v.items != null && (
           <button type="button" disabled={!ok('items')} onClick={() => act('items')} style={{ ...F<CSSProperties, CSSProperties>({ height: 44 }, { flex: '1 1 0', height: 52, justifyContent: 'center' }), boxSizing: 'border-box', padding: F(pips && pips.length > 7 ? '0 8px' : '0 12px', '0 12px'), border: '1.5px solid rgba(0,229,255,.45)', background: 'transparent', color: '#E8EEFF', display: 'flex', alignItems: 'center', gap: F(8, 10) }}>
             <span style={{ fontSize: F(12, 15) }}>アイテム</span><span className="px" style={{ fontSize: F(8, 11), color: '#00E5FF' }}>{v.items}</span>
