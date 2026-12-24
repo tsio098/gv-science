@@ -57,7 +57,7 @@ export function NyDraft({ view, now, onClose, onDone }: { view: NyTeamView; now:
         }
       : {
           title: turnTeam ? `${turnTeam.name} の番` : view.phase === 'closed' ? '12:00 から' : 'ドラフト',
-          sub: myTeam?.start ? `あなたのチームは ${hm(myTeam.start)} ごろから` : '',
+          sub: myTeam?.union ? `${order.filter((t) => !t.union).length} チームが決まったら、残りのバフが自動で入る` : myTeam?.start ? `あなたのチームは ${hm(myTeam.start)} ごろから` : '',
           clockLabel: turnTeam ? '残り' : '', clock: turnTeam?.lim ? clock(turnTeam.lim - now) : '', ink: '#8A9AC8', bd: 'rgba(0,229,255,.32)', glow: 'rgba(0,229,255,.08)',
         };
 
@@ -120,7 +120,7 @@ export function NyDraft({ view, now, onClose, onDone }: { view: NyTeamView; now:
         })}
       </div>
       <div className="ny-bottom" style={{ gap: 6 }}>
-        <span style={{ fontSize: 10, lineHeight: 1.4, color: '#8A9AC8' }}>戦力の低いチームから 1 チーム 2 時間 · 前のチームが決めたらすぐ次 · 時間切れは残りからランダム · 同じバフは選べない</span>
+        <span style={{ fontSize: 10, lineHeight: 1.4, color: '#8A9AC8' }}>{order[0] ? `${order[0].name}は 13:00〜16:00 · ほかは ` : ''}1 チーム 2 時間 · 前のチームが決めたらすぐ次 · 時間切れは残りからランダム · 同じバフは選べない</span>
         {msg && <span className="ny-msg">{msg}</span>}
         {canPick && pick ? (
           <button type="button" className="ny-cta" onClick={decide} disabled={busy}>{`${buffName(pick)} Lv${myLv} に決める`}</button>

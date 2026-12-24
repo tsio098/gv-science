@@ -1,7 +1,7 @@
 /**
  * お正月の航海記（束 H・ボード ⑨ Y01・Y04〜Y06／⑨b Y11〜Y26・版 1797640679-d147）
  *   筋・試練・効果は Proxy（GET /tree/newyear/story）。本文と挿絵は public/tree/newyear/story/（scripts/ny_story_assets.py が書き出す）
- *   決定 12-19: 印は紅白金とも朱／場面の道具のチップに「翌朝」を書かない（使える時は翌朝の画面に「明日の朝から使える」）／出航の朝は旗の説明を出さない
+ *   決定 12-19: 印は紅白金とも朱／場面の道具のチップに「翌朝」を書かない（使える時は、選んだ日の画面に「明日の朝から使える」・翌朝の画面に「今日から使える」＝12-24 先生）／出航の朝は旗の説明を出さない
  *   Claude の仮（12-19・やること.md の判断待ち）: 入口は盤面の下の段「航海記」／vary の文は 1 段落目の終わりに足す／抽選の選択肢はヒントの文だけ（チップなし）
  *   ／翌朝の画面は 1 日 1 回（この端末で「読む」を押すまで）／明朝は端末の字（Shippori Mincho は読み込まない）
  */
@@ -464,7 +464,7 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
         {tool && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', background: '#F3ECDC', border: '1px solid #CDBFA4' }}>
             <ToolIcon name={tool} size={48} />
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}><b className="mc" style={{ fontSize: 16 }}>{tool}</b><span style={{ fontSize: 12, color: '#5E564B' }}>明日の朝から使える</span></span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}><b className="mc" style={{ fontSize: 16 }}>{tool}</b><span style={{ fontSize: 12, color: '#5E564B' }}>今日から使える</span></span>
           </div>
         )}
         {got?.part && (
