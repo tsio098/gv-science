@@ -19,7 +19,7 @@ export interface PanZoomOptions {
   alignY?: 'top' | 'center';
   /** 下に余分に動かせる量（ポップオーバーに隠れたノードを持ち上げる用）*/
   extraBottom?: number;
-  /** 等倍のときは 1 本指の縦ドラッグをページのスクロールに任せる（問題画像用）*/
+  /** 等倍のときは 1 本指の縦ドラッグをページのスクロールに任せる。拡大中は、画像の端まで動かした残りで外側の枠をスクロールする（問題画像用）*/
   scrollAtRest?: boolean;
   onTap?: (x: number, y: number) => void;
   onDoubleTap?: () => void;
@@ -37,6 +37,16 @@ interface View {
 
 const TAP_SLOP = 8;
 const DOUBLE_TAP_MS = 300;
+/** 問題画像: 指を離したときこれ未満なら等倍に戻す（気づかないほどの拡大で縦スクロールが止まったままになる・12-25 iPad）*/
+const SNAP_Z = 1.1;
+
+/** el の外側で縦にスクロールする枠 */
+function scrollerOf(el: Element): Element | null {
+  for (let e = el.parentElement; e; e = e.parentElement) {
+    if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
+  }
+  return null;
+}
 
 export function usePanZoom(opts: PanZoomOptions) {
   const viewRef = useRef<HTMLDivElement>(null);
@@ -129,6 +139,7 @@ export function usePanZoom(opts: PanZoomOptions) {
     let pinch: { d: number; z: number; mx: number; my: number; vx: number; vy: number } | null = null;
     let lastTap = 0;
     let tapTimer = 0;
+    let outer: Element | null | undefined;   // 外側の枠（指を置くたびに 1 回だけ探す）
 
     const local = (e: { clientX: number; clientY: number }) => {
       const r = view.getBoundingClientRect();
@@ -146,6 +157,7 @@ export function usePanZoom(opts: PanZoomOptions) {
       const p = local(e);
       pts.set(e.pointerId, p);
       if (pts.size === 1) {
+        outer = undefined;
         moved = false;
         suppressClick = false;
         downAt = performance.now();
@@ -187,15 +199,28 @@ export function usePanZoom(opts: PanZoomOptions) {
         }
       }
       if (moved) {
-        v.current = clampView({ ...v.current, x: v.current.x + p.x - prev.x, y: v.current.y + p.y - prev.y });
+        const y = v.current.y + p.y - prev.y;
+        v.current = clampView({ ...v.current, x: v.current.x + p.x - prev.x, y });
         apply();
+        const rest = y - v.current.y;
+        if (o.current.scrollAtRest && v.current.z > 1.001 && rest !== 0) {
+          if (outer === undefined) outer = scrollerOf(view);
+          const sc = outer;
+          if (!sc) return;
+          const top = sc.scrollTop;
+          sc.scrollTop = top - rest;
+          pts.set(e.pointerId, { x: p.x, y: p.y + sc.scrollTop - top });   // 枠が動いた分、画像の中での指の位置もずれる
+        }
       }
     };
     const onUp = (e: PointerEvent) => {
       if (!pts.has(e.pointerId)) return;
       pts.delete(e.pointerId);
       if (pts.size === 1) startPinch();
-      if (pts.size < 2) pinch = null;
+      if (pts.size < 2 && pinch) {
+        pinch = null;
+        if (o.current.scrollAtRest && v.current.z < SNAP_Z) setView({ x: 0, y: 0, z: 1 }, true);
+      }
       if (pts.size === 0 && !moved && e.type === 'pointerup' && performance.now() - downAt < 350) {
         const now = performance.now();
         if (o.current.onDoubleTap && now - lastTap < DOUBLE_TAP_MS) {
@@ -223,7 +248,10 @@ export function usePanZoom(opts: PanZoomOptions) {
     const onWheel = (e: WheelEvent) => {
       const zoomGesture = e.ctrlKey || e.metaKey;
       // 問題画像は等倍のときホイールをページのスクロールに任せる
-      if (!zoomGesture && o.current.scrollAtRest && v.current.z <= 1.001) return;
+      if (!zoomGesture && o.current.scrollAtRest && v.current.z < SNAP_Z) {
+        if (v.current.z > 1) setView({ x: 0, y: 0, z: 1 });
+        return;
+      }
       e.preventDefault();
       const p = local(e);
       if (zoomGesture) {

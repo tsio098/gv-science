@@ -701,6 +701,10 @@ html.tr-noswipe #root * {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   border-radius: 8px;
+  /* 紙の左右の余白（.tr-paper の padding）に置いた指でもスクロールできるように、枠を紙の端まで広げる */
+  --pad-x: 8px;
+  margin: 0 calc(var(--pad-x) * -1);
+  padding: 0 var(--pad-x);
 }
 .tr-qtext {
   flex: none;
@@ -1600,8 +1604,13 @@ button.tr-stat {
   .tr-play {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 400px;
-    grid-template-rows: auto minmax(0, 1fr);
+    /* バー・知らせ（時間切れ・問題の差し替え。ないときは高さ 0）・問題と解答パッド */
+    grid-template-rows: auto auto minmax(0, 1fr);
     column-gap: 24px;
+  }
+  .tr-play > [role='status'] {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
   .tr-play > .tr-bar {
     grid-column: 1 / -1;
@@ -1609,6 +1618,7 @@ button.tr-stat {
   }
   .tr-play > .tr-qarea {
     grid-column: 1;
+    grid-row: 3;
     padding: 18px 0 28px 32px;
   }
   .tr-play > .tr-qarea > * {
@@ -1616,6 +1626,7 @@ button.tr-stat {
   }
   .tr-play > .tr-pad {
     grid-column: 2;
+    grid-row: 3;
     margin: 18px 32px calc(var(--tr-bottom) + 28px) 0;
     padding: 22px;
     border-radius: 22px;

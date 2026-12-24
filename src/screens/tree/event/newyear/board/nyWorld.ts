@@ -7,7 +7,7 @@
  * Claude の仮（やること.md に 1 行）: 近くのボス x0〜x5 = §9 の表の順／占領されたボスは渦とボスを消してチームの色のマス＋錨（12-21）
  */
 import * as THREE from 'three';
-import { nyRenderer } from './nyGl';
+import { nyGl, nyRenderer } from './nyGl';
 
 export interface NyWorldData {
   map: string;
@@ -36,7 +36,14 @@ export const NY_BOSS_NAMES = ['ダイオウイカ', 'ミツクリザメ', 'リ�
 const BOSS_BUFF = ['占領した子の 1 日の挑戦 +1', 'チームの攻撃の解答時間 −2 秒/問', '毎朝 チームの 1 人に 魚雷・偵察・機雷のどれか', '占領した子に要塞化 1', 'チームの守る側の支援 +3 秒/マス', '味方の支援 ×1.3', '挟撃・鶴翼 +15%'];
 export const BOSS_IMG = ['boss_squid', 'boss_goblin', 'boss_oarfish', 'boss_isopod_v2_side', 'boss_anglerfish', 'boss_barreleye', 'boss_gulper'];
 
-export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s: NySheet | null) => void; teamName: (slot: number) => string; /** 軽い描き方（一度描けなかった端末・影なし・粗め）*/ lite?: boolean }) {
+type BootOpt = { onSelect: (s: NySheet | null) => void; teamName: (slot: number) => string };
+/** 盤面を立ち上げる。途中で失敗したら、作りかけの描画のメモリも返してから投げ直す */
+export function bootWorld(stage: HTMLElement, asset: string, OPT: BootOpt) {
+  const made = [];
+  try { return boot(stage, asset, OPT, made); } catch (e) { made.forEach((r) => { r.dispose(); r.domElement.remove(); }); throw e; }
+}
+function boot(stage: HTMLElement, asset: string, OPT: BootOpt, made) {
+  const LITE = nyGl.lite;
   const T = THREE;
   // ---------- 色（48 色。この中にない色は出さない）
   const TEAM = [ // 明るい・中・暗い・海（明）・海（暗）
@@ -270,9 +277,9 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   }
 
   // ---------- three.js の準備
-  const renderer = nyRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(OPT.lite ? 1 : Math.min(3, window.devicePixelRatio || 1));
-  renderer.shadowMap.enabled = !OPT.lite; renderer.shadowMap.type = T.BasicShadowMap;
+  const renderer = nyRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' }); made.push(renderer);
+  renderer.setPixelRatio(LITE ? 1 : Math.min(3, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = !LITE; renderer.shadowMap.type = T.BasicShadowMap;
   stage.appendChild(renderer.domElement); Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', touchAction: 'none' });
   const scene = new T.Scene(); scene.background = new T.Color('#050B1E'); scene.fog = new T.Fog('#0A1530', 900, 2600);
   const camera = new T.PerspectiveCamera(30, 1, 10, 6000);
@@ -298,7 +305,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   // マスの表: r = 持ち主 + 1（霧は 0）・g = 挑める・b = 岩礁 1／コマを動かせる 2／一騎打ちで取れる 3・a = 255 見える／128 霧／0 地図の外・まだ開いていない
   const OWN_D = new Uint8Array(N * N * 4);
   const ownTex = new T.DataTexture(OWN_D, N, N, T.RGBAFormat); ownTex.magFilter = ownTex.minFilter = T.NearestFilter;
-  const NF = 64, NH = 7;   // shortcut: 泡は 64 か所まで（霧なしの先生の画面では遠くの岩礁の泡が出ないことがある）
+  const NF = LITE ? 24 : 64, NH = 7;   // shortcut: 泡は 64 か所まで（霧なしの先生の画面では遠くの岩礁の泡が出ないことがある）
   const FOAM = Array.from({ length: NF }, () => new T.Vector4(0, 0, -99, 0));
   const HOLES = Array.from({ length: NH }, () => new T.Vector4(0, 0, 0, 0));
   const U = { uT: { value: 0 }, uOwn: { value: ownTex }, uSun: { value: SUN }, uFoam: { value: FOAM }, uHole: { value: HOLES },
@@ -705,6 +712,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   }
   /** アイテムのモード（null で戻す）。tried = 再出撃で選べるマス（一度挑んだマス）*/
   function pick(id: string | null, tried: number[] = []) {
+    if (!id && !PICK) return;   // 立ち上げのとき、盤面を 2 回作らない
     PICK = id ? PICKS[id] || null : null; PICK_ID = PICK ? id : ''; RESORT = new Set(tried);
     select(null);
     if (LAST) update(LAST);
@@ -802,8 +810,8 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   const up = (e) => { if (down && e.type === 'pointerup' && ptr.size === 1 && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8 && performance.now() - down[2] < 500) tapAt(e); down = null; ptr.delete(e.pointerId); pinch = ptr.size === 2 ? pinchOf() : null; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.addEventListener('wheel', (e) => { e.preventDefault(); cam.d *= Math.exp(e.deltaY * 0.001); clampCam(); }, { passive: false });
-  const ro = new ResizeObserver(resize); ro.observe(stage);
-  resize(); applyCam(); raf = requestAnimationFrame(frame);
+  const ro = new ResizeObserver(resize);
+  resize(); ro.observe(stage); applyCam(); raf = requestAnimationFrame(frame);
 
   // ---------- マスを占領・奪取したときの演出（ボード M10）: 縁が光る → 持ち上がって裏返る（元の色 → 自軍の色）→ 着地で水柱・しぶき・波紋・六角の輪と火花 → 灯浮標が新しい守りの数だけ点く
   //   時間だけで決まる（止まっても飛ばしても最後の形にそろう）。from / to = { own, def（点）}。done() = 「結果へ」を出してよい
@@ -1016,6 +1024,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
     capture: (i, from, to, done) => { CAP?.end(); CAP = makeCapture(i, from, to, done); },
     bossDown: (i, own, flash, done) => { CAP?.end(); CAP = makeBossDown(i, own, flash, done); },
     dg: () => { dragMode = dragMode === 'pan' ? 'rotate' : 'pan'; return dragMode; },
+    isLost: () => renderer.getContext().isContextLost(),
     pause: (on) => { paused = !!on; },   // 盤面を隠している間（挑戦・一騎打ち・ボス戦など）は描かない
     dispose: () => { alive = false; bosses = []; CAP?.end(); cancelAnimationFrame(raf); stopFly(); ro.disconnect(); clearFx(); freeGroup(scene); freeGroup(ov); freeGroup(pScene);
       [ownTex, HALO_TEX, vortexTex, ...TEXC.values()].forEach((t) => t && t.dispose()); [LAMB, chevM, ...SUP_M].forEach((m) => { m.map?.dispose(); m.dispose(); }); [chevGeo, fillGeo, colGeo, ringGeo].forEach((g) => g.dispose()); try { rt && rt.dispose(); renderer.dispose(); } catch (er) { /* もう消えている */ } if (el.parentNode) el.parentNode.removeChild(el); },

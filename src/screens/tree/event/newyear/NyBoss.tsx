@@ -1132,12 +1132,22 @@ function BossDown({ view, team, onNext }: { view: NyBossView; team: { slot: numb
     nyBattleSfx('boom'); nyBattleSfx('defeat', 340);
     let dead = false, w: { dispose: () => void } | null = null;
     // 盤面（three.js）は lazy（NyBoard と同じかたまり）。描けない・読めないときは札と「結果へ」だけ出す
-    Promise.all([import('./board/nyWorld'), nyBoard()]).then(([m, b]) => {
+    Promise.all([import('./board/nyWorld'), nyBoard(), import('./board/nyGl')]).then(([m, b, { nyGl }]) => {
       if (dead || !stage.current) return;
       if (!b.ready || !b.cells) throw new Error('no board');
       const i = view.boss.cell, names = new Map(b.teams.map((t) => [t.slot, t.name]));
       const world = m.bootWorld(stage.current, NY_ASSET, { onSelect: () => {}, teamName: (x) => names.get(x) ?? '' });
       w = world;
+      // 途中で描画が失われたら演出をやめて「結果へ」を出す（閉じたときの dispose でも来るので dead は無視）
+      stage.current.querySelector('canvas')?.addEventListener('webglcontextlost', (e) => {
+        if (dead) return;
+        e.stopImmediatePropagation();
+        nyGl.lite = true;
+        try { world.dispose(); } catch { /* 片づけに失敗しても「結果へ」は出す */ }
+        w = null;
+        if (flash.current) flash.current.style.opacity = '0';
+        setDone(true);
+      }, { capture: true, once: true });
       // 板 M09 はボスがいる盤面から始まる → もう占領になっているボスのマスを、始めだけ持ち主なしにして描く。slot = null で挑めるマスの点線を出さない
       world.update({ map: b.map, day: b.day, cells: b.cells.slice(0, i * 6) + '-' + b.cells.slice(i * 6 + 1), slot: null, isolated: b.isolated ?? [], marks: b.marks ?? [], koma: b.koma ?? [] });
       world.bossDown(i, team.slot, () => flash.current, () => { if (!dead) setDone(true); });

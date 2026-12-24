@@ -415,8 +415,8 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
       {sc === 'board' && !play && !duel && !boss && !parts && story && (
         <NyStory onBack={() => { setStory(false); setBoardKey((x) => x + 1); }} onParts={() => { setStory(false); setParts(true); }} />
       )}
-      {/* 盤面は外さずに隠す（戻るたびに立体の盤面を作り直さない・12-24）。占領の演出だけは今までどおり作り直す */}
-      {sc === 'board' && (
+      {/* 盤面は外さずに隠す（戻るたびに立体の盤面を作り直さない・12-24）。占領の演出だけは今までどおり作り直す。ボス戦の結果（撃破の演出も立体の盤面）の間は外す = 2 枚同時に持たない */}
+      {sc === 'board' && boss?.k !== 'result' && (
         <Suspense fallback={boardOn ? <div className="tr-center"><div className="tr-spinner" /></div> : null}>
           <NyBoard
             noStory={noStory}

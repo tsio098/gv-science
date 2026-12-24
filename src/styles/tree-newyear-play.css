@@ -112,8 +112,9 @@
 .tr-root.is-retro.tr-play.is-ny .tr-mark { color: #9FC3DA; border-color: rgba(234, 246, 255, .35); }
 .tr-root.is-retro.tr-play.is-ny .tr-mark.is-on { color: #B9A6FF; border-color: #B9A6FF; }
 .tr-root.is-retro.tr-play.is-ny .tr-mark.is-on .tr-mark-box { color: #14161C; }
-.tr-root.is-retro.tr-play.is-ny .tr-frame { --rf-edge: #3D74B8; --rf-face: #F7F8FB; --rf-w: 2px; --rf-filter: drop-shadow(4px 4px 0 #02101E); padding: 2px; }
+.tr-root.is-retro.tr-play.is-ny .tr-frame { --rf-edge: #3D74B8; --rf-face: #F7F8FB; --rf-w: 2px; box-shadow: 4px 4px 0 #02101E !important; padding: 2px; }   /* 影は filter にしない: 中でスクロールするので iPad で重く、紙（.tr-paper）にも受け継がれて右と下の枠が隠れる（12-25）*/
 .tr-root.is-retro.tr-play.is-ny .tr-paper { --rf-edge: #F7F8FB; --rf-face: #F7F8FB; padding: 16px 16px 18px; color: #14161C; }
+.tr-root.is-retro.tr-play.is-ny .tr-imgscroll { --pad-x: 16px; }
 .tr-root.is-retro.tr-play.is-ny .tr-ch { --rf-edge: #3D74B8; --rf-face: #071630; font-family: var(--tr-font-ui); color: #EAF6FF; }
 .tr-root.is-retro.tr-play.is-ny .tr-ch.is-sel { --rf-edge: #9FE6F2; --rf-face: #55BDCE; --rf-filter: none; color: #02101E; }
 .tr-root.is-retro.tr-play.is-ny .tr-cta { --rf-filter: drop-shadow(3px 3px 0 #1F5A7A) drop-shadow(0 0 10px rgba(85, 189, 206, .45)); font-size: 15px; }

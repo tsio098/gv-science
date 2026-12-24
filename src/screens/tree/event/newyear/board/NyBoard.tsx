@@ -16,6 +16,7 @@ import { mdhm } from '../nyTeams';
 import { NY_DOCK, useNyWide } from '../nyWide';
 import { NY_ASSET } from '../nyTeams';
 import type { NySheet } from './nyWorld';
+import { nyGl } from './nyGl';
 import { bootWorld } from './nyWorld';
 
 type World = ReturnType<typeof bootWorld>;
@@ -25,6 +26,8 @@ export interface NyCapture { cell: number; from: { own: number; def: number }; t
 const CHALLENGE = new Set(['attack', 'capture', 'reinforce']);
 // shortcut: 書き終えたことは書き終えた 1 回の読み込みでしか知らせない（そこで通信が切れたら出ない）。困ったら ny_plays に確認済みの列を足す
 const REC_JA: Record<string, string> = { take: '占領', steal: '奪取', reinforce: '補強', support: '支援マーク', hold: '守備スコアはそのまま', fail: '奪取ならず', miss: '届かず', marked: '支援マークは付いていた', changed: '盤面が変わっていた', late: '採点だけ', closed: '終了後' };
+
+const CANT = 'この端末では盤面を描けませんでした';
 
 // 前に見た盤面（お正月を開き直したとき、取り直しを待たずにまず出す・12-24）。アプリを閉じるまで・書き残しの知らせ recovered は持たない
 // who = だれの盤面か（ログアウトして別の子が入っても前の子の盤面を出さない・Codex 12-24）
@@ -84,8 +87,8 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   const [booted, setBooted] = useState(false);
   const [gen, setGen] = useState(0);   // 描画が失われて作り直した回数
   const lostAt = useRef<number[]>([]);
-  const lite = useRef(false);   // 一度描けなかったら、次からは軽い描き方で（12-25 iPad）
-  const again = useRef(0);   // 作り直しの予約
+  const stopped = () => lostAt.current.length >= 3;   // 30 秒に 3 回失われた → 「もう一度」を押すまで作り直さない
+  const again = useRef(0);   // 作り直しの予約（0 = なし）
   const [n, setN] = useState(0);
   const [capDone, setCapDone] = useState(false);
   const [err2, setErr2] = useState<string | null>(null);   // アイテムを使えなかった理由（選び直すと消える）
@@ -116,7 +119,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
         if (x.recovered) setRec(x.recovered);   // 追い越された返事でも、書き残しの知らせは捨てない（1 回しか返らない）
         if (dead) return;
         if (who) lastV = { who, v: { ...x, recovered: undefined } };
-        setV(x); setErr(null); setFresh(true);
+        setV(x); setErr(stopped() ? CANT : null); setFresh(true);
       })
       .catch(() => { if (!dead) setErr('読み込めませんでした'); });
     return () => { dead = true; };
@@ -139,7 +142,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', vis); };
   }, []);
   // 少し待ってから作り直す（描画が失われた直後は、新しく作ってもすぐ失われる・three.js が落ちる）
-  const retry = () => { window.clearTimeout(again.current); again.current = window.setTimeout(() => setGen((x) => x + 1), 600); };
+  const retry = () => { window.clearTimeout(again.current); again.current = window.setTimeout(() => { again.current = 0; setGen((x) => x + 1); }, 600); };
   // 盤面を立ち上げる（1 回）→ 取り直すたびに update
   const names = useRef(new Map<number, string>());
   useEffect(() => {
@@ -147,18 +150,18 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
     names.current = new Map(v.teams.map((t) => [t.slot, t.name]));
     const data = { map: v.map, day: v.day, cells: v.cells, slot: v.slot, isolated: v.isolated ?? [], marks: v.marks ?? [], koma: v.koma ?? [], done: v.done ?? [], moves: v.me?.moves ?? 0 };
     if (!world.current) {
-      if (hidden) return;   // 立ち上げるのは見えてから（隠れている間は大きさが 0）
+      // 立ち上げるのは見えてから（隠れている間は大きさが 0・アプリが裏の間は作ってもまた失われる → 戻ると取り直しで来る）。作り直しを待っている間も作らない
+      if (hidden || document.hidden || again.current || stopped()) return;
       try {
-        world.current = bootWorld(stageRef.current, NY_ASSET, { onSelect: setSh, teamName: (s) => names.current.get(s) ?? '', lite: lite.current });
+        world.current = bootWorld(stageRef.current, NY_ASSET, { onSelect: setSh, teamName: (s) => names.current.get(s) ?? '' });
         world.current.update(data);
         world.current.home();
         setBooted(true);
       } catch {
         world.current?.dispose();   // 途中まで立ち上がった分を片づける（「もう一度」で最初から）
         world.current = null;
-        stageRef.current.querySelector('canvas')?.remove();
-        if (lite.current) setErr('この端末では盤面を描けませんでした');
-        else { lite.current = true; retry(); }   // 1 回目は軽い描き方で自動でやり直す
+        if (nyGl.lite) setErr(CANT);
+        else { nyGl.lite = true; retry(); }   // 1 回目は軽い描き方で自動でやり直す
       }
     } else world.current.update(data);
   }, [v, hidden, gen]);
@@ -166,9 +169,9 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   useEffect(() => {
     const cv = booted ? stageRef.current?.querySelector('canvas') : null;
     if (!cv) return;
-    const lost = (e: Event) => {
-      e.stopImmediatePropagation();   // three.js に「復元して」と言わせない（捨てた盤面まで復活してメモリを倍使う）
-      lite.current = true;
+    const lost = (e?: Event) => {
+      e?.stopImmediatePropagation();   // three.js に「復元して」と言わせない（捨てた盤面まで復活してメモリを倍使う）
+      nyGl.lite = true;
       try { world.current?.dispose(); } catch { /* 片づけに失敗しても作り直す */ }
       cv.remove();
       world.current = null;
@@ -179,9 +182,10 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
       // 30 秒に 3 回失われたら自動では作り直さない（メモリが足りないまま繰り返さない・「もう一度」で作り直せる・Codex 12-24）
       const t = Date.now();
       lostAt.current = [...lostAt.current.filter((x) => t - x < 30_000), t];
-      if (lostAt.current.length >= 3) setErr('この端末では盤面を描けませんでした');
+      if (stopped()) setErr(CANT);
       else retry();
     };
+    if (world.current?.isLost()) { lost(); return; }   // ここに来る前にもう失われていた
     cv.addEventListener('webglcontextlost', lost, true);
     return () => cv.removeEventListener('webglcontextlost', lost, true);
   }, [booted]);
@@ -438,7 +442,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
       <div ref={stageRef} role="region" aria-label="立体の盤面（ドラッグで動かす・2 本指で回す・マスをタップ）" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, touchAction: 'none' }} />
       {(!v || (v.ready && !booted && !err)) && <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#8A9AC8', pointerEvents: 'none' }}>海を描いています…</div>}
       {v && !v.ready && <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#8A9AC8', pointerEvents: 'none' }}>12/25 0:00 に開戦</div>}
-      {err && <div style={{ position: 'absolute', left: 24, right: 24 + R, top: '40%', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}><span style={{ fontSize: 13, color: '#B8C4E8' }}>{err}</span><button type="button" className="ny-cta2" style={{ width: 200 }} onClick={() => setN((x) => x + 1)}>もう一度</button></div>}
+      {err && <div style={{ position: 'absolute', left: 24, right: 24 + R, top: '40%', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}><span style={{ fontSize: 13, color: '#B8C4E8' }}>{err}</span><button type="button" className="ny-cta2" style={{ width: 200 }} onClick={() => { lostAt.current = []; setN((x) => x + 1); }}>もう一度</button></div>}
       <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: R, top: 0, height: 120, background: 'linear-gradient(180deg,rgba(2,5,14,.85),rgba(2,5,14,0))', pointerEvents: 'none' }} />
 
       <div className="ny-head">

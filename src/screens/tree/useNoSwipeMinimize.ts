@@ -135,6 +135,8 @@ export function useNoSwipeMinimize() {
       if (!active || !e.cancelable || e.touches.length !== 1) return;
       const dx = e.touches[0]!.clientX - startX;
       const dy = e.touches[0]!.clientY - startY;
+      // 問題の部分: 動き始めの数 px は止めない。一番上で指がわずかに下へぶれただけで止めると、iOS はその指のスクロールを最後まで始めない（12-25）
+      if (gesture === null && Math.hypot(dx, dy) < 6 && e.target instanceof Element && e.target.closest('.tr-qarea, .nyb-q-paper') && canScrollWithin(e.target, 0)) return;
       if (gesture === null && (dx !== 0 || dy !== 0)) {
         gesture = Math.abs(dx) >= Math.abs(dy) && inSidewaysScroller(e.target) ? 'side' : 'other';
         if (gesture === 'side') diag.sideways++;
