@@ -248,9 +248,11 @@ function Prose({ n, flags, fish, wide, children }: { n: TxtN; flags: string[]; f
 /** 選んだ道の after（フラグでパーツが変わった道は fa）*/
 const afterOf = (c: TxtC, alt?: string) => (alt === 'part' && c.fa ? c.fa : c.a ?? '');
 
+/** 前の日の結果をまだ読んでいない（休んだ日を選んだ直後も）*/
+const amOf = (r: NyStoryView) => r.day > 0 && !r.pending && !r.over && !r.ending && r.prev?.k != null && amRead() !== `${r.day}`;
 /** 入口で盤面より先に開くか（先生 12-21）: きのうの結果をまだ読んでいない・今日の場面をまだ選んでいない */
 export const nyStoryUnread = (r: NyStoryView) =>
-  !r.pending && !r.over && !r.ending && ((r.day > 0 && r.prev?.k != null && amRead() !== `${r.day}`) || (!!r.choices?.length && !r.picked));
+  amOf(r) || (!r.pending && !r.over && !r.ending && !!r.choices?.length && !r.picked);
 
 /* ── 画面 ── */
 export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () => void }) {
@@ -276,7 +278,7 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
         setTxt(t);
         setSel(null);
         setConf(false);
-        setAm(r.day > 0 && !r.pending && !r.over && !r.ending && r.prev?.k != null && amRead() !== `${r.day}`);
+        setAm(amOf(r));
       })
       .catch((e) => {
         const c = e instanceof TreeApiError ? e.code : '';
@@ -332,7 +334,7 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
 
   const fish = v.fish;
   const routeT = v.route ? `${v.route}の航路` : '航海記';
-  const right: [string, string] = [md(v.day), v.day < v.last ? '次の場面 あす 5:00' : '最後の場面'];
+  const right: [string, string] = [md(v.day), v.late ? '休んだ日の場面' : v.day < v.last ? '次の場面 あす 5:00' : '最後の場面'];
 
   /* 確かめています（昨日の試練の結果待ち・朝の処理待ち）*/
   if (v.pending) {
@@ -426,7 +428,7 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
     const p = v.prev, pn = txt.n[p.node], c = pn?.c[p.k!];
     const trial = p.trial ?? null;   // 選んだときに見えていた試練（Proxy・フラグでやさしくなった試練も）
     const win = p.res === 'ok';
-    const after = trial ? (win ? c?.oa : c?.na) : c && afterOf(c, c.fr && v.flags.includes(c.fr) ? 'part' : undefined);
+    const after = win ? c?.oa : p.res === 'ng' ? c?.na : c && afterOf(c, c.fr && v.flags.includes(c.fr) ? 'part' : undefined);
     const got = p.got, tool = got?.item ? TOOL_JA[got.item] : null;
     const t = trial ? trialOf(trial) : null, n = got?.n ?? 0;
     const read = () => {
@@ -435,7 +437,7 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
       top();
     };
     const todayN = v.node ? txt.n[v.node] : null;
-    const head = <Head title={`${routeT}　${kan(v.day + 1)}日目`} right={[md(v.day), '5:00']} onBack={onBack} />;
+    const head = <Head title={`${routeT}　${kan(v.day + 1)}日目`} right={[md(v.day), v.late ? '休んだ日の場面' : '5:00']} onBack={onBack} />;
     const trialEl = trial && t && (
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -496,16 +498,16 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
         <>
           <Ill node={p.node} alt={pn?.t ?? ''} cls="nyw-ill" />
           <div style={{ padding: '18px 30px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {wideTitle(c?.l, `きのう · ${kdate(p.day)}　${pn?.t ?? ''}`)}
+            {wideTitle(c?.l, `${v.late ? '' : 'きのう · '}${kdate(p.day)}　${pn?.t ?? ''}`)}
             {trialEl}
             {afterEl}
           </div>
         </>
-      ), head, <><Rule t="手に入れたもの" /><div className="nyw-got">{gotEl}</div>{todayEl && <><Rule t="今日の場面" />{todayEl}</>}</>);
+      ), head, <>{!p.late && <><Rule t="手に入れたもの" /><div className="nyw-got">{gotEl}</div></>}{todayEl && <><Rule t={v.late ? '次の場面' : '今日の場面'} />{todayEl}</>}</>);
     return wrap(
       <>
         {head}
-        <Rule t="きのうの航海" top={24} />
+        <Rule t={v.late ? '前の日の航海' : 'きのうの航海'} top={24} />
         <div style={{ margin: '14px 16px 0', padding: '18px 16px', background: '#FBF7EE', border: '1.5px solid #D8CDB6', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <p style={{ margin: 0, fontSize: 12, letterSpacing: '.1em', color: RED, fontWeight: 700 }}>{kdate(p.day)}　{pn?.t}</p>
@@ -513,14 +515,16 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
           </div>
           {trialEl}
           {afterEl}
-          <div style={{ borderTop: '1px solid #DDD2BC', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <p style={{ margin: 0, fontSize: 12, color: '#5E564B' }}>手に入れたもの</p>
-            {gotEl}
-          </div>
+          {!p.late && (
+            <div style={{ borderTop: '1px solid #DDD2BC', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <p style={{ margin: 0, fontSize: 12, color: '#5E564B' }}>手に入れたもの</p>
+              {gotEl}
+            </div>
+          )}
         </div>
         {v.node && txt.n[v.node] && (
           <>
-            <Rule t="今日の場面" />
+            <Rule t={v.late ? '次の場面' : '今日の場面'} />
             {todayEl}
           </>
         )}
@@ -542,8 +546,8 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
     if (first && !nm) { setConf(false); setNameErr('名前を入れてください'); return; }
     setBusy(true);
     setNote(null);
-    nyStoryPick({ node: v.node, k: cur.k, eff: cur.eff ?? null, ...(first ? { name: nm } : {}) })
-      .then((r) => { setV(r); setConf(false); setSel(null); })
+    nyStoryPick({ node: v.node, k: cur.k, eff: cur.eff ?? null, ...(first ? { name: nm } : {}), ...(v.late ? { late: true as const } : {}) })
+      .then((r) => { setV(r); setConf(false); setSel(null); if (v.late) { setAm(amOf(r)); top(); } })
       .catch((e) => {
         const c = e instanceof TreeApiError ? e.code : '';
         if (c === 'BAD_NAME') { setConf(false); setNameErr('この名前は使えません'); return; }
@@ -557,7 +561,11 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
   const toolOf = (c: NyStoryChoice) => { const e = effOf(c.eff); return e && 'tool' in e ? e.tool : null; };
   const nextLine = v.day < v.last && <p style={{ margin: 0, fontSize: 13, color: '#5E564B', borderTop: '1px solid #DDD2BC', paddingTop: 10 }}>次の場面　{md(v.day + 1)}5:00</p>;
 
-  const head = <><Head title={first ? '出航の朝' : `${routeT}　${kan(v.day + 1)}日目`} right={right} onBack={onBack} /><Dots day={v.day} /></>;
+  const head = <><Head title={first ? '出航の朝' : `${routeT}　${kan(v.day + 1)}日目`} right={right} onBack={onBack} /><Dots day={v.day} />{v.late && (
+    <p role="note" style={{ margin: '14px 16px 0', padding: '10px 12px', border: `1.5px solid ${RED}`, background: '#FBF7EE', fontSize: 13, lineHeight: 1.6 }}>
+      <b style={{ color: RED }}>休んだ日の場面</b>　選ぶと次の日へ進み{md(v.today ?? v.day)}の場面まで続けて読めます。報酬はありません。
+    </p>
+  )}</>;
   const nameEl = !done && (
     <div style={{ margin: '20px 16px 0', padding: 14, background: '#FBF7EE', border: '1.5px solid #D8CDB6', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -609,7 +617,7 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
         )}
         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 7 }}>
           <span className="mc" style={{ fontSize: 19, lineHeight: 1.3, fontWeight: 800 }}>{t?.l}</span>
-          {!first && !c.trial && t?.h && <span style={{ fontSize: 13, lineHeight: 1.5, color: '#5E564B' }}>{t.h}</span>}
+          {!first && !c.trial && !c.late && t?.h && <span style={{ fontSize: 13, lineHeight: 1.5, color: '#5E564B' }}>{t.h}</span>}
           {c.trial && <span style={{ fontSize: 13, lineHeight: 1.5 }}><b style={{ color: RED }}>試練</b>　{c.trial}</span>}
           {first ? (
             <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
@@ -639,7 +647,7 @@ export function NyStory({ onBack, onParts }: { onBack: () => void; onParts: () =
       {!done && conf && cur && (
         first
           ? <Confirm q={`${curT?.l}で出航する？`} note="航路は 1/4 まで変わらない · 魚の名前もこのまま" yes="出航する" onNo={() => setConf(false)} onYes={decide} busy={busy} />
-          : <Confirm q={`「${curT?.l}」で決める？`} note="決めたら今日はもう変えられない" yes="決める" onNo={() => setConf(false)} onYes={decide} busy={busy} />
+          : <Confirm q={`「${curT?.l}」で決める？`} note={v.late ? '決めたらもう変えられない · 報酬はなし' : '決めたら今日はもう変えられない'} yes="決める" onNo={() => setConf(false)} onYes={decide} busy={busy} />
       )}
     </>
   );

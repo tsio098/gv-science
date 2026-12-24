@@ -428,12 +428,17 @@ export interface NyStoryChoice {
   part?: string | null;
   alt?: 'trial' | 'part';
   lot?: string[];
+  /** 休んだ日の場面（報酬なし・試練は送られてこない）*/
+  late?: true;
 }
 export interface NyStoryStep { day: number; node: string; k: number | null; res: 'ok' | 'ng' | '-' | null }
 export interface NyStoryView {
   ok: true;
-  /** 0 = 12/25 出航の朝 … 10 = 1/4 */
+  /** 出す場面の日。0 = 12/25 出航の朝 … 10 = 1/4（休んだ日が残っていれば、いちばん古い休んだ日）*/
   day: number;
+  /** day が休んだ日のとき。today = 今日の日 */
+  late?: true;
+  today?: number;
   last: number;
   over: boolean;
   route: NyRoute | null;
@@ -441,7 +446,7 @@ export interface NyStoryView {
   flags: string[];
   path: NyStoryStep[];
   /** trial = 選んだときに見えていた試練 */
-  prev: (NyStoryStep & { got: { item: NyItemGot | null; part: string | null; n: number | null; lot?: string } | null; trial: string | null }) | null;
+  prev: (NyStoryStep & { got: { item: NyItemGot | null; part: string | null; n: number | null; lot?: string } | null; trial: string | null; late?: boolean }) | null;
   /** 次の場面の時刻（ms）*/
   next: number | null;
   ending?: string;
@@ -453,4 +458,4 @@ export interface NyStoryView {
   mates?: { 紅: number; 白: number; 金: number; wait: number };
 }
 export const nyStory = () => nyGet<NyStoryView>('story');
-export const nyStoryPick = (body: { node: string; k: number; eff: string | null; name?: string }) => nyPost<NyStoryView>('story/pick', body);
+export const nyStoryPick = (body: { node: string; k: number; eff: string | null; name?: string; late?: true }) => nyPost<NyStoryView>('story/pick', body);
