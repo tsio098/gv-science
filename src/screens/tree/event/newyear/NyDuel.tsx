@@ -17,7 +17,7 @@ import { CHIP, chipVal, TimerChip } from './NyBoss';
 import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
 import { NY_POS, nyFxAt, nyPopAt, nyTagAt, useNyWide } from './nyWide';
-import { WideBg, WideHp, WideSlot, WideTop, WidePick, nyWideAnim, nyWideStage, wideBody } from './NyWideBattle';
+import { NySnow, WideBg, WideHp, WideSlot, WideTop, WidePick, nyWideAnim, nyWideStage, wideBody } from './NyWideBattle';
 import { nyCoinSfx } from './nySfx';
 import { NY_BATTLE_SFX, fxSec, nyBattlePreload, nyBattleSfx, nyMoveFx } from './nyBattleFx';
 import '../../../../styles/tree-newyear-play.css';
@@ -857,9 +857,11 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           {!wide && <>
           <img className="nyd-pix" src={A + 'bg.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 390, height: 798 }} />
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'rgba(4,8,22,.28)' }} />
+          {!rm.current && <NySnow />}
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: 390, height: 150, background: 'linear-gradient(180deg,rgba(2,5,14,.9),rgba(2,5,14,0))', pointerEvents: 'none' }} />
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 640, width: 390, height: 204, background: 'linear-gradient(0deg,rgba(2,5,14,.92),rgba(2,5,14,0))', pointerEvents: 'none' }} />
           </>}
+          {wide && !rm.current && <NySnow wide />}
           {[0, 1].map(enSlotEl)}
           <div className={wide ? 'nyw-body0' : undefined} style={wide ? wideBody('foe') : undefined}>
           <div role="button" tabIndex={0} aria-label={`${foe.name}（押すとパッシブスキル）`} aria-expanded={tip === 'pv-en'} onClick={tog('pv-en')} onKeyDown={(e) => { if (e.key === 'Enter') tog('pv-en')(e); }} style={{ position: 'absolute', ...(wide ? { left: 0, top: 0 } : { left: 140, top: 128 }), width: 228, height: 168, cursor: 'pointer', animation: an('eMove') }}>

@@ -20,7 +20,7 @@ import { SEAC, TINC, chromeOf } from './NyPlay';
 import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
 import { NY_POS, nyFxAt, nyPopAt, nyTagAt, useNyWide } from './nyWide';
-import { WideBg, WideHp, WideSlot, WideTop, WideMoves, WidePick, nyWideAnim, nyWideStage, wideBody } from './NyWideBattle';
+import { NySnow, WideBg, WideHp, WideSlot, WideTop, WideMoves, WidePick, nyWideAnim, nyWideStage, wideBody } from './NyWideBattle';
 import '../../../../styles/tree-newyear-play.css';
 import '../../../../styles/tree-newyear-duel.css';
 import '../../../../styles/tree-newyear-boss.css';
@@ -947,9 +947,11 @@ export function NyBossBattle({ init, onEnd }: { init: NyBossView; onEnd: (v: NyB
           {!wide && <>
           <img className="nyd-pix" src={A + 'bg.png'} alt="" style={{ position: 'absolute', left: 0, top: 0, width: 390, height: 798 }} />
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'rgba(4,8,22,.28)' }} />
+          {!rm.current && <NySnow />}
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: 390, height: 150, background: 'linear-gradient(180deg,rgba(2,5,14,.9),rgba(2,5,14,0))', pointerEvents: 'none' }} />
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 640, width: 390, height: 204, background: 'linear-gradient(0deg,rgba(2,5,14,.92),rgba(2,5,14,0))', pointerEvents: 'none' }} />
           </>}
+          {wide && !rm.current && <NySnow wide />}
           {/* ボス（240 角・もにゅもにゅ）。押すとスキル */}
           <div className={wide ? 'nyw-body0' : undefined} style={wide ? wideBody('boss') : undefined}>
           <div role="button" tabIndex={0} aria-label={`${bo.name}（押すとスキル）`} aria-expanded={tip === 'pv-boss'} onClick={tog('pv-boss')} onKeyDown={(e) => { if (e.key === 'Enter') tog('pv-boss')(e); }} style={{ position: 'absolute', ...(wide ? { left: 0, top: 0 } : { left: 136, top: 112 }), width: 240, height: 240, cursor: 'pointer', animation: an('bMove') }}>

@@ -2,7 +2,7 @@
  * 対戦の iPad 横（≥900px・ボード iP22・iP25・iP26・iP33）。ボス戦と一騎打ちで同じ部品。
  * 左 = 794×834 の舞台（nySceneFit で拡縮）・右 400px = 行動を選ぶパネル。動きと状態は NyBoss／NyDuel のまま、置き場所と大きさだけここで変える
  */
-import type { CSSProperties, ReactNode } from 'react';
+import { memo, type CSSProperties, type ReactNode } from 'react';
 import { NY_ASSET } from './nyTeams';
 import { NY_POS, nySceneFit } from './nyWide';
 
@@ -19,6 +19,32 @@ export function WideBg({ anim, shade }: { anim?: string; shade?: string }) {
     </div>
   );
 }
+/** マリンスノー 44 粒（ボード K03c・iP22 の値のまま）: [左, 大きさ, 色, 濃さ, 落ちる秒, 遅れ, 揺れる秒, 遅れ] */
+const SNOW: [number, number, string, number, number, number, number, number][] = [
+  [360, 2, '#BFF4FF', 0.5, 13, -6.6, 4, -3.2], [144, 2, '#BFD0F0', 0.5, 10, -4.5, 3, -1.8], [348, 2, '#BFF4FF', 0.5, 15, -11.1, 3, -2.5], [30, 3, '#DDE6FA', 0.9, 7, -6.2, 5, -2.2],
+  [180, 2, '#BFD0F0', 0.7, 15, -4.4, 3, -1.4], [66, 3, '#BFD0F0', 0.9, 9, -2.3, 3, -0.2], [309, 2, '#8FA8D8', 0.5, 10, -8.5, 3, -2.5], [162, 3, '#FFFFFF', 0.9, 7, -3.3, 3, -1.7],
+  [210, 3, '#BFF4FF', 0.8, 8, -0.7, 6, -4.5], [192, 3, '#DDE6FA', 0.9, 9, -0.9, 6, -1.1], [345, 2, '#BFF4FF', 0.5, 14, -2.7, 6, -3.9], [324, 3, '#BFF4FF', 0.8, 7, 0, 4, -0.7],
+  [78, 2, '#BFD0F0', 0.6, 10, -9.9, 5, 0], [228, 2, '#BFD0F0', 0.5, 13, -1, 4, -0.1], [351, 2, '#8FA8D8', 0.7, 11, -10.6, 4, -3.5], [120, 3, '#BFD0F0', 0.8, 8, -7.3, 4, -3],
+  [153, 2, '#8FA8D8', 0.7, 15, -14.3, 3, -1.3], [30, 3, '#BFD0F0', 0.9, 9, -8.7, 5, -2.1], [378, 2, '#BFF4FF', 0.5, 12, -6.2, 4, -0.9], [57, 2, '#BFD0F0', 0.7, 12, -2.5, 3, -0.2],
+  [192, 2, '#8FA8D8', 0.6, 10, -0.5, 4, -0.4], [348, 3, '#BFD0F0', 0.8, 8, -5.3, 3, -1.4], [240, 2, '#BFF4FF', 0.5, 10, -0.2, 6, -0.4], [105, 2, '#BFF4FF', 0.6, 10, -0.8, 3, -2.7],
+  [102, 2, '#BFF4FF', 0.6, 12, -4.2, 3, -2.6], [24, 2, '#BFF4FF', 0.7, 13, -7.4, 6, -2.3], [57, 3, '#DDE6FA', 0.9, 7, -0.6, 6, -4.4], [354, 2, '#BFF4FF', 0.5, 13, -6, 3, -0.9],
+  [18, 3, '#DDE6FA', 0.9, 7, -6.7, 6, -1.5], [234, 3, '#BFD0F0', 0.8, 7, -4.7, 5, -3.3], [186, 2, '#8FA8D8', 0.5, 12, -4.9, 6, -4.8], [156, 2, '#BFF4FF', 0.6, 11, -4.2, 4, -0.5],
+  [33, 2, '#8FA8D8', 0.5, 15, -1, 3, -1.4], [165, 3, '#FFFFFF', 0.9, 8, -3.1, 6, -1.9], [216, 2, '#BFF4FF', 0.6, 14, -0.6, 5, -1.5], [15, 2, '#8FA8D8', 0.5, 15, -2, 3, -2.3],
+  [111, 3, '#DDE6FA', 0.9, 7, -6.9, 3, -1.9], [285, 2, '#BFD0F0', 0.6, 10, -6.8, 5, -0.9], [363, 3, '#BFD0F0', 0.8, 9, -6.4, 5, -3.9], [123, 2, '#BFF4FF', 0.5, 13, -11, 3, -1.2],
+  [300, 2, '#BFD0F0', 0.7, 11, -5, 3, -1.1], [264, 2, '#BFD0F0', 0.5, 13, -4.2, 3, -0.6], [69, 2, '#8FA8D8', 0.6, 12, -6.4, 3, -1], [339, 3, '#BFF4FF', 0.9, 8, -4.4, 3, -0.7],
+];
+/** 背景と体の間に降らせる。iPad 横は同じ粒を 400px 右にもう 1 組。動きを減らす設定では出さない（呼ぶ側）*/
+export const NySnow = memo(function NySnow({ wide }: { wide?: boolean }) {
+  return (
+    <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
+      {(wide ? [0, 400] : [0]).flatMap((dx) => SNOW.map(([x, s, c, o, fd, fl, sd, sl], i) => (
+        <div key={`${dx}-${i}`} style={{ position: 'absolute', top: -9, left: x + dx, animation: `nyd-snow ${fd}s steps(293,end) ${fl}s infinite` }}>
+          <div style={{ width: s, height: s, background: c, opacity: o, animation: `nyd-sway ${sd}s steps(2,end) ${sl}s infinite` }} />
+        </div>
+      )))}
+    </div>
+  );
+});
 /** 体: 0×0 の入れ物に scale（中の絵と動きはスマホのまま）*/
 export const wideBody = (who: 'boss' | 'foe' | 'me'): CSSProperties => { const p = NY_POS[who]; return { left: p.left, top: p.top, transform: `scale(${p.scale.toFixed(5)})` }; };
 
