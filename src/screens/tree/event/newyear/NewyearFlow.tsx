@@ -37,6 +37,7 @@ import type { NyItemId } from './nyApi';
 import { NyItems } from './NyItems';
 import type { NyBossView } from './nyApi';
 import { NyBossBattle, NyBossEntry, NyBossResult } from './NyBoss';
+import { nyBgm } from './nyBgm';
 import { NyPartsScreen } from './NyPartsScreen';
 import { NyStory, nyStoryUnread } from './NyStory';
 import { NyResult } from './NyResult';
@@ -79,6 +80,12 @@ const DUEL_ACTS = new Set<NyBoardAct>(['duel', 'spar']);
 type Items = { k: 'list' } | { k: 'pick'; id: NyItemId; n: number };
 
 const MANUAL_SEEN = 'gv-ny-manual-auto';
+
+/** 盤面の BGM。描かれている間だけ鳴る（外れたら止まる・戻ったら頭から）*/
+function BoardBgm() {
+  useEffect(() => nyBgm('board'), []);
+  return null;
+}
 
 type Screen = 'hub' | 'auto' | 'choose' | 'apply' | 'join' | 'draft' | 'teams' | 'teamsReal' | 'board' | 'result';
 
@@ -323,6 +330,9 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   // iPad 横: 盤面を残したまま、右のパネルだけ入れ替える画面（BRIEFING・相手の一覧・アイテム。実装手順_お正月_iPad §4）
   const docked = wide && !boss && !parts && !story && !news?.length && (play?.k === 'brief' || (!play && (duel?.k === 'list' || (!duel && items?.k === 'list'))));
   const boardOn = docked || ((!play || play.k === 'capture') && !duel && !boss && !parts && !story && !news?.length && items?.k !== 'list');
+  // 盤面の BGM（板 W03）: 盤面と、そこから開く一覧・確認・アイテム・パーツで鳴らす。出題・占領の演出・対戦（対戦の曲）・結果・航海記・知らせ・説明書では止める
+  const bgmOn = sc === 'board' && storyChk && !story && !manual && !news?.length
+    && (!play || play.k === 'brief') && (!duel || duel.k === 'list' || duel.k === 'entry') && (!boss || boss.k === 'entry');
   const go = (g: NyStaffGo) => {
     if (g === 'xmas') onXmas?.();
     else if (g === 'entry') setScreen(studentScreen(view));
@@ -330,6 +340,7 @@ export function NewyearFlow({ me, onBack, onXmas, onSolving, onReport, open, onT
   };
   return (
     <div className="ny-root">
+      {bgmOn && <BoardBgm />}
       {sc === 'hub' && <NyStaffHub practice={view} real={real} now={now} evnow={seasonEventNowParam()} onClose={onBack} onGo={go} onReload={reload} />}
       {sc === 'choose' && <NyChoose view={view} now={now} onClose={back} onTeam={() => setScreen('apply')} onAuto={() => setScreen('join')} onManual={openManual} />}
       {sc === 'apply' && (
