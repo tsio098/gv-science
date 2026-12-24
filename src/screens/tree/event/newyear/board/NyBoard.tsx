@@ -288,6 +288,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
       <span style={{ fontSize: F(11, 14), color: F('#8A9AC8', '#A9B6DC') }}>{sh.numSub}</span>
     </span>
   );
+  const taker = sh ? v?.who?.[sh.i] : undefined;   // 占領したプレイヤー（板 M01・iP02）
   const mainBody = (
     <>
     {wait}
@@ -336,6 +337,12 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
           </button>
         </div>
         {dock && num}
+        {taker !== undefined && (
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: F(8, 12) }}>
+            <span style={{ flex: 'none', fontSize: F(11, 13), color: F('#8A9AC8', '#A9B6DC') }}>占領したプレイヤー</span>
+            <span style={{ fontSize: F(14, 18), lineHeight: F(1.35, 1.4), minWidth: 0, overflowWrap: 'anywhere', color: '#E8EEFF' }}>{taker ?? 'なし（包囲で占領）'}</span>
+          </div>
+        )}
         {sh.tags.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', flexDirection: F('row', 'column'), gap: F(4, 6) }}>
             {sh.tags.map((t) => (

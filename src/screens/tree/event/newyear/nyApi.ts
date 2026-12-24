@@ -117,6 +117,8 @@ export interface NyBoardView {
   marks?: { cell: number; kind: string; slot: number; until: number | null }[];
   /** hit = 今日もう一騎打ちを挑戦された相手チームの子（コマを灰に・古い Proxy は来ない）*/
   koma?: { cell: number; slot: number; name: string; me: boolean; hit?: boolean }[];
+  /** マスの番号 → 占領した子の名前（null = 包囲で占領・記録の無いマスは入らない・古い Proxy は来ない）*/
+  who?: Record<string, string | null>;
   /** got = 今日もらった動かせる数（Proxy D1 0032 の前は来ない）*/
   /** duelLeft / sparLeft = 一騎打ち・模擬戦の今日の残り（古い Proxy は来ない → 出さない）*/
   me?: { cell: number | null; moves: number; got?: number; duelLeft?: number; sparLeft?: number } | null;
