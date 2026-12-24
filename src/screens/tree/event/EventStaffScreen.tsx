@@ -7,17 +7,19 @@
  * 獲得日時 = テストの提出日時（チケットは合格の提出と同じ batch で出る）。
  * 2026-10-30 先生「11/1 からイベントの状況を Message in a Bottle のものに」→ Proxy が mode 'bottle' を返したら BottleStaffView
  *   （科目に関係なく 1 人 1 行なので科目の切り替えは出さない）。
+ * 2026-12-24 先生「イベント状況の確認を正月仕様に」→ /tree/newyear/staff/status が event を返す間（12/25 0:00〜1/8 5:00）は NyStatus（ボード iP51）。クリスマスより先に見る
  * 2026-12-04 先生「クリスマスの先生用ページをイベント状況のところへ」→ /tree/xmas/staff が event を返す間（予告〜12/25）は XmasStaffScreen（進捗一覧の帯と同じ画面）。
  */
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import type { BottleEventStaff, BottleStaffRow, SeasonEventStaff, SeasonEventStaffRow } from '../../../lib/treeApi';
-import { fetchSeasonEventStaff, fetchStaffNames, fetchXmasStaff, gradeLabel } from '../../../lib/treeApi';
+import { fetchSeasonEventStaff, fetchStaffNames, fetchXmasStaff, gradeLabel, nyGet } from '../../../lib/treeApi';
 import { TREE_SUBJECTS, TREE_SUBJECT_NAME, type TreeSubject } from '../../../lib/treeSubject';
 import { Ico } from '../TreeIcons';
 import { rootClass } from '../treeTheme';
 import { evPeriod, evTicketDays } from './evTheme';
 
 const XmasStaffScreen = lazy(() => import('./xmas/XmasStaff').then((m) => ({ default: m.XmasStaffScreen })));
+const NyStatus = lazy(() => import('./newyear/NyStatus').then((m) => ({ default: m.NyStatus })));
 
 interface Props {
   /** 最初に開く科目（イベント画面の科目）*/
@@ -68,10 +70,14 @@ export function EventStaffScreen({ subject: initial, onBack }: Props) {
   const [nameErr, setNameErr] = useState(false);
   const [sort, setSort] = useState<SortKey>('mastery');
   const [xmas, setXmas] = useState(false);
+  const [ny, setNy] = useState(false);
   useEffect(() => {
     let alive = true;
     fetchXmasStaff()
       .then((d) => alive && setXmas(!!(d as { event?: unknown }).event))
+      .catch(() => {});
+    nyGet<{ event?: unknown }>('staff/status')
+      .then((d) => alive && setNy(!!d.event))
       .catch(() => {});
     return () => {
       alive = false;
@@ -151,6 +157,12 @@ export function EventStaffScreen({ subject: initial, onBack }: Props) {
   const ev = data?.event ?? null;
   const ticketDays = ev ? evTicketDays(ev.ticketFrom, ev.ticketUntil) : null;
 
+  if (ny)
+    return (
+      <Suspense fallback={null}>
+        <NyStatus onBack={onBack} />
+      </Suspense>
+    );
   if (xmas)
     return (
       <Suspense fallback={null}>

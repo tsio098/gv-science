@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { XmasConfig, XmasLockState, XmasStaffPlay, XmasSubject } from '../../../../lib/treeApi';
-import { TreeApiError, XMAS_SUBJECTS, fetchStaffNames, fetchStaffOverview, fetchXmasStaff, fetchXmasStaffPlays, gradeLabel, swapXmasColors } from '../../../../lib/treeApi';
+import { TreeApiError, XMAS_SUBJECTS, fetchStaffNames, fetchStaffOverview, nameKeyOf, fetchXmasStaff, fetchXmasStaffPlays, gradeLabel, swapXmasColors } from '../../../../lib/treeApi';
 import { evLeftText, useEvNow } from '../evTheme';
 import { PxBack, XMAS_SUBJECT_JA, xmasColor } from './XmasParts';
 import type { XmasSubProps } from './xmasTypes';
@@ -59,10 +59,6 @@ const hmw = (ms: number) => {
   const d = new Date(ms + JST);
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WEEK[d.getUTCDay()]}）${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 };
-async function nameKeyOf(userId: string) {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('gv-tree-name|' + userId));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
-}
 
 type Tab = 'all' | 'stu' | 'color';
 

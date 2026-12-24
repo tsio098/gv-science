@@ -22,7 +22,7 @@ const dateOf = (d: number) => (d === 1 ? '12/25 0:00' : (d <= 8 ? '12/' + (23 + 
 const md = (t: number) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 
 /** 地図（q,r,種類,開く日;…）→ 六角（頂点が上）の path・342 幅（ボードの gen_j4.py と同じ計算）*/
-function mapGeo(map: string) {
+export function mapGeo(map: string) {
   const cells = map.split(';').map((s) => { const [q, r, t, d] = s.split(','); return { q: +q, r: +r, t: t[0], d: +d }; });
   const xs = cells.map((c) => Math.sqrt(3) * (c.q + c.r / 2)), ys = cells.map((c) => 1.5 * c.r);
   const W = 330, s = W / (Math.max(...xs) - Math.min(...xs) + Math.sqrt(3));
