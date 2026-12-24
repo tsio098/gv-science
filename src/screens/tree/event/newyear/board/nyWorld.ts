@@ -7,6 +7,7 @@
  * Claude の仮（やること.md に 1 行）: 近くのボス x0〜x5 = §9 の表の順／占領されたボスは渦とボスを消してチームの色のマス＋錨（12-21）
  */
 import * as THREE from 'three';
+import { nyRenderer } from './nyGl';
 
 export interface NyWorldData {
   map: string;
@@ -35,7 +36,7 @@ export const NY_BOSS_NAMES = ['ダイオウイカ', 'ミツクリザメ', 'リ�
 const BOSS_BUFF = ['占領した子の 1 日の挑戦 +1', 'チームの攻撃の解答時間 −2 秒/問', '毎朝 チームの 1 人に 魚雷・偵察・機雷のどれか', '占領した子に要塞化 1', 'チームの守る側の支援 +3 秒/マス', '味方の支援 ×1.3', '挟撃・鶴翼 +15%'];
 export const BOSS_IMG = ['boss_squid', 'boss_goblin', 'boss_oarfish', 'boss_isopod_v2_side', 'boss_anglerfish', 'boss_barreleye', 'boss_gulper'];
 
-export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s: NySheet | null) => void; teamName: (slot: number) => string }) {
+export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s: NySheet | null) => void; teamName: (slot: number) => string; /** 軽い描き方（一度描けなかった端末・影なし・粗め）*/ lite?: boolean }) {
   const T = THREE;
   // ---------- 色（48 色。この中にない色は出さない）
   const TEAM = [ // 明るい・中・暗い・海（明）・海（暗）
@@ -269,9 +270,9 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: { onSelect: (s
   }
 
   // ---------- three.js の準備
-  const renderer = new T.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(3, window.devicePixelRatio || 1));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.BasicShadowMap;
+  const renderer = nyRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(OPT.lite ? 1 : Math.min(3, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = !OPT.lite; renderer.shadowMap.type = T.BasicShadowMap;
   stage.appendChild(renderer.domElement); Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', touchAction: 'none' });
   const scene = new T.Scene(); scene.background = new T.Color('#050B1E'); scene.fog = new T.Fog('#0A1530', 900, 2600);
   const camera = new T.PerspectiveCamera(30, 1, 10, 6000);

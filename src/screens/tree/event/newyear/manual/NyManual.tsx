@@ -5,11 +5,12 @@
 import { useEffect, useState } from 'react';
 // @ts-ignore three に型が入っていない（nyWorld.ts と同じ three 0.128.0）
 import * as THREE from 'three';
+import { nyRenderer } from '../board/nyGl';
 import { DcBoard } from './dcRuntime';
 import { ATTR_CASE, BOARDS, ENTRY } from './boards.gen';
 
-// ボードの盤面（M01・M09・M10・M11・M13）は window.THREE を待って描く。ボードが読む three.js と同じ 0.128.0
-(window as unknown as { THREE: unknown }).THREE = THREE;
+// ボードの盤面（M01・M09・M10・M11・M13）は window.THREE を待って描く。ボードが読む three.js と同じ 0.128.0（renderer だけ、閉じたらメモリを返すものに）
+(window as unknown as { THREE: unknown }).THREE = { ...THREE, WebGLRenderer: nyRenderer };
 
 const CTX = { boards: BOARDS, attrCase: ATTR_CASE };
 const W = 390, H = 844;

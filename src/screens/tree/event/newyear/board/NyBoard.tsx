@@ -84,6 +84,8 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   const [booted, setBooted] = useState(false);
   const [gen, setGen] = useState(0);   // 描画が失われて作り直した回数
   const lostAt = useRef<number[]>([]);
+  const lite = useRef(false);   // 一度描けなかったら、次からは軽い描き方で（12-25 iPad）
+  const again = useRef(0);   // 作り直しの予約
   const [n, setN] = useState(0);
   const [capDone, setCapDone] = useState(false);
   const [err2, setErr2] = useState<string | null>(null);   // アイテムを使えなかった理由（選び直すと消える）
@@ -136,6 +138,8 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
     document.addEventListener('visibilitychange', vis);
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', vis); };
   }, []);
+  // 少し待ってから作り直す（描画が失われた直後は、新しく作ってもすぐ失われる・three.js が落ちる）
+  const retry = () => { window.clearTimeout(again.current); again.current = window.setTimeout(() => setGen((x) => x + 1), 600); };
   // 盤面を立ち上げる（1 回）→ 取り直すたびに update
   const names = useRef(new Map<number, string>());
   useEffect(() => {
@@ -145,14 +149,16 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
     if (!world.current) {
       if (hidden) return;   // 立ち上げるのは見えてから（隠れている間は大きさが 0）
       try {
-        world.current = bootWorld(stageRef.current, NY_ASSET, { onSelect: setSh, teamName: (s) => names.current.get(s) ?? '' });
+        world.current = bootWorld(stageRef.current, NY_ASSET, { onSelect: setSh, teamName: (s) => names.current.get(s) ?? '', lite: lite.current });
         world.current.update(data);
         world.current.home();
         setBooted(true);
       } catch {
         world.current?.dispose();   // 途中まで立ち上がった分を片づける（「もう一度」で最初から）
         world.current = null;
-        setErr('この端末では盤面を描けませんでした');
+        stageRef.current.querySelector('canvas')?.remove();
+        if (lite.current) setErr('この端末では盤面を描けませんでした');
+        else { lite.current = true; retry(); }   // 1 回目は軽い描き方で自動でやり直す
       }
     } else world.current.update(data);
   }, [v, hidden, gen]);
@@ -160,7 +166,9 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   useEffect(() => {
     const cv = booted ? stageRef.current?.querySelector('canvas') : null;
     if (!cv) return;
-    const lost = () => {
+    const lost = (e: Event) => {
+      e.stopImmediatePropagation();   // three.js に「復元して」と言わせない（捨てた盤面まで復活してメモリを倍使う）
+      lite.current = true;
       try { world.current?.dispose(); } catch { /* 片づけに失敗しても作り直す */ }
       cv.remove();
       world.current = null;
@@ -172,12 +180,12 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
       const t = Date.now();
       lostAt.current = [...lostAt.current.filter((x) => t - x < 30_000), t];
       if (lostAt.current.length >= 3) setErr('この端末では盤面を描けませんでした');
-      else setGen((x) => x + 1);
+      else retry();
     };
-    cv.addEventListener('webglcontextlost', lost);
-    return () => cv.removeEventListener('webglcontextlost', lost);
+    cv.addEventListener('webglcontextlost', lost, true);
+    return () => cv.removeEventListener('webglcontextlost', lost, true);
   }, [booted]);
-  useEffect(() => () => { world.current?.dispose(); world.current = null; }, []);
+  useEffect(() => () => { window.clearTimeout(again.current); world.current?.dispose(); world.current = null; }, []);
   // アイテムのモード（盤面を描けてから・再出撃は一度挑んだマス = done）
   useEffect(() => {
     if (!booted || !world.current) return;
