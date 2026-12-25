@@ -1,40 +1,41 @@
+/* クラス名は nysx-（nys は航海記 NyStory・nyst はボス戦が使っている。nys のままだと航海記のクリーム色の背景が左半分にかぶった・12-25） */
 /* お正月 先生用のイベントの状況（ボード ⑯ iP51・NyStatus.tsx）。.nyp の中（px・box・arc は tree-newyear-play.css）
    900px 以上 = 左に盤面とチーム・右に生徒（iP51 の 600 / 594）。それより狭いと縦に積んで全体をスクロール */
-.nys { display: flex; height: 100%; }
-.nys-l { width: 50.25%; max-width: 640px; flex: none; box-sizing: border-box; padding: 16px 22px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
-.nys-r { flex: 1; min-width: 0; box-sizing: border-box; border-left: 2px solid #3D74B8; background: #06142C; box-shadow: 0 0 24px rgba(0, 229, 255, .12); padding: 16px 16px 0 18px; display: flex; flex-direction: column; gap: 10px; }
-.nys-list { flex: 1; min-height: 0; overflow-y: auto; margin-right: -10px; padding-right: 10px; }
+.nysx { display: flex; height: 100%; }
+.nysx-l { width: 50.25%; max-width: 640px; flex: none; box-sizing: border-box; padding: 16px 22px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.nysx-r { flex: 1; min-width: 0; box-sizing: border-box; border-left: 2px solid #3D74B8; background: #06142C; box-shadow: 0 0 24px rgba(0, 229, 255, .12); padding: 16px 16px 0 18px; display: flex; flex-direction: column; gap: 10px; }
+.nysx-list { flex: 1; min-height: 0; overflow-y: auto; margin-right: -10px; padding-right: 10px; }
 @media (max-width: 899px) {
-  .nys { display: block; overflow-y: auto; }
-  .nys-l { width: auto; max-width: none; padding: 12px; overflow: visible; }
-  .nys-r { border-left: 0; border-top: 2px solid #3D74B8; padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px)); }
-  .nys-list { overflow: visible; margin: 0; padding: 0; }
-  .nys-chips { flex-wrap: wrap; }
-  .nys-chip { flex: 1 0 22%; }
+  .nysx { display: block; overflow-y: auto; }
+  .nysx-l { width: auto; max-width: none; padding: 12px; overflow: visible; }
+  .nysx-r { border-left: 0; border-top: 2px solid #3D74B8; padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .nysx-list { overflow: visible; margin: 0; padding: 0; }
+  .nysx-chips { flex-wrap: wrap; }
+  .nysx-chip { flex: 1 0 22%; }
 }
-.nys-icon { width: 44px; height: 44px; flex: none; border: 0; margin: 0; padding: 2px; box-sizing: border-box; background: #3D74B8; cursor: pointer; }
-.nys-icon > span { width: 100%; height: 100%; background: #071630; display: flex; align-items: center; justify-content: center; }
-.nys .hx { transition: fill-opacity .2s steps(2); }
-.nys-t { width: 100%; border-collapse: separate; border-spacing: 0; }
-.nys-t th, .nys-t td { padding: 0; text-align: left; font-weight: 400; border-top: 1px solid rgba(234, 246, 255, .10); }
-.nys-t thead th { border-top: 0; font-size: 12px; line-height: 1; color: #9FC3DA; padding: 0 0 7px; }
-.nys-t .r { display: block; text-align: right; white-space: nowrap; }
-.nys-t .num { font-size: 11px; line-height: 26px; color: #EAF6FF; }
-.nys-t .tn { display: flex; align-items: center; gap: 8px; height: 26px; font-size: 14px; white-space: nowrap; }
-.nys-s thead th { position: sticky; top: 0; z-index: 2; background: #06142C; padding: 8px 6px; border-bottom: 1px solid #3D74B8; }
-.nys-s td { padding: 0 6px; vertical-align: middle; }
-.nys-s tr.is-on th, .nys-s tr.is-on td { background: rgba(85, 189, 206, .16); }
-.nys-s .c { display: flex; flex-direction: column; gap: 5px; align-items: flex-end; white-space: nowrap; line-height: 1; }
-.nys-who { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 78px; border: 0; margin: 0; padding: 4px 6px; background: transparent; color: #EAF6FF; cursor: pointer; font: inherit; text-align: left; }
-.nys-bass { position: relative; flex: none; width: 76px; height: 56px; background: #123A66; overflow: hidden; }
-.nys-bassL { position: relative; flex: none; width: 152px; height: 112px; background: #123A66; overflow: hidden; }
-.nys-bassL > div { position: absolute; left: 0; top: 0; width: 228px; height: 168px; transform: scale(.6667); transform-origin: 0 0; }
-.nys-chips { display: flex; gap: 5px; }
-.nys-chip { height: 44px; flex: 1; min-width: 0; border: 0; margin: 0; padding: 2px; background: #3D74B8; cursor: pointer; font: inherit; }
-.nys-chip > span { height: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 13px; white-space: nowrap; overflow: hidden; background: #071630; color: #C4DDEC; }
-.nys-chip[aria-pressed='true'] { background: #9FE6F2; }
-.nys-chip[aria-pressed='true'] > span { background: #0E3350; color: #FFFFFF; }
-.nys-sort { display: flex; gap: 2px; background: #3D74B8; padding: 2px; }
-.nys-sort button { width: 96px; height: 40px; border: 0; margin: 0; padding: 0; background: #071630; color: #C4DDEC; font: inherit; font-size: 14px; cursor: pointer; }
-.nys-sort button[aria-pressed='true'] { background: #55BDCE; color: #02101E; }
-@media (prefers-reduced-motion: reduce) { .nys .hx { transition: none; } }
+.nysx-icon { width: 44px; height: 44px; flex: none; border: 0; margin: 0; padding: 2px; box-sizing: border-box; background: #3D74B8; cursor: pointer; }
+.nysx-icon > span { width: 100%; height: 100%; background: #071630; display: flex; align-items: center; justify-content: center; }
+.nysx .hx { transition: fill-opacity .2s steps(2); }
+.nysx-t { width: 100%; border-collapse: separate; border-spacing: 0; }
+.nysx-t th, .nysx-t td { padding: 0; text-align: left; font-weight: 400; border-top: 1px solid rgba(234, 246, 255, .10); }
+.nysx-t thead th { border-top: 0; font-size: 12px; line-height: 1; color: #9FC3DA; padding: 0 0 7px; }
+.nysx-t .r { display: block; text-align: right; white-space: nowrap; }
+.nysx-t .num { font-size: 11px; line-height: 26px; color: #EAF6FF; }
+.nysx-t .tn { display: flex; align-items: center; gap: 8px; height: 26px; font-size: 14px; white-space: nowrap; }
+.nysx-s thead th { position: sticky; top: 0; z-index: 2; background: #06142C; padding: 8px 6px; border-bottom: 1px solid #3D74B8; }
+.nysx-s td { padding: 0 6px; vertical-align: middle; }
+.nysx-s tr.is-on th, .nysx-s tr.is-on td { background: rgba(85, 189, 206, .16); }
+.nysx-s .c { display: flex; flex-direction: column; gap: 5px; align-items: flex-end; white-space: nowrap; line-height: 1; }
+.nysx-who { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 78px; border: 0; margin: 0; padding: 4px 6px; background: transparent; color: #EAF6FF; cursor: pointer; font: inherit; text-align: left; }
+.nysx-bass { position: relative; flex: none; width: 76px; height: 56px; background: #123A66; overflow: hidden; }
+.nysx-bassL { position: relative; flex: none; width: 152px; height: 112px; background: #123A66; overflow: hidden; }
+.nysx-bassL > div { position: absolute; left: 0; top: 0; width: 228px; height: 168px; transform: scale(.6667); transform-origin: 0 0; }
+.nysx-chips { display: flex; gap: 5px; }
+.nysx-chip { height: 44px; flex: 1; min-width: 0; border: 0; margin: 0; padding: 2px; background: #3D74B8; cursor: pointer; font: inherit; }
+.nysx-chip > span { height: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 13px; white-space: nowrap; overflow: hidden; background: #071630; color: #C4DDEC; }
+.nysx-chip[aria-pressed='true'] { background: #9FE6F2; }
+.nysx-chip[aria-pressed='true'] > span { background: #0E3350; color: #FFFFFF; }
+.nysx-sort { display: flex; gap: 2px; background: #3D74B8; padding: 2px; }
+.nysx-sort button { width: 96px; height: 40px; border: 0; margin: 0; padding: 0; background: #071630; color: #C4DDEC; font: inherit; font-size: 14px; cursor: pointer; }
+.nysx-sort button[aria-pressed='true'] { background: #55BDCE; color: #02101E; }
+@media (prefers-reduced-motion: reduce) { .nysx .hx { transition: none; } }

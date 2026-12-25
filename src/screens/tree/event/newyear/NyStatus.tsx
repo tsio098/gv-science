@@ -89,14 +89,14 @@ export function NyStatus({ onBack }: { onBack: () => void }) {
       {!ready && (
         <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, fontSize: 13, color: '#9FC3DA' }}>
           {err ? '読み込めませんでした' : v ? 'まだ盤面がありません' : <div className="tr-spinner" />}
-          <button type="button" className="nys-icon px2" aria-label="戻る" onClick={onBack}><Close /></button>
+          <button type="button" className="nysx-icon px2" aria-label="戻る" onClick={onBack}><Close /></button>
         </div>
       )}
       {ready && G && (
-        <div className="nys">
-          <div className="nys-l">
+        <div className="nysx">
+          <div className="nysx-l">
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44 }}>
-              <button type="button" className="nys-icon px2" aria-label="戻る" onClick={onBack}><Close /></button>
+              <button type="button" className="nysx-icon px2" aria-label="戻る" onClick={onBack}><Close /></button>
               <h1 style={{ margin: 0, fontWeight: 400, display: 'flex', flexDirection: 'column', gap: 7 }}>
                 <span className="arc" style={{ fontSize: 11, lineHeight: 1 }}>RULE THE WAVES</span>
                 <span style={{ fontSize: 14, lineHeight: 1, color: '#FFD86B' }}>先生用 · イベントの状況</span>
@@ -139,7 +139,7 @@ export function NyStatus({ onBack }: { onBack: () => void }) {
                 {teams.map((t) => <span key={t.slot} style={{ height: '100%', width: `${((t.cells / tot) * 100).toFixed(2)}%`, background: teamColor(t.slot) }} />)}
               </div>
             </div></div>
-            <table className="nys-t">
+            <table className="nysx-t">
               <thead><tr>
                 <th scope="col">チーム（スコア順）</th>
                 <th scope="col"><span className="r">マス</span></th>
@@ -161,28 +161,28 @@ export function NyStatus({ onBack }: { onBack: () => void }) {
             </table>
           </div>
 
-          <div className="nys-r">
-            <div role="group" aria-label="チームでしぼる" className="nys-chips">
+          <div className="nysx-r">
+            <div role="group" aria-label="チームでしぼる" className="nysx-chips">
               {[{ slot: -1, name: '全員' }, ...teams].map((t) => (
-                <button key={t.slot} type="button" className="nys-chip px2" aria-pressed={t.slot === team} onClick={() => { setTeam(t.slot); setPick(null); }}>
+                <button key={t.slot} type="button" className="nysx-chip px2" aria-pressed={t.slot === team} onClick={() => { setTeam(t.slot); setPick(null); }}>
                   <span className="px2">{t.slot >= 0 && <span style={{ width: 10, height: 10, flex: 'none', background: teamColor(t.slot) }} />}{t.name}</span>
                 </button>
               ))}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: 13, color: '#9FC3DA' }}>並び</span>
-              <div role="group" aria-label="並びかえ" className="nys-sort">
+              <div role="group" aria-label="並びかえ" className="nysx-sort">
                 {SORTS.map(([k, label]) => <button key={k} type="button" aria-pressed={k === sort} onClick={() => setSort(k)}>{label}</button>)}
               </div>
               <span style={{ marginLeft: 'auto', fontSize: 13, color: '#9FC3DA', whiteSpace: 'nowrap' }}>{list.length} 人 · まだ {list.filter((u) => !u.plays).length} 人</span>
             </div>
             {sel && (
               <div style={{ filter: 'drop-shadow(0 0 12px rgba(85,189,206,.3))' }}><div className="px box" style={{ background: '#55BDCE' }}><div className="px" style={{ padding: '10px 12px', display: 'flex', gap: 14 }}>
-                <div className="nys-bassL px2"><div><NyBas skills={sel.wear} s={3} alt={`${nameOf(sel)} のバスピス`} stripAnim="nyd-mochi 1.28s step-end infinite" /></div></div>
+                <div className="nysx-bassL px2"><div><NyBas skills={sel.wear} s={3} alt={`${nameOf(sel)} のバスピス`} stripAnim="nyd-mochi 1.28s step-end infinite" /></div></div>
                 <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 7, position: 'relative', zIndex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{ minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 8px' }}><span style={{ fontSize: 20, lineHeight: 1.2, color: '#FFFFFF' }}>{nameOf(sel)}</span><span style={{ fontSize: 13, color: '#9FC3DA' }}>{subOf(sel)}</span></span>
-                    <button type="button" className="nys-icon px2" style={{ marginLeft: 'auto' }} aria-label="えらぶのをやめる" onClick={() => setPick(null)}><Close /></button>
+                    <button type="button" className="nysx-icon px2" style={{ marginLeft: 'auto' }} aria-label="えらぶのをやめる" onClick={() => setPick(null)}><Close /></button>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(84px,1fr))', gap: 6 }}>
                     {[['挑戦', `${sel.plays} 回`], ['一騎打ち', `${sel.win} 勝 ${sel.lose} 敗`], ['ボス', `${sel.boss.toFixed(2)} 体分`], ['航海記', `${sel.story} 日`]].map(([k, val]) => (
@@ -196,8 +196,8 @@ export function NyStatus({ onBack }: { onBack: () => void }) {
                 <div className="scan" style={{ opacity: 0.25 }} />
               </div></div></div>
             )}
-            <div className="nys-list">
-              <table className="nys-t nys-s">
+            <div className="nysx-list">
+              <table className="nysx-t nysx-s">
                 <thead><tr>
                   <th scope="col" style={{ width: '46%' }}>生徒</th>
                   <th scope="col" style={{ width: '17%' }}><span className="r">正答率</span></th>
@@ -210,9 +210,9 @@ export function NyStatus({ onBack }: { onBack: () => void }) {
                     return (
                       <tr key={u.userId} className={on ? 'is-on' : undefined}>
                         <th scope="row">
-                          <button type="button" className="nys-who" aria-pressed={on} onClick={() => setPick(on ? null : u.userId)}>
+                          <button type="button" className="nysx-who" aria-pressed={on} onClick={() => setPick(on ? null : u.userId)}>
                             {/* 一覧は止まった絵・姿のエフェクトなし（何十人も同時に動かさない）*/}
-                            <span className="nys-bass px2"><NyBas skills={u.wear} five={false} s={1} alt={`${nameOf(u)} のバスピス`} /></span>
+                            <span className="nysx-bass px2"><NyBas skills={u.wear} five={false} s={1} alt={`${nameOf(u)} のバスピス`} /></span>
                             <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
                               <span style={{ fontSize: 16, lineHeight: 1.1, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(u)}</span>
                               <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, lineHeight: 1.1, color: '#9FC3DA' }}><span style={{ width: 9, height: 9, flex: 'none', background: teamColor(u.slot) }} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{subOf(u)}</span></span>
