@@ -318,9 +318,9 @@ function QuestionPanel({ need, bossName, round, gauge, hp, wide, retry, onDone }
       <fieldset className="nyb-q-foot" disabled={locked} style={{ border: 0, borderTop: '1.5px solid var(--line)', margin: 0, minWidth: 0 }}>
         {pq.answer.kind === 'parts' ? (
           <>
-            <AbyssAnswer q={pq} values={a.raws} onChange={(k, v) => setA({ ...a, raws: a.raws.map((x, j) => (j === k ? v : x)) })} numFocus={numFocus} onNumFocus={setNumFocus} />
+            <AbyssAnswer key={q.id} q={pq} values={a.raws} onChange={(k, v) => setA({ ...a, raws: a.raws.map((x, j) => (j === k ? v : x)) })} numFocus={numFocus} onNumFocus={setNumFocus} />
             {kp && numFocus != null && (
-              <AbyssKeypad part={kp} value={(a.raws[numFocus] as { m: string; e: string }) ?? { m: '', e: '' }} onChange={(v) => setA({ ...a, raws: a.raws.map((x, j) => (j === numFocus ? v : x)) })} onClose={() => setNumFocus(null)} />
+              <AbyssKeypad key={`${q.id}:${numFocus}`} part={kp} value={(a.raws[numFocus] as { m: string; e: string }) ?? { m: '', e: '' }} onChange={(v) => setA({ ...a, raws: a.raws.map((x, j) => (j === numFocus ? v : x)) })} onClose={() => setNumFocus(null)} />
             )}
           </>
         ) : multi ? (
@@ -340,8 +340,13 @@ function QuestionPanel({ need, bossName, round, gauge, hp, wide, retry, onDone }
             </div>
           ))
         )}
-        {!locked && <button type="button" className="nyb-go" disabled={!filled} onClick={decide}>決定</button>}
       </fieldset>
+      {/* 決定は解答欄のスクロールの外（スマホ幅で画像の選択肢・キーパッドの下に隠れる・12-25 先生）*/}
+      {!locked && (
+        <div style={{ flex: 'none', padding: '0 16px 20px', background: '#0A1328' }}>
+          <button type="button" className="nyb-go" style={{ width: '100%' }} disabled={!filled} onClick={decide}>決定</button>
+        </div>
+      )}
       {locked && (
         <div style={{ flex: 'none', padding: '0 16px 20px', background: '#0A1328' }}>
           {failed && snap.current ? <button type="button" className="nyb-go" style={{ width: '100%' }} onClick={() => { setFailed(false); onDone(snap.current!); }}>送り直す</button>

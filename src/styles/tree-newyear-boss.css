@@ -33,7 +33,13 @@
 .nyb-q { position: absolute; inset: 0; background: linear-gradient(180deg, #0A1E44 0%, #071838 30%, #040C20 100%); display: flex; flex-direction: column; }
 .nyb-q-paper { flex: 1; min-height: 0; margin: 10px 14px; padding: 12px; background: #F7F8FB; color: #14161C; overflow: auto; border: 1.5px solid var(--line); }
 .nyb-q-paper img { display: block; width: 100%; height: auto; margin-bottom: 8px; -webkit-touch-callout: none; user-select: none; }
-.nyb-q-foot { flex: none; border-top: 1.5px solid var(--line); background: #0A1328; padding: 12px 16px 20px; display: flex; flex-direction: column; gap: 10px; max-height: 46%; overflow: auto; }
+.nyb-q-foot { flex: none; border-top: 1.5px solid var(--line); background: #0A1328; padding: 12px 16px 10px; display: flex; flex-direction: column; gap: 10px; max-height: 46%; overflow: auto; }
+/* 防御の二次問題（AbyssAnswer の .ab-*）は .tr-root の色で描く → ボス戦は .tr-root の外なので、ここで渡す（無いと枠も選んだ印も出ない・12-25）。色は .nyb-key と同じ */
+.nyb-q-foot {
+  --tr-text: #E8EEFF; --tr-text-rgb: 232, 238, 255; --tr-sub: #A9B6DC;
+  --tr-accent: #FFD86B; --tr-accent-rgb: 255, 216, 107; --tr-accent-deep: #8A6A1E; --tr-on: #140A05;
+  --tr-well: #050B1C; --tr-ground: #0A1328; --tr-shadow-dark: #02050E; --tr-cta-glow: 0 0 12px rgba(255, 216, 107, .5);
+}
 .nyb-keys { display: grid; gap: 8px; }
 .nyb-key { height: 48px; border: 1.5px solid #1C2C58; background: #050B1C; color: #E8EEFF; font-size: 18px; cursor: pointer; }
 .nyb-key[aria-pressed='true'] { border-color: #E6B65C; background: #0C1B3A; color: #FFD86B; }
