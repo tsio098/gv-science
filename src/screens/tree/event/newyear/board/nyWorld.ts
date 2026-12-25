@@ -43,7 +43,7 @@ export function bootWorld(stage: HTMLElement, asset: string, OPT: BootOpt) {
   try { return boot(stage, asset, OPT, made); } catch (e) { made.forEach((r) => { r.dispose(); r.domElement.remove(); }); throw e; }
 }
 function boot(stage: HTMLElement, asset: string, OPT: BootOpt, made) {
-  const LITE = nyGl.lite;
+  const LITE = nyGl.lite, FLAT = nyGl.flat;
   const T = THREE;
   // ---------- 色（48 色。この中にない色は出さない）
   const TEAM = [ // 明るい・中・暗い・海（明）・海（暗）
@@ -277,7 +277,11 @@ function boot(stage: HTMLElement, asset: string, OPT: BootOpt, made) {
   }
 
   // ---------- three.js の準備
-  const renderer = nyRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' }); made.push(renderer);
+  // 平面の盤面: WebGL を作らず 2D の canvas に描く。マスの判定・シート・操作は立体と同じものを使う（描く所だけ drawFlat）
+  const FD = Math.min(2, window.devicePixelRatio || 1), fcv = FLAT ? document.createElement('canvas') : null, f2 = fcv && fcv.getContext('2d');
+  if (FLAT && !f2) throw new Error('2d');   // 平面も描けない端末 → NyBoard が「描けませんでした」を出す（毎フレーム落ち続けない）
+  const renderer = FLAT ? { domElement: fcv, shadowMap: {}, setPixelRatio() {}, getPixelRatio: () => 1, setSize(w, h) { fcv.width = Math.round(w * FD); fcv.height = Math.round(h * FD); }, getContext: () => ({ isContextLost: () => false }), setRenderTarget() {}, render() {}, dispose() {} }
+    : nyRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' }); made.push(renderer);
   renderer.setPixelRatio(LITE ? 1 : Math.min(3, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = !LITE; renderer.shadowMap.type = T.BasicShadowMap;
   stage.appendChild(renderer.domElement); Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', touchAction: 'none' });
@@ -534,6 +538,7 @@ function boot(stage: HTMLElement, asset: string, OPT: BootOpt, made) {
   };
   function showFx(c) {
     clearFx();
+    if (FLAT) return;   // 平面は drawFlat が陣形のマスを塗る
     if (M == null || !(c.own >= 0) || c.own === M || c.kind || isFort(c)) return;
     const f = fxOf(c), [x, z] = W3(c.q, c.r);
     f.lit.forEach(({ n, kind, to }) => {
@@ -603,9 +608,16 @@ function boot(stage: HTMLElement, asset: string, OPT: BootOpt, made) {
   };
   /** 艦砲射撃の 7 マス（開いている海だけ中立に戻る）*/
   const rangeOf = (c) => [c, ...DIRS.map((_, k) => nb(c, k))].filter((n) => n && n.kind === '' && n.day <= Math.min(dayNow, 12));
+  let RNG = null;
   function paintB(rng) {
+    RNG = rng || null;
     for (const c of list) { const o = ((c.r + OFF) * N + (c.q + OFF)) * 4; OWN_D[o + 2] = c.kind === 'rock' ? 1 : rng && rng.has(c) ? 3 : MV.has(c.i) ? 2 : 0; }
     ownTex.needsUpdate = true;
+  }
+  // 選んでいたマスはそのまま（中身は新しく）
+  function keepSel() {
+    if (selC && PICK) { const c = list[selC.i]; if (c && c.ch) select(c); else select(null); }   // 取り直して使えなくなったマスは外す
+    else if (selC) { const c = list[selC.i]; if (c && c.vis === 2) { selC = c; showFx(c); OPT.onSelect(sheetOf(c)); } else select(null); }
   }
   function update(data) {
     LAST = data;
@@ -636,6 +648,7 @@ function boot(stage: HTMLElement, asset: string, OPT: BootOpt, made) {
     OWN_D.fill(0);
     for (const c of list) { const o = ((c.r + OFF) * N + (c.q + OFF)) * 4; OWN_D[o] = c.vis === 2 ? c.own + 1 : 0; OWN_D[o + 1] = c.ch && (PICK || !RESORT.has(c.i)) ? 1 : 0;   /* 挑戦済みは光らせない（アイテムで選ぶ間は PICK の条件どおり）*/ OWN_D[o + 2] = c.kind === 'rock' ? 1 : MV.has(c.i) ? 2 : 0; OWN_D[o + 3] = c.vis === 2 ? 255 : c.vis === 1 ? 128 : 0; }
     ownTex.needsUpdate = true;
+    if (FLAT) { KOMA = data.koma.filter((k) => list[k.cell]); keepSel(); return; }   // 平面は立体の建物・コマの形を作らない（古い端末のメモリ）
     // 作り直す
     clearFx(); freeGroup(dyn); scene.remove(dyn); dyn = new T.Group(); scene.add(dyn);
     freeGroup(ovDyn); ov.remove(ovDyn); ovDyn = new T.Group(); ov.add(ovDyn);
@@ -698,9 +711,7 @@ function boot(stage: HTMLElement, asset: string, OPT: BootOpt, made) {
       g.rotation.y = Math.atan2(-g.position.x, -g.position.z); dyn.add(g);
       return { ...k, g, ph: n * 1.3 };
     }).filter(Boolean);
-    // 選んでいたマスはそのまま（中身は新しく）
-    if (selC && PICK) { const c = list[selC.i]; if (c && c.ch) select(c); else select(null); }   // 取り直して使えなくなったマスは外す
-    else if (selC) { const c = list[selC.i]; if (c && c.vis === 2) { selC = c; showFx(c); OPT.onSelect(sheetOf(c)); } else select(null); }
+    keepSel();
   }
   function select(c) {
     clearFx(); selC = c; selHex.visible = !!c;
@@ -735,7 +746,7 @@ function boot(stage: HTMLElement, asset: string, OPT: BootOpt, made) {
     const rr = renderer.domElement.getBoundingClientRect(); NDC.set((e.clientX - rr.left) / rr.width * 2 - 1, -((e.clientY - rr.top) / rr.height) * 2 + 1);
     applyCam(); camera.updateMatrixWorld(); RC.setFromCamera(NDC, camera);
     // コマに当たればそのコマのマス（コマは背が高いので海面だけで決めると隣のマスになる）
-    const hit = RC.intersectObjects(KOMA.map((k) => k.g), true).find((h) => h.object.isMesh);
+    const hit = FLAT ? null : RC.intersectObjects(KOMA.map((k) => k.g), true).find((h) => h.object.isMesh);
     const hk = hit && KOMA.find((k) => { for (let o = hit.object; o; o = o.parent) if (o === k.g) return true; return false; });
     const pt = new T.Vector3(), c = hk ? list[hk.cell] : RC.ray.intersectPlane(SEA, pt) ? hexAt(pt.x, pt.z) : null;
     if (PICK) { if (c && c.ch) select(c); return; }   // アイテム: 光るマスだけ（選び直しはシートのボタン）
@@ -762,22 +773,80 @@ function boot(stage: HTMLElement, asset: string, OPT: BootOpt, made) {
       gl_FragColor = vec4(c, 1.); }` });
   const pScene = new T.Scene(), pCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); pScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), post));
   function makeRT() {
+    if (FLAT) return;
     if (rt) { rt.depthTexture.dispose(); rt.dispose(); }
     const dpr = renderer.getPixelRatio(), blk = Math.max(2, Math.round(PX * dpr)), w = Math.max(60, Math.round(CW * dpr / blk)), h = Math.max(60, Math.round(CH * dpr / blk));
     rt = new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter });
     rt.depthTexture = new T.DepthTexture(w, h); rt.depthTexture.type = T.UnsignedIntType;
     post.uniforms.tC.value = rt.texture; post.uniforms.tD.value = rt.depthTexture; post.uniforms.res.value.set(w, h);
   }
-  const cam = { tx: 0, tz: 0, az: 0, el: 50, d: 470 };
+  const cam = { tx: 0, tz: 0, az: 0, el: FLAT ? 88 : 50, d: 470 };
   function applyCam() { const e = cam.el * Math.PI / 180, a = cam.az * Math.PI / 180;
     camera.position.set(cam.tx + Math.sin(a) * Math.cos(e) * cam.d, Math.sin(e) * cam.d, cam.tz + Math.cos(a) * Math.cos(e) * cam.d); camera.lookAt(cam.tx, 0, cam.tz);
     sun.target.position.set(cam.tx, 0, cam.tz); sun.position.copy(KEY).multiplyScalar(400).add(sun.target.position); }   // 影はいま見ている所のまわりに
   function resize() { const r = stage.getBoundingClientRect(); CW = Math.max(1, r.width); CH = Math.max(1, r.height); renderer.setSize(CW, CH, false); camera.aspect = CW / CH; camera.updateProjectionMatrix(); makeRT(); }
+  // ---------- 平面の盤面（真上から・マスは六角形の塗りと記号だけ）
+  const FV = new T.Vector3(), FP = (x, z) => { FV.set(x, 0, z).project(camera); return [(FV.x + 1) / 2 * CW, (1 - FV.y) / 2 * CH]; };
+  const HXC = [0, 1, 2, 3, 4, 5].map((i) => { const a = (-90 + 60 * i) * Math.PI / 180; return [Math.cos(a), Math.sin(a)]; });
+  const P2 = new Map(), p2 = (d) => { let p = P2.get(d); if (!p) P2.set(d, p = new Path2D(d)); return p; };
+  const ROCK = 'M2 0h1v1H2zM1 1h3v1H1zM0 2h5v3H0z';
+  function drawFlat(t) {
+    const g = f2; g.setTransform(FD, 0, 0, FD, 0, 0); g.fillStyle = '#050B1E'; g.fillRect(0, 0, CW, CH);
+    // 1 マス分の向きと大きさ（真上からなので、マスの中は平行移動と回転だけで足りる）
+    const O = FP(cam.tx, cam.tz), X = FP(cam.tx + 1, cam.tz), Z = FP(cam.tx, cam.tz + 1), ax = X[0] - O[0], ay = X[1] - O[1], bx = Z[0] - O[0], by = Z[1] - O[1], S = Math.hypot(ax, ay), m = 30 * S;
+    const at = (p, x, z) => [p[0] + x * ax + z * bx, p[1] + x * ay + z * by];
+    const hex = (p, r) => { g.beginPath(); HXC.forEach(([hx, hz]) => { const [x, y] = at(p, hx * r, hz * r); g.lineTo(x, y); }); g.closePath(); };
+    const glyph = (d, n, p, size, col) => { g.save(); g.translate(p[0] - size / 2, p[1] - size / 2); g.scale(size / n, size / n); g.fillStyle = col; g.fill(p2(d)); g.restore(); };
+    const dash = (p, col, r) => { hex(p, r); g.setLineDash([5 * S, 4 * S]); g.lineDashOffset = -t * 14 * S; g.lineWidth = Math.max(1.5, 1.6 * S); g.strokeStyle = col; g.stroke(); g.setLineDash([]); };
+    const vis = [];
+    for (const c of list) { if (!c.vis) continue; const [x, z] = W3(c.q, c.r), p = FP(x, z); if (p[0] > -m && p[0] < CW + m && p[1] > -m && p[1] < CH + m) vis.push([c, p]); }
+    const lit = selC && !PICK && M != null && selC.own >= 0 && selC.own !== M && !selC.kind && !isFort(selC) ? new Set(fxOf(selC).lit.map((l) => l.n)) : null;
+    g.lineJoin = 'round';
+    for (const [c, p] of vis) {   // 海（持ち主の色）と格子
+      const tm = c.vis === 2 && c.own >= 0 ? TEAM[c.own] : null;
+      hex(p, 24.2); g.fillStyle = c.vis !== 2 ? '#070F26' : c.kind === 'boss' && !tm ? '#1C0C2A' : tm ? (c.kind === 'hq' ? tm[2] : tm[3]) : '#0F1F45'; g.fill();
+      if (lit && tm && lit.has(c)) { g.globalAlpha = 0.42; g.fillStyle = tm[0]; g.fill(); g.globalAlpha = 1; }
+      g.lineWidth = Math.max(1, 0.9 * S); g.strokeStyle = c.vis !== 2 ? '#0F1F45' : tm ? tm[1] : '#1E4A7A'; g.stroke();
+    }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const [c, p] of vis) {   // 記号（岩・本陣・ボス・要塞と砦・チーム・守備スコアの灯・補給拠点・支援マーク）
+      if (c.vis !== 2) continue;
+      const tm = c.own >= 0 ? TEAM[c.own] : null;
+      if (c.kind === 'rock') glyph(ROCK, 5, p, 22 * S, '#4A5373');
+      else if (c.kind === 'hq') { if (tm) { hex(p, 20); g.lineWidth = Math.max(1.5, 2.4 * S); g.strokeStyle = tm[0]; g.stroke(); } glyph(TG[c.base], 5, p, 20 * S, tm ? '#FFFFFF' : '#4A5373'); }
+      else if (c.kind === 'boss') glyph(EYE, 7, p, 26 * S, tm ? tm[0] : '#B8F6FF');
+      else if (tm) {
+        const fort = isFort(c), tor = c.mk === 'toride';
+        if (fort) { hex(p, 19); g.lineWidth = Math.max(1.5, 2.4 * S); g.strokeStyle = tm[0]; g.stroke(); }
+        if (fort || tor) glyph(PIXI.tower, 7, p, 17 * S, tm[0]); else glyph(TG[c.own], 5, at(p, 0, -8), 9 * S, tm[1]);
+        if (!fort && S > 0.3) { const n = Math.round(Math.min(1000, c.def / 10) / 1000 * 6); HXC.forEach(([hx, hz], i) => { const [x, y] = at(p, hx * 18.6, hz * 18.6), r = Math.max(1.2, 1.7 * S); g.fillStyle = i < n ? '#FFC15A' : '#16305E'; g.fillRect(x - r, y - r, r * 2, r * 2); }); }
+      } else if (c.depot) { hex(p, 10); g.lineWidth = Math.max(1.5, 2 * S); g.strokeStyle = '#FFD84A'; g.stroke(); }
+      if (SUPS.has(c.i) && M != null) { g.beginPath(); g.arc(p[0], p[1], 13 * S, 0, Math.PI * 2); g.lineWidth = Math.max(1.5, 2 * S); g.strokeStyle = TEAM[M][0]; g.stroke(); }
+    }
+    for (const [c, p] of vis) {   // 選べるマスの点線（挑戦 = 水色・コマを動かす = 緑・艦砲射撃の 7 マス = 金）
+      if (RNG && RNG.has(c)) dash(p, '#FFD84A', 21.5);
+      else if (c.ch && (PICK || !RESORT.has(c.i))) dash(p, '#00E5FF', 21.5);
+      else if (MV.has(c.i)) dash(p, '#3DF29A', 21.5);
+    }
+    const seen = new Map();
+    for (const k of KOMA) {   // コマ（同じマスに 4 人まではずらす・自分は白い輪）
+      const c = list[k.cell], j = seen.get(k.cell) || 0; seen.set(k.cell, j + 1); if (!c || c.vis !== 2) continue;
+      const [x, z] = W3(c.q, c.r), off = [[0, 6], [10, 0], [-10, 0], [0, -10]][j % 4], p = at(FP(x, z), off[0], off[1]), r = Math.max(3, 5.2 * S);
+      g.beginPath(); g.arc(p[0], p[1], r, 0, Math.PI * 2); g.fillStyle = (TEAM[k.slot] || TEAM[0])[0]; g.fill(); g.lineWidth = Math.max(1, 1.4 * S); g.strokeStyle = '#02050F'; g.stroke();
+      if (k.me) { g.beginPath(); g.arc(p[0], p[1], r + Math.max(2, 2.6 * S) + Math.sin(t * 2.6) * S, 0, Math.PI * 2); g.lineWidth = Math.max(1.5, 1.6 * S); g.strokeStyle = '#FFFFFF'; g.stroke(); }
+    }
+    if (S > 0.3) for (const [c, p] of vis) if (iso.has(c.i) && c.vis === 2 && c.own >= 0) {   // 孤立したマスの「Help!」
+      const q = at(p, 0, 0), w = 34, h = 15, y = q[1] - 15 * S - h; g.fillStyle = 'rgba(2,5,14,.9)'; g.fillRect(q[0] - w / 2, y, w, h); g.strokeStyle = TEAM[c.own][0]; g.lineWidth = 1; g.strokeRect(q[0] - w / 2 + 0.5, y + 0.5, w - 1, h - 1);
+      g.font = '11px DotGothic16, sans-serif'; g.fillStyle = TEAM[c.own][0]; g.fillText('Help!', q[0], y + h / 2 + 1);
+    }
+    if (selC) { const [x, z] = W3(selC.q, selC.r); hex(FP(x, z), 22.6); g.lineWidth = Math.max(2.5, 3 * S); g.strokeStyle = '#FFFFFF'; g.stroke(); }
+  }
   let last = 0; const t0 = performance.now(); let alive = true, raf = 0, paused = false;
   function frame(now) {
     if (!alive) return; raf = requestAnimationFrame(frame);
     if (paused || document.hidden || now - last < 33 || renderer.getContext().isContextLost()) return; last = now;   // 描画が失われた間は描かない（three.js がシェーダーの組み立てで落ちる・作り直しは NyBoard）
     const t = (now - t0) / 1000; U.uT.value = t;
+    if (FLAT) { applyCam(); camera.updateMatrixWorld(); drawFlat(t); return; }
     bosses.forEach((b) => b.tick(t, 0.033));
     beams.forEach((m) => { m.rotation.y = t * 0.7; });
     KOMA.forEach((k) => k.g.userData.halos.forEach((h, i) => { const s = 16 * (1 + 0.12 * Math.sin(t * 2.6 + k.ph + i)); h.scale.set(s, s, 1); }));
@@ -788,7 +857,7 @@ function boot(stage: HTMLElement, asset: string, OPT: BootOpt, made) {
     renderer.autoClear = false; renderer.render(ov, camera); renderer.autoClear = true;
   }
   // ---------- 操作（ドラッグ = 動かす・✥ で回すに切り替え／2 本指 = つまんで拡大・ひねって回す・そろえて動かす／右ドラッグ・Shift = 回す）
-  const clampCam = () => { cam.el = Math.max(22, Math.min(88, cam.el)); cam.d = Math.max(220, Math.min(1800, cam.d)); cam.tx = Math.max(-900, Math.min(900, cam.tx)); cam.tz = Math.max(-900, Math.min(900, cam.tz)); };
+  const clampCam = () => { cam.el = FLAT ? 88 : Math.max(22, Math.min(88, cam.el)); cam.d = Math.max(220, Math.min(1800, cam.d)); cam.tx = Math.max(-900, Math.min(900, cam.tx)); cam.tz = Math.max(-900, Math.min(900, cam.tz)); };
   let tw = 0, tt = 0; const stopFly = () => { cancelAnimationFrame(tw); clearTimeout(tt); };
   const fly = (to) => { const from = { ...cam }, s = performance.now(); stopFly();
     // 止まった WebView でも時間で最後の位置になる（§13-3）
@@ -1019,11 +1088,13 @@ function boot(stage: HTMLElement, asset: string, OPT: BootOpt, made) {
   }
   return {
     update, home, select: (i) => select(i == null ? null : list[i] || null), pick, cellInfo,
-    me: () => { const k = KOMA.find((x) => x.me); if (k) fly({ tx: k.g.position.x, tz: k.g.position.z, d: Math.min(cam.d, 420) }); },
+    me: () => { const k = KOMA.find((x) => x.me); if (!k) return; const c = list[k.cell], [x, z] = FLAT ? W3(c.q, c.r) : [k.g.position.x, k.g.position.z]; fly({ tx: x, tz: z, d: Math.min(cam.d, 420) }); },
     rl: () => fly({ az: cam.az - 60 }), rr: () => fly({ az: cam.az + 60 }), tl: () => fly({ el: cam.el > 70 ? 30 : cam.el > 40 ? 82 : 48 }), zi: () => fly({ d: cam.d * 0.78 }), zo: () => fly({ d: cam.d / 0.78 }),
-    capture: (i, from, to, done) => { CAP?.end(); CAP = makeCapture(i, from, to, done); },
-    bossDown: (i, own, flash, done) => { CAP?.end(); CAP = makeBossDown(i, own, flash, done); },
+    // 平面は演出なし（すぐ「結果へ」・BOSS DOWN! を出す）
+    capture: (i, from, to, done) => { if (FLAT) { done(); return; } CAP?.end(); CAP = makeCapture(i, from, to, done); },
+    bossDown: (i, own, flash, done) => { if (FLAT) { const c = list[i]; if (c) { const [x, z] = W3(c.q, c.r); fly({ tx: x, tz: z, d: 520 }); } done(); return; } CAP?.end(); CAP = makeBossDown(i, own, flash, done); },
     dg: () => { dragMode = dragMode === 'pan' ? 'rotate' : 'pan'; return dragMode; },
+    flat: FLAT,
     isLost: () => renderer.getContext().isContextLost(),
     pause: (on) => { paused = !!on; },   // 盤面を隠している間（挑戦・一騎打ち・ボス戦など）は描かない
     dispose: () => { alive = false; bosses = []; CAP?.end(); cancelAnimationFrame(raf); stopFly(); ro.disconnect(); clearFx(); freeGroup(scene); freeGroup(ov); freeGroup(pScene);

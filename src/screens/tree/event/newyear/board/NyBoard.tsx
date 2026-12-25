@@ -16,7 +16,7 @@ import { mdhm } from '../nyTeams';
 import { NY_DOCK, useNyWide } from '../nyWide';
 import { NY_ASSET } from '../nyTeams';
 import type { NySheet } from './nyWorld';
-import { nyGl } from './nyGl';
+import { nyFlat, nyGl } from './nyGl';
 import { bootWorld } from './nyWorld';
 
 type World = ReturnType<typeof bootWorld>;
@@ -86,6 +86,12 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
   const [rot, setRot] = useState(false);
   const [booted, setBooted] = useState(false);
   const [gen, setGen] = useState(0);   // 描画が失われて作り直した回数
+  const [flat, setFlat] = useState(nyGl.flat);   // 平面の軽い盤面（立体を描けない端末は自動で・ツールのボタンでも切り替えられる）
+  const toFlat = (on: boolean) => {
+    nyFlat(on); setFlat(on);
+    try { world.current?.dispose(); } catch { /* 片づけに失敗しても作り直す */ }
+    world.current = null; lostAt.current = []; setSh(null); setRot(false); setBooted(false); setErr(null); setGen((x) => x + 1);
+  };
   const lostAt = useRef<number[]>([]);
   const stopped = () => lostAt.current.length >= 3;   // 30 秒に 3 回失われた → 「もう一度」を押すまで作り直さない
   const again = useRef(0);   // 作り直しの予約（0 = なし）
@@ -160,8 +166,10 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
       } catch {
         world.current?.dispose();   // 途中まで立ち上がった分を片づける（「もう一度」で最初から）
         world.current = null;
-        if (nyGl.lite) setErr(CANT);
-        else { nyGl.lite = true; retry(); }   // 1 回目は軽い描き方で自動でやり直す
+        // 1 回目は軽い描き方で、それでも描けなければ平面の盤面で自動でやり直す
+        if (!nyGl.lite) { nyGl.lite = true; retry(); }
+        else if (!nyGl.flat) { nyFlat(true); setFlat(true); retry(); }
+        else setErr(CANT);
       }
     } else world.current.update(data);
   }, [v, hidden, gen]);
@@ -182,8 +190,9 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
       // 30 秒に 3 回失われたら自動では作り直さない（メモリが足りないまま繰り返さない・「もう一度」で作り直せる・Codex 12-24）
       const t = Date.now();
       lostAt.current = [...lostAt.current.filter((x) => t - x < 30_000), t];
-      if (stopped()) setErr(CANT);
-      else retry();
+      if (!stopped()) retry();
+      else if (!nyGl.flat) { nyFlat(true); setFlat(true); lostAt.current = []; retry(); }   // 立体が何度も失われる端末は平面の盤面に切り替える
+      else setErr(CANT);
     };
     if (world.current?.isLost()) { lost(); return; }   // ここに来る前にもう失われていた
     cv.addEventListener('webglcontextlost', lost, true);
@@ -446,7 +455,7 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
 
   return (
     <div className={`ny-page${wide ? (capOn ? ' is-wide is-cap' : ' is-wide') : ''}${held ? ' nyw-held' : ''}`} {...(held || hidden ? { inert: '' } : {})} style={{ background: '#050B1E', overflow: 'hidden', ...(hidden ? { display: 'none' } : {}) }}>
-      <div ref={stageRef} role="region" aria-label="立体の盤面（ドラッグで動かす・2 本指で回す・マスをタップ）" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, touchAction: 'none' }} />
+      <div ref={stageRef} role="region" aria-label={`${flat ? '平面' : '立体'}の盤面（ドラッグで動かす・2 本指で回す・マスをタップ）`} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, touchAction: 'none' }} />
       {(!v || (v.ready && !booted && !err)) && <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#8A9AC8', pointerEvents: 'none' }}>海を描いています…</div>}
       {v && !v.ready && <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: R, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#8A9AC8', pointerEvents: 'none' }}>12/25 0:00 に開戦</div>}
       {err && <div style={{ position: 'absolute', left: 24, right: 24 + R, top: '40%', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}><span style={{ fontSize: 13, color: '#B8C4E8' }}>{err}</span><button type="button" className="ny-cta2" style={{ width: 200 }} onClick={() => { lostAt.current = []; setN((x) => x + 1); }}>もう一度</button></div>}
@@ -471,9 +480,10 @@ export function NyBoard({ now, onClose, onAct, can, capture, onCaptured, item, o
         <button type="button" aria-pressed={rot} aria-label={rot ? 'ドラッグで回す（いま）' : 'ドラッグで動かす（いま）'} onClick={() => w && setRot(w.dg() === 'rotate')} style={{ ...BTN, background: rot ? '#00E5FF' : '#0A1328' }}><I16 d={[rot ? DG_ROT : DG_PAN]} ink={rot ? '#031B24' : '#E8EEFF'} /></button>
         <button type="button" aria-label="左に回す" onClick={() => w?.rl()} style={BTN}><I16 d={['M4.4 5.2A5.4 5.4 0 1 1 2.8 9.6', 'M2.4 2.4v3.6H6']} /></button>
         <button type="button" aria-label="右に回す" onClick={() => w?.rr()} style={BTN}><I16 d={['M11.6 5.2A5.4 5.4 0 1 0 13.2 9.6', 'M13.6 2.4v3.6H10']} /></button>
-        <button type="button" aria-label="傾き（斜め・真上・低く）" onClick={() => w?.tl()} style={BTN}><I16 d={['M8 2.5l5.5 5.5L8 13.5L2.5 8z']} /></button>
+        {!flat && <button type="button" aria-label="傾き（斜め・真上・低く）" onClick={() => w?.tl()} style={BTN}><I16 d={['M8 2.5l5.5 5.5L8 13.5L2.5 8z']} /></button>}
         <button type="button" aria-label="近づく" onClick={() => w?.zi()} style={BTN}><I16 d={['M3 8h10M8 3v10']} /></button>
         <button type="button" aria-label="離れる" onClick={() => w?.zo()} style={BTN}><I16 d={['M3 8h10']} /></button>
+        {!capOn && <button type="button" aria-pressed={flat} aria-label={flat ? '立体の盤面に戻す' : '平面の軽い盤面に切り替える'} onClick={() => toFlat(!flat)} style={{ ...BTN, flexDirection: 'column', gap: 3, color: flat ? '#00E5FF' : '#E8EEFF', fontSize: 9, lineHeight: 1 }}><I16 d={[flat ? 'M8 2l5 2.8v6.4L8 14l-5-2.8V4.8zM3 4.8l5 2.8l5-2.8M8 7.6V14' : 'M8 2.5l4.8 2.75v5.5L8 13.5l-4.8-2.75v-5.5z']} ink={flat ? '#00E5FF' : '#E8EEFF'} />{flat ? '立体' : '平面'}</button>}
       </div>
       {onManual && !item && !capOn && <ManualBtn onClick={onManual} />}
       </div>

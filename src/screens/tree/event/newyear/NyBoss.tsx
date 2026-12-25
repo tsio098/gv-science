@@ -1154,7 +1154,7 @@ function BossDown({ view, team, onNext }: { view: NyBossView; team: { slot: numb
         setDone(true);
       }, { capture: true, once: true });
       // 板 M09 はボスがいる盤面から始まる → もう占領になっているボスのマスを、始めだけ持ち主なしにして描く。slot = null で挑めるマスの点線を出さない
-      world.update({ map: b.map, day: b.day, cells: b.cells.slice(0, i * 6) + '-' + b.cells.slice(i * 6 + 1), slot: null, isolated: b.isolated ?? [], marks: b.marks ?? [], koma: b.koma ?? [] });
+      world.update({ map: b.map, day: b.day, cells: world.flat ? b.cells : b.cells.slice(0, i * 6) + '-' + b.cells.slice(i * 6 + 1) /* 平面は演出がないので占領した後の形のまま */, slot: null, isolated: b.isolated ?? [], marks: b.marks ?? [], koma: b.koma ?? [] });
       world.bossDown(i, team.slot, () => flash.current, () => { if (!dead) setDone(true); });
       setLoading(false);
     }).catch(() => { if (!dead) { setLoading(false); setDone(true); } });
