@@ -803,6 +803,22 @@ html.tr-noswipe #root * {
 .tr-pad > .tr-cta {
   height: 50px;
 }
+/* 解答番号が 3 つ以上の単問: 解答欄は高さを止めて中でスクロール（決定は外）。余白は選んだボタンの光と拡大が切れない分 */
+.tr-padscroll {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  box-sizing: border-box;
+  padding: 6px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 899px) {
+  .tr-padscroll {
+    max-height: 40vh;
+    max-height: 40dvh;
+  }
+}
 /* 出題画面のスクショ（2026-10-17・PlayShot.tsx）: 問題エリアの右下＝解答パッドのすぐ上に浮かせる */
 .tr-play .tr-pad {
   position: relative;

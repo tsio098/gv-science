@@ -1344,7 +1344,8 @@ function PlayBody({ session, subjectName, fieldName, group, onExit, onDone, onAr
                 </span>
               </div>
               )}
-              {renderChoices(first, false)}
+              {/* 解答番号が 3 つ以上: 解答欄が画面を埋めて問題が見えなくなるので、欄の中でスクロール（12-26 ひな・解答番号 25〜28）*/}
+              {boxesOf(first).length > 2 && !multiPick(first) ? <div className="tr-padscroll">{renderChoices(first, false)}</div> : renderChoices(first, false)}
             </>
           )
         )}
