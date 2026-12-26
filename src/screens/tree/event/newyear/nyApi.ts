@@ -127,7 +127,7 @@ export interface NyBoardView {
   left?: number;
   /** 今日の挑戦の回数の合計（増援・ダイオウイカも・古い Proxy は返さない）*/
   daily?: number;
-  /** 出し終えたマス（1 マス 1 人 1 回・取られて挑み直せるマスは入らない）*/
+  /** 出し終えたマス（1 マス 1 人 1 回・持ち主が変わって挑み直せるマスは入らない）*/
   done?: number[];
   /** 始めて出していない挑戦のマス（いまの盤面で挑めなくても続きから）*/
   going?: number[];
@@ -296,7 +296,10 @@ export interface NyDuelView {
   slots: { n: number; guard: boolean } | null;
   done: boolean;
   res: number | null;
-  log: { who: 'A' | 'B'; ev: NyDuelEv[]; hp: [number, number] }[];
+  /** cont = 3 回目の行動を選んだあとの続き（その番でもう見せたスキルの数）*/
+  log: { who: 'A' | 'B'; ev: NyDuelEv[]; hp: [number, number]; cont?: number }[];
+  /** 霹靂などで増えた 3 回目の行動のスキルを選ぶところ（ボード M08b）。slots = このラウンドで ENGAGE した枠 */
+  third?: { moves: string[]; slots: (string | null)[] };
   took?: number[];
   why?: string | null;
   info?: NyDuelInfo | null;
@@ -317,7 +320,8 @@ export const nyAt = <T extends { untilIn?: number | null }>(r: T): T & { untilAt
 export const nyDuelGet = (id: string) => nyGet<NyDuelView>(`duel?id=${encodeURIComponent(id)}`).then(nyAt);
 /** cell = 選んだときの相手のマス（一騎打ち・動いていれば MOVED）*/
 export const nyDuelStart = (h: string, kind: 'duel' | 'spar', cell: number | null = null) => nyPost<NyDuelView>('duel/start', cell == null ? { h, kind } : { h, kind, cell }).then(nyAt);
-export const nyDuelStep = (id: string, slots: (string | null)[], giveup = false, ver?: number) => nyPost<NyDuelView>('duel/step', giveup ? { id, giveup: true } : { id, slots, ver }).then(nyAt);
+/** third = 3 回目の行動のスキル（null = 3 回目があればそこで止めて選ばせる）*/
+export const nyDuelStep = (id: string, slots: (string | null)[], giveup = false, ver?: number, third: string | null = null) => nyPost<NyDuelView>('duel/step', giveup ? { id, giveup: true } : { id, slots, ver, third }).then(nyAt);
 /** 選ぶ 60 秒が切れた → Proxy がすぐ時間切れの負けにする（板 I04: すぐ TIME OVER → 結果・12-21）*/
 export const nyDuelTimeout = (id: string, ver: number) => nyPost<NyDuelView>('duel/step', { id, timeout: true, ver }).then(nyAt);
 export const nyDuelNews = () => nyGet<{ ok: true; news: NyDuelNews[] }>('duel/news');

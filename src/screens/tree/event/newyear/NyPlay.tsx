@@ -329,7 +329,7 @@ export function NyResultScreen({ result, session, marked, teamName, onBoard, onR
       case 'marked': return { kindK, n: 'NEXT', head: 'ALREADY SET', msg: ['支援マークは', 'もう付いていた'], sub: [] };
       case 'pending': return { kindK, n: 'NEXT', head: 'MORNING', msg: ['朝の集計中'], sub: ['5:00 の集計が終わったら', '盤面を開くと反映される'] };
       case 'late': return { kindK, n: 'NEXT', head: 'TOO LATE', msg: ['時間が', 'たちすぎた'], sub: ['時間内に盤面へ書けなかったので', '採点だけ（盤面は変わらない）'] };
-      case 'changed': return { kindK, n: 'NEXT', head: 'BOARD MOVED', msg: ['挑戦の間に', '盤面が変わった'], sub: ['このマスには効かなかった'] };
+      case 'changed': return { kindK, n: 'NEXT', head: 'BOARD MOVED', msg: ['挑戦の間に', '盤面が変わった'], sub: ['この挑戦は盤面に反映されなかった'] };
       default: return { kindK, n: 'END', head: 'TIME UP', msg: ['海戦は', '終わっていた'], sub: ['盤面は変わらない'] };
     }
   })();

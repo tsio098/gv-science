@@ -369,11 +369,13 @@ export function TimerChip({ left, label, rm = false }: { left: number; label: st
 }
 
 /* ───────── M08b 3 回目の行動のスキルを選ぶ（別の画面・プルダウン）───────── */
-type PickRow = { no: number; name: string; note: string; ink: string; noteInk: string };
-function ThirdPick({ need, bossName, round, rmax, gauge, left, rm, rows, onGo, wide }: {
+export type PickRow = { no: number; name: string; note: string; ink: string; noteInk: string };
+export function ThirdPick({ need, bossName, round, rmax, gauge, gaugeC = '#FF5068', left, rm, rows, onGo, wide, eff = mvEff, foot }: {
+  /** 一騎打ち・模擬戦: スキルの説明・決定の上の字（問題が出ないので「n 問が出ます」を出さない）・ゲージの色 */
+  eff?: (mv: string) => string; foot?: React.ReactNode; gaugeC?: string;
   /** iPad 横（iP25）: プルダウンでなくパネルの一覧・左の場面は残す */
   wide: boolean;
-  need: Extract<NyBossNeed, { k: 'pick' }>; bossName: string; round: number; rmax: number; gauge: number; left: number; rm: boolean;
+  need: Pick<Extract<NyBossNeed, { k: 'pick' }>, 'moves'>; bossName: string; round: number; rmax?: number; gauge: number; left: number; rm: boolean;
   /** このラウンドの行動 1・2（開き直したあとは分からないので空）*/
   rows: PickRow[];
   onGo: (mv: string) => void;
@@ -395,10 +397,10 @@ function ThirdPick({ need, bossName, round, rmax, gauge, left, rm, rows, onGo, w
         <h1 style={{ margin: '14px 0 0', display: 'flex', alignItems: 'center', gap: 12, fontSize: 20, fontWeight: 400, lineHeight: 1.3, color: '#FFE3A0' }}><span className="rj" style={{ fontSize: 28, fontWeight: 700, lineHeight: 1, color: '#E6B65C' }}>3</span>3 回目の行動</h1>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <WideMoves moves={need.moves.map((o) => ({ k: o.mv, name: mvName(o.mv), icon: mvIcon(o.mv), coins: o.coins ?? [], eff: mvEff(o.mv) }))} cur={m.mv} onPick={setPick} />
+        <WideMoves moves={need.moves.map((o) => ({ k: o.mv, name: mvName(o.mv), icon: mvIcon(o.mv), coins: o.coins ?? [], eff: eff(o.mv) }))} cur={m.mv} onPick={setPick} />
       </div>
       <div style={{ flex: 'none', borderTop: '1px solid #E6B65C', padding: '18px 20px calc(24px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <span style={{ fontSize: 14, lineHeight: 1, color: '#A9B6DC', textAlign: 'center' }}>決定すると {m.n} 問が出ます</span>
+        {foot !== undefined ? foot : <span style={{ fontSize: 14, lineHeight: 1, color: '#A9B6DC', textAlign: 'center' }}>決定すると {m.n} 問が出ます</span>}
         <button type="button" className="nyb-go" style={{ width: '100%', height: 60, fontSize: 18 }} onClick={() => onGo(m.mv)}>決定</button>
       </div>
     </div>
@@ -414,10 +416,10 @@ function ThirdPick({ need, bossName, round, rmax, gauge, left, rm, rows, onGo, w
       <span style={{ position: 'absolute', left: 20, top: 26, fontSize: 13, lineHeight: 1, letterSpacing: '.12em', color: '#C8D2F0' }}>{bossName}</span>
       <div style={{ position: 'absolute', right: 16, top: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
         <TimerChip left={left} label="行動を選ぶ残り時間" rm={rm} />
-        <span className="rj nyd-round" role="img" aria-label={`ラウンド ${round} / ${rmax}`} style={{ position: 'static' }}>ROUND <span style={{ color: '#FFD86B' }}>{round}</span>/{rmax}</span>
+        <span className="rj nyd-round" role="img" aria-label={`ラウンド ${round}${rmax ? ' / ' + rmax : ''}`} style={{ position: 'static' }}>ROUND <span style={{ color: '#FFD86B' }}>{round}</span>{rmax ? '/' + rmax : ''}</span>
       </div>
       <div aria-hidden="true" style={{ position: 'absolute', left: 20, top: 58, width: 288, height: 6, borderRadius: 3, background: 'rgba(232,238,255,.16)', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', inset: 0, background: '#FF5068', transformOrigin: 'left', transform: `scaleX(${Math.max(0, Math.min(1, gauge)).toFixed(4)})` }} />
+        <div style={{ position: 'absolute', inset: 0, background: gaugeC, transformOrigin: 'left', transform: `scaleX(${Math.max(0, Math.min(1, gauge)).toFixed(4)})` }} />
       </div>
       {rows.length > 0 && (
         <div style={{ position: 'absolute', left: 16, right: 16, top: 90, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -472,13 +474,13 @@ function ThirdPick({ need, bossName, round, rmax, gauge, left, rm, rows, onGo, w
                   {coins(m.coins, 20, (p) => <span className="rj" style={{ fontSize: 15, fontWeight: 700, lineHeight: 1, color: '#E8EEFF' }}>{p}</span>)}
                 </div>
               </div>
-              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.75, color: '#C8D2F0' }}>{mvEff(m.mv)}</p>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.75, color: '#C8D2F0' }}>{eff(m.mv)}</p>
             </div>
           )}
         </div></div>
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, boxSizing: 'border-box', borderTop: '1.5px solid #E6B65C', background: '#0A1328', padding: '14px 16px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <span style={{ fontSize: 12, lineHeight: 1, color: '#A9B6DC', textAlign: 'center' }}>決定すると {m.n} 問が出ます</span>
+        {foot !== undefined ? foot : <span style={{ fontSize: 12, lineHeight: 1, color: '#A9B6DC', textAlign: 'center' }}>決定すると {m.n} 問が出ます</span>}
         <button type="button" className="nyb-go" style={{ width: '100%', height: 52 }} onClick={() => onGo(m.mv)}>決定</button>
       </div>
     </div>

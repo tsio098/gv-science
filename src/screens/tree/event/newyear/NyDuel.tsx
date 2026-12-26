@@ -13,7 +13,7 @@ import { nyDuelGet, nyDuelList, nyDuelStart, nyDuelStep, nyDuelTimeout } from '.
 import { hm, NY_ASSET, teamColor, teamGlyph } from './nyTeams';
 import { NY_PART } from './nyPartText';
 import { NY_DUEL, NY_DUEL_SCALE, NY_DUEL_STATE } from './nyDuelText';
-import { CHIP, chipVal, TimerChip } from './NyBoss';
+import { CHIP, chipVal, ThirdPick, TimerChip, type PickRow } from './NyBoss';
 import { NyStTags, NyTipCard, nyPassives, nyNote, nyStatusTag, nyTraitAdds, nyTraitTip, nyTraits, type NyStTag, type NyTip } from './nyStatusFx';
 import { nyBgm } from './nyBgm';
 import { NY_POS, nyFxAt, nyPopAt, nyTagAt, useNyWide } from './nyWide';
@@ -321,8 +321,8 @@ export function NyDuelEntry({ kind, foe, L, now, teamName, onBack, onStarted, fr
 type Coin = { st: 'idle' | 'spin' | 'h' | 't' };
 interface SkillDef { name: string; short: string; img: string; coins: number[]; eff: string }
 const SKILLS: Record<string, SkillDef> = {
-  tackle: { name: '体当たり', short: '体当たり', img: A + 'sk_tackle.png', coins: [2, 2], eff: '効果なし' },
-  guard: { name: '防御', short: '防御', img: A + 'sk_guard.png', coins: [], eff: '表なら相手のスキル 1 つを防ぐ（防御 1 つなら相手の 1 つ目のスキル、2 つなら 1 つ目と 2 つ目）。2 つとも防御で両方 表なら相手に 2.5 の反撃（特攻のパーツの分は別）' },
+  tackle: { name: '体当たり', short: '体当たり', img: A + 'sk_tackle.png', coins: [2, 2], eff: 'コイン 2 枚（威力 2・2）で攻撃します。パーツが無くても、どのラウンドでも選べます。ほかの効果はありません。' },
+  guard: { name: '防御', short: '防御', img: A + 'sk_guard.png', coins: [], eff: '相手のスキルを 1 つ防ぎます。防御が 1 つなら相手の 1 つ目のスキル、2 つなら 1 つ目と 2 つ目のスキルに使います。防御のコインが表なら、そのスキルのダメージを受けません。枠を 2 つとも防御にして 2 枚とも表なら、相手に 2.5 の反撃をします（特攻のパーツを着けていると増えます）。' },
   毒牙: { name: '毒牙', short: '毒牙', img: A + 'sk_fang.png', coins: [2, 2], eff: NY_DUEL['毒牙'] },
   チェインライトニング: { name: 'チェインライトニング', short: 'チェイン', img: A + 'sk_chain.png', coins: [1, 1, 1, 1], eff: NY_DUEL['チェインライトニング'] },
 };
@@ -344,6 +344,8 @@ interface Scene {
   pw: Record<string, number>;
   act: string;
   ek: (string | null)[];
+  /** 自分の枠に出す、増えた行動のスキル（枠の id → わざ）*/
+  mv: Record<string, string>;
   banner: { en: string; t: string; c: string } | null;
   fxs: Fx[];
   pops: Pop[];
@@ -362,6 +364,8 @@ const exVal = (st: StPair, c: (typeof EX)[number], sd: 'me' | 'en') => st[(sd ==
 const BF0 = (): { me: NyDuelBf; foe: NyDuelBf } => ({ me: { koh: 0, kata: [] }, foe: { koh: 0, kata: [] } });
 const dueOf = (v: NyDuelView) => Math.min(Date.now() + (v.limitSec || 60) * 1000, v.untilAt ? v.untilAt - 15_000 : Infinity);
 
+/** 3 回目を選ぶ間の枠 = このラウンドで ENGAGE した枠（開き直しても同じ）*/
+const thirdPicks = (r: NyDuelView) => (r.third ? [...r.third.slots.map((m) => m ?? 'tackle'), 'guard'].slice(0, 2) : null);
 export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   init: NyDuelView;
   foe: { name: string; slot: number; top: boolean };
@@ -369,7 +373,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   onEnd: (v: NyDuelView) => void;
 }) {
   const [v, setV] = useState<NyDuelView>(init);
-  const [picks, setPicks] = useState<string[]>(() => [init.moves[0] ?? 'tackle', init.slots?.guard === false ? init.moves[0] ?? 'tackle' : 'guard']);
+  const [picks, setPicks] = useState<string[]>(() => thirdPicks(init) ?? [init.moves[0] ?? 'tackle', init.slots?.guard === false ? init.moves[0] ?? 'tackle' : 'guard']);
   const [open, setOpen] = useState(0);
   const [tip, setTip] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -380,12 +384,13 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
   const wide = useNyWide();   // iPad 横: 同じ部品の中で置き場所だけ変える（回しても対戦・選んだスキルが残る）
   const [over, setOver] = useState(false);   // 選ぶ時間（60 秒）が過ぎた → Proxy が終えるのを待つ
   const [due, setDue] = useState(() => dueOf(init));
+  const [rows, setRows] = useState<PickRow[]>([]);   // 3 回目を選ぶ画面の「このラウンド」（開き直したあとは分からないので空）
   const vRef = useRef(v);
   vRef.current = v;
   const [tl, setTl] = useState(init.limitSec || 60);
   const endCb = useRef(onEnd);
   endCb.current = onEnd;
-  const S = useRef<Scene>({ hp: { me: init.hp.me, foe: init.hp.foe }, poison: { ...init.poison }, bf: init.bf ?? BF0(), st: init.st ?? { me: {}, foe: {} }, cs: {}, pw: {}, act: '', ek: [null, null], banner: null, fxs: [], pops: [], an: {}, tide: false, hid: {}, tags: [] });
+  const S = useRef<Scene>({ hp: { me: init.hp.me, foe: init.hp.foe }, poison: { ...init.poison }, bf: init.bf ?? BF0(), st: init.st ?? { me: {}, foe: {} }, cs: {}, pw: {}, act: '', ek: [null, null], mv: {}, banner: null, fxs: [], pops: [], an: {}, tide: false, hid: {}, tags: [] });
   const stageRef = useRef<HTMLDivElement>(null);
   useEffect(() => nyBgm(init.kind === 'duel' ? 'duel' : 'spar'), [init.kind]);
   const [, setTick] = useState(0);
@@ -427,7 +432,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     if (!over || end) return;
     // 時間切れを Proxy に伝えてすぐ終える（前は Proxy の期限＋10 秒まで「確認中…」で何も押せなかった・12-21 先生）。受けられなければ下の GET で待つ
     // 通信が切れた・端末の時計が早くて early のときは 5 秒ごとに送り直す。受けられないあいだは GET でほかの端末の進みに追いつく
-    const got = (g: NyDuelView) => { if (dead.current) return; if (g.done) { setV(g); setEnd(g); } else if (g.ver > vRef.current.ver) { setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; S.current.bf = g.bf ?? BF0(); S.current.st = g.st ?? { me: {}, foe: {} }; paint(); } };
+    const got = (g: NyDuelView) => { if (dead.current) return; if (g.done) { setV(g); setEnd(g); } else if (g.ver > vRef.current.ver) { setV(g); fixPicks(g); clearRound(); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; S.current.bf = g.bf ?? BF0(); S.current.st = g.st ?? { me: {}, foe: {} }; paint(); } };
     const tick = () => nyDuelTimeout(v.id, vRef.current.ver).then(got).catch(() => nyDuelGet(v.id).then(got).catch(() => {}));
     tick();
     const id = window.setInterval(tick, 5000);
@@ -530,11 +535,13 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     for (const tn of log) {
       const side = tn.who === 'A' ? 'me' : 'en', foeSide = side === 'me' ? 'en' : 'me';
       const tx = side === 'me' ? 254 : 122, ty = side === 'me' ? 212 : 532;
+      if (tn.cont == null) {   // 3 回目の行動の続きは、同じ番なので札を出さない
       sc.banner = side === 'me' ? { en: 'YOUR TURN', t: 'あなたの番', c: '#FFD86B' } : { en: 'ENEMY TURN', t: foe.name + ' の番', c: teamColor(foe.slot) };
       anim('banner', 'nyd-bannerIn .9s ease-in-out forwards');
       await wait(950);
       sc.banner = null; paint();
-      let si = 0;
+      }
+      let si = tn.cont ?? 0;
       const sid: string[] = [];   // n つ目のスキルを出した枠（act と skill で同じ枠）
       // n つ目のスキルの枠（自分 = 選んだ枠の n つ目の攻撃・影 = 見えた順）
       const atkSlot = (n: number) => {
@@ -568,6 +575,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           const a = e as Extract<NyDuelEv, { k: 'act' }>;
           const id = sid[si] ?? (sid[si] = atkSlot(si));
           if (side === 'en') { const i = Number(id.slice(2)) - 1; if (ek[i] == null) { ek[i] = a.mv; sc.ek = [...ek]; } }
+          else sc.mv[id] = a.mv;   // 増えた行動（体当たり・3 回目）も、そのスキルの絵と名前で
           sc.cs[id] = a.coins.map(() => ({ st: 'spin' as const })); sc.pw[id] = 0; sc.act = id; paint();
           await wait(560);
           let cum = 0;
@@ -591,6 +599,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
           if (k.guard) {
             const gid = guardSlot(n);   // n つ目のスキルを防ぐのは n つ目の防御（battle.js turn3 の i < nd）
             const gr = k.gres && k.gres.length ? k.gres : [k.ok];   // 避型・擬態は 2 枚（どれか表で防ぐ）。古い Proxy は 1 枚
+            delete sc.mv[gid];   // 防御の枠に体当たりを出したあとは、防御の絵に戻す
             sc.cs[gid] = gr.map(() => ({ st: 'spin' as const })); sc.act = gid; paint();
             await wait(560);
             for (let i = 0; i < gr.length; i++) {
@@ -666,19 +675,25 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
 
   const nextRound = (v.done ? v.rnd : v.rnd + 1) || 1;
   // 選べなくなったわざ（封じ）・防御を選べないラウンドに合わせて枠を直す
+  /** 取り直したときは、前に再生した枠のコインと「このラウンド」を消す */
+  const clearRound = () => { setRows([]); Object.assign(S.current, { cs: {}, pw: {}, ek: [null, null], mv: {} }); };
   const fixPicks = (r: NyDuelView) => {
+    const t = thirdPicks(r);
+    if (t) { setPicks(t); return; }
     const m0 = r.moves[0] ?? 'tackle';
     setPicks((p) => p.map((m) => (m === 'guard' ? (r.slots?.guard === false ? m0 : 'guard') : r.moves.includes(m) ? m : m0)));
   };
-  const reload = () => nyDuelGet(v.id).then((g) => { stale.current = false; setV(g); fixPicks(g); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; S.current.bf = g.bf ?? BF0(); S.current.st = g.st ?? { me: {}, foe: {} }; paint(); if (g.done) setEnd(g); }).catch((e) => { stale.current = true; setErr(whyOf(e)); });
-  const engage = async () => {
+  const reload = () => nyDuelGet(v.id).then((g) => { stale.current = false; setV(g); fixPicks(g); clearRound(); S.current.hp = { me: g.hp.me, foe: g.hp.foe }; S.current.poison = { ...g.poison }; S.current.bf = g.bf ?? BF0(); S.current.st = g.st ?? { me: {}, foe: {} }; paint(); if (g.done) setEnd(g); }).catch((e) => { stale.current = true; setErr(whyOf(e)); });
+  const engage = () => send(null);
+  /** third = null: 選んだ枠で ENGAGE・わざ: 3 回目の行動を決めて続きから */
+  const send = async (third: string | null) => {
     if (busy || end || over) return;
     if (Date.now() >= due) { setOver(true); setOpen(0); return; }   // タイマーの次の刻みより先に押されても締め切りを過ぎたら送らない
     setBusy(true); setOpen(0); setErr(null); setTip(null);
     if (stale.current) { await reload(); setBusy(false); return; }
     const mine = picks.slice(0, v.slots?.n ?? 2);
     let r: NyDuelView;
-    try { r = await nyDuelStep(v.id, mine, false, v.ver); }
+    try { r = await nyDuelStep(v.id, mine, false, v.ver, third); }
     catch (e) {
       setErr(whyOf(e));
       if (e instanceof TreeApiError && e.code === 'LATE') setOver(true);   // 期限のあとの 10 秒は確定待ち → 終わるまで GET
@@ -688,17 +703,28 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       return;
     }
     if (dead.current) return;
-    if (nextRound >= 9 && !rm.current) { S.current.tide = true; paint(); nyBattleSfx('tide'); await wait(2500); S.current.tide = false; paint(); }
+    if (nextRound >= 9 && !third && !rm.current) { S.current.tide = true; paint(); nyBattleSfx('tide'); await wait(2500); S.current.tide = false; paint(); }
     await replay(r.log, mine);
     const sc = S.current;
     // 古い Proxy（記録に毒の数が無い）でもここで札を出す
     const t1 = setPsn('me', r.poison.me), t2 = setPsn('en', r.poison.foe), t3 = !!r.bf && setBf('me', r.bf.me), t4 = !!r.bf && setBf('en', r.bf.foe), t5 = setSt(r.st);
     if (t1 || t2 || t3 || t4 || t5) await wait(950);
-    sc.hp = { me: r.hp.me, foe: r.hp.foe }; sc.poison = { ...r.poison }; sc.bf = r.bf ?? BF0(); sc.st = r.st ?? { me: {}, foe: {} }; sc.cs = {}; sc.pw = {}; sc.act = ''; sc.ek = [null, null];
+    sc.hp = { me: r.hp.me, foe: r.hp.foe }; sc.poison = { ...r.poison }; sc.bf = r.bf ?? BF0(); sc.st = r.st ?? { me: {}, foe: {} }; sc.act = '';
+    if (r.third) setRows(roundRows(mine, r.log)); else { sc.cs = {}; sc.pw = {}; sc.ek = [null, null]; sc.mv = {}; }   // 3 回目を選ぶ間は、このラウンドの枠とコインを残す
     setV(r);
     fixPicks(r);
     setBusy(false);
     if (r.done) setEnd(r);
+  };
+  /** 3 回目を選ぶ画面の行（板 M08b）: 攻撃 = コインの結果・防御 */
+  const roundRows = (mine: string[], log: NyDuelView['log']): PickRow[] => {
+    const acts = log.flatMap((t) => (t.who === 'A' ? t.ev : [])).filter((e): e is Extract<NyDuelEv, { k: 'act' }> => e.k === 'act');
+    let n = acts.length - mine.filter((m) => m !== 'guard').length;   // ソリトンの体当たりが先に入るラウンドは、枠の分だけ後ろから
+    return mine.map((mv, i) => {
+      if (mv === 'guard') return { no: i + 1, name: '防御', note: '相手のスキルを 1 つ防ぐ', ink: '#7FB2FF', noteInk: '#A9B6DC' };
+      const a = acts[n++], h = a ? a.hits : 0, more = !!a && ((mv === '霹靂' && h > 0) || (mv === 'インパルス' && a.res.every(Boolean)));
+      return { no: i + 1, name: skillOf(mv).name, note: !a ? '' : (a.coins.length === 1 ? (h ? '当たった' : '外れた') : `${a.coins.length} 枚中 ${h} 枚`) + (more ? ' · もう 1 回行動' : ''), ink: '#E6B65C', noteInk: more ? '#FFE3A0' : '#A9B6DC' };
+    });
   };
   const giveup = () => {
     if (busy || end) return;
@@ -738,8 +764,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     // 相手・自分を押すとパッシブスキル（相手のアイテムの枠のパーツは Proxy から来ない）
     'pv-en': { top: 300, wide: { left: 28, top: 146 }, ink: fc, name: foe.name + ' のパッシブスキル', eff: '', list: [NY_DUEL_SCALE, ...pvEn] },
     'pv-me': { top: 250, wide: { left: 28, top: 146 }, ink: '#00E5FF', name: 'あなたのパッシブスキル', eff: '', list: [NY_DUEL_SCALE, ...pvMe] },
-    'psn-en': { top: 338, wide: TIP_EN, ink: '#C77DFF', name: '毒 ' + sc.poison.foe, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.foe * 1.25}・特攻のパーツの分は別）· 4 まで` },
-    'psn-me': { top: 572, wide: TIP_ME, ink: '#C77DFF', name: '毒 ' + sc.poison.me, eff: `ラウンドの終わりに 毒 1 つにつき 1.25 ダメージ（いま ${sc.poison.me * 1.25}・特攻のパーツの分は別）· 4 まで` },
+    'psn-en': { top: 338, wide: TIP_EN, ink: '#C77DFF', name: '毒 ' + sc.poison.foe, eff: `ラウンドの終わりに、相手は毒 1 つにつき 1.25 ダメージを受けます。いまの毒の数では、基本のダメージは ${sc.poison.foe * 1.25} です（自分がヴェノムや特攻のパーツを着けていると増えます）。毒は 4 つまで重なり、ふつうはダメージのあとに 1 つ減ります。` },
+    'psn-me': { top: 572, wide: TIP_ME, ink: '#C77DFF', name: '毒 ' + sc.poison.me, eff: `ラウンドの終わりに、毒 1 つにつき 1.25 ダメージを受けます。いまの毒の数では、基本のダメージは ${sc.poison.me * 1.25} です（相手がヴェノムや特攻のパーツを着けていると増えます）。毒は 4 つまで重なり、ふつうはダメージのあとに 1 つ減ります。` },
     ...Object.fromEntries((['en', 'me'] as const).flatMap((sd) => {
       const b = sc.bf[sd === 'me' ? 'me' : 'foe'], top = sd === 'en' ? 338 : 572, kn = b.kata.map((x) => x + '型');
       return [
@@ -752,8 +778,8 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       const val = chipVal(exVal(sc.st, c, sd));
       return [`x-${c.k}-${sd}`, { top: sd === 'en' ? 338 : 572, wide: sd === 'en' ? TIP_EN : TIP_ME, ink: c.c, name: c.name + (val ? ' ' + val : ''), eff: NY_DUEL_STATE[c.dk ?? c.name] ?? (c.src?.startsWith('part:') ? NY_DUEL[c.src.slice(5)] : '') ?? '' }];
     }))),
-    top: { top: 92, wide: { left: 28, top: 134 }, ink: '#FF5068', name: 'トップ −10%', eff: 'いま 1 位のチームの子は、表面確率が 10% 下がる' },
-    tide: { top: 120, wide: { left: 180, top: 134 }, ink: '#00E5FF', name: '潮', eff: '9 ラウンド目から、防御のコインの表が毎ラウンド 5% ずつ下がる（両方）。甲は増えない' },
+    top: { top: 92, wide: { left: 28, top: 134 }, ink: '#FF5068', name: 'トップ −10%', eff: 'いま 1 位のチームの子は、一騎打ちで表面確率が 10% 下がります。模擬戦では下がりません。' },
+    tide: { top: 120, wide: { left: 180, top: 134 }, ink: '#00E5FF', name: '潮', eff: '9 ラウンド目から、ラウンドが進むたびに、両方の防御のコインの表面確率が 5% ずつ下がります。甲も増えません。' },
   };
   const an = (k: string) => sc.an[k] && sc.an[k] !== 'none' ? (wide ? nyWideAnim(sc.an[k]) : sc.an[k]) : undefined;
   const T = tip && !end ? tips[tip] : null;
@@ -780,7 +806,7 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
       ...EX.map((c) => { const val = chipVal(exVal(sc.st, c, sd)); return val != null && one(`x-${c.k}-${sd}`, c.name + (val ? ' ' + val : ''), c.c, c.icon, c.icon ? val || c.name : c.name + (val ? ' ' + val : '')); })];
   };
   const mySlotEl = (no: number) => {
-    const key = picks[no - 1] ?? 'tackle', sk = skillOf(key), id = 'me' + no, live = sc.pw[id] != null, gk = key === 'guard';
+    const key = sc.mv['me' + no] ?? picks[no - 1] ?? 'tackle', sk = skillOf(key), id = 'me' + no, live = sc.pw[id] != null, gk = key === 'guard';
     const def = gk ? (sc.bf.me.kata.includes('避') ? [0, 0] : [0]) : sk.coins;
     if (wide) return (
       <WideSlot key={no} no={no} num={gk ? null : live ? sc.pw[id] : sk.coins.reduce((a, b) => a + b, 0) || ''} live={live} coins={<Coins id={id} def={def} big />} n={(sc.cs[id] ?? def).length} icon={sk.img}
@@ -850,6 +876,10 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
     </>
   );
   const win = end?.res === 1;
+  const thirdEl = v.third && !busy && !end && !over ? (
+    <ThirdPick key={v.ver} wide={wide} need={{ moves: v.third.moves.map((mv) => ({ mv, n: skillOf(mv).coins.length, coins: skillOf(mv).coins })) }} bossName={foe.name} round={nextRound} gauge={sc.hp.foe / foeMax} gaugeC={fc} left={tl} rm={rm.current}
+      rows={rows} eff={(mv) => skillOf(mv).eff} foot={err ? <span className="ny-msg">{err}</span> : null} onGo={(mv) => void send(mv)} />
+  ) : null;
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#02050E', overflow: 'hidden' }}>
       {wide && <WideBg anim={an('wAnim')} />}
@@ -1017,11 +1047,12 @@ export function NyDuelBattle({ init, foe, teamName, onEnd }: {
             <span style={{ fontSize: wide ? 19 : 15, color: '#E8EEFF' }}>結果へ ▶</span>
           </button>
         )}
+        {!wide && thirdEl}
       </div>
-      {wide && (
+      {wide && (thirdEl ?? (
         <WidePick tabs={[1, 2].slice(0, nSlots).map((n) => skillOf(picks[n - 1] ?? 'tackle').short)} sel={sel} onTab={(n) => { setOpen(n); setTip(null); }} moves={menuKeys.map((k) => { const s = skillOf(k); return { k, name: s.name, icon: s.img, coins: k === 'guard' ? [] : s.coins, eff: s.eff }; })} cur={cur}
           onPick={(k) => setPicks((p) => p.map((x, i) => (i === sel - 1 ? k : x)))} can={!busy && !end && !over} err={err} fast={fast} onFast={() => setFast((f) => !f)} quit={{ t: '降参', on: !busy && !end, tap: giveup }} eng={eng} />
-      )}
+      ))}
     </div>
   );
 }

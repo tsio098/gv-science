@@ -8,7 +8,7 @@ import { NY_ASSET } from './nyTeams';
 /** how: cell = 盤面でマスを選ぶ（M13）／now = その場で使う／team = チームを選ぶ／member = 人を選ぶ／brief = 攻撃の BRIEFING で付ける */
 export const NY_ITEMS: { id: NyItemId; name: string; how: 'cell' | 'now' | 'team' | 'member' | 'brief'; text: string }[] = [
   { id: 'torpedo', name: '魚雷', how: 'cell', text: '自軍のマスの隣にある敵のマスを 1 つ選び、そのマスの守備スコアを 30% 下げます。挑戦回数は使いません。要塞化したマスには使えません。' },
-  { id: 'scout', name: '偵察', how: 'now', text: '使った時から次の 5:00 まで、盤面の霧がすべて晴れます。チームの全員の盤面に効きます。' },
+  { id: 'scout', name: '偵察', how: 'now', text: '使った時から次の 5:00 まで、チーム全員の盤面の霧がすべて晴れます。' },
   { id: 'mine', name: '機雷', how: 'cell', text: '自軍のマスを 1 つ選んで置きます。次にそのマスに挑戦した敵は攻撃スコアが 20% 下がります。機雷はそこで消えます。ほかのチームには見えません。マスを取られたときも消えます。' },
   { id: 'fortress', name: '要塞化', how: 'cell', text: '自軍のマスを 1 つ選びます。48 時間、そのマスは攻撃でも包囲でも取られません。ボスによる守備スコアの削りは受けます。本陣とボスのマスには使えません。' },
   { id: 'reinforce', name: '増援', how: 'now', text: 'その日の挑戦回数が 1 回増えます。次の 5:00 までに使わなかった分は消えます。' },
